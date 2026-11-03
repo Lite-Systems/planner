@@ -14,6 +14,14 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../models/project.dart';
 import '../../models/project_task.dart';
 
+/// One completed task prepared for the weekly schedule report. Built on the
+/// main isolate (where project names are already cached by ProjectProvider).
+class WeeklyTaskEntry {
+  const WeeklyTaskEntry({required this.task, required this.projectName});
+  final ProjectTask task;
+  final String projectName;
+}
+
 class PdfService {
   // ── Cached assets ──────────────────────────────────────────────────────────
   // The Almarai font and the logo are read from the bundle once and reused for
@@ -287,7 +295,498 @@ class PdfService {
       onGenerating: onGenerating,
     );
   }
+
+  // ── Weekly schedule report ─────────────────────────────────────────────────
+  // A print-ready PDF listing every task completed during a week (Monday to
+  // Sunday), grouped by day. Lets the user archive a printable copy of the
+  // week's work without opening the print dialog per project.
+
+  /// Open the system print dialog with the week's completed-task schedule.
+  Future<void> printWeeklyTasksReport({
+    required List<WeeklyTaskEntry> entries,
+    required DateTime weekStart,
+    required Locale locale,
+    String? documentName,
+    void Function(bool generating)? onGenerating,
+  }) async {
+    final bytes = await _generateWeeklyBytes(
+      entries: entries,
+      weekStart: weekStart,
+      locale: locale,
+      onGenerating: onGenerating,
+    );
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => bytes,
+      name: _safeFileName(documentName ?? 'Weekly_Schedule'),
+    );
+  }
+
+  /// Generate the weekly schedule PDF and open the system share sheet.
+  Future<void> shareWeeklyTasksReport({
+    required List<WeeklyTaskEntry> entries,
+    required DateTime weekStart,
+    required Locale locale,
+    String? documentName,
+    Rect? sharePositionOrigin,
+    void Function(bool generating)? onGenerating,
+  }) async {
+    final bytes = await _generateWeeklyBytes(
+      entries: entries,
+      weekStart: weekStart,
+      locale: locale,
+      onGenerating: onGenerating,
+    );
+
+    final output = await getTemporaryDirectory();
+    final prefix = _safeFileName(documentName ?? 'Weekly_Schedule');
+    final fileName = "${prefix}_${DateTime.now().millisecondsSinceEpoch}.pdf";
+    final file = File("${output.path}/$fileName");
+    await _writePdf(file, bytes);
+
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        text: 'weeklyReportShareText'.tr(),
+        sharePositionOrigin: sharePositionOrigin,
+      ),
+    );
+  }
+
+  /// Localized labels resolved on the main isolate for the render isolate.
+  Map<String, String> _resolveWeeklyLabels() => {
+    'weeklySchedule': 'weeklySchedule'.tr(),
+    'createdAt': 'createdAt'.tr(),
+    'projectLabel': 'projectLabel'.tr(),
+    'tasks': 'tasks'.tr(),
+    'cost': 'cost'.tr(),
+    'tasksCount': 'tasksCount'.tr(),
+    'timeSpent': 'timeSpent'.tr(),
+    'totalTrackedTime': 'totalTrackedTime'.tr(),
+    'completedTasks': 'completedTasks'.tr(),
+    'noTasksOfDay': 'noTasksOfDay'.tr(),
+    'paid': 'paid'.tr(),
+    'unpaid': 'unpaid'.tr(),
+    'page': 'page'.tr(),
+    'of': 'of'.tr(),
+  };
+
+  Future<Uint8List> _generateWeeklyBytes({
+    required List<WeeklyTaskEntry> entries,
+    required DateTime weekStart,
+    required Locale locale,
+    void Function(bool generating)? onGenerating,
+  }) async {
+    final fontData = await _loadFontData();
+    final logoBytes = await _loadLogoBytes();
+    final isArabic = locale.languageCode == 'ar';
+    final languageCode = locale.languageCode;
+
+    // Normalize the start to Monday of that week.
+    final monday = weekStartOf(weekStart);    // Day names must be resolved here: intl symbol data is loaded on the
+    // main isolate, not in the compute isolate.
+    final dayNames = <int, String>{
+      for (var i = 0; i < 7; i++)
+        i: DateFormat('EEEE', languageCode).format(
+          monday.add(Duration(days: i)),
+        ),
+    };
+
+    // Group completed tasks under their day of the week. A task counts toward
+    // the day it finished on (timer end, else end date, else its start date).
+    final groups = List<List<_WeekTaskRow>>.generate(7, (_) => []);
+    var totalTime = 0;
+    for (final entry in entries) {
+      final task = entry.task;
+      final doneOn = task.timerEndAt ?? task.endDate ?? task.startDate;
+      final dayIndex = doneOn.difference(monday).inDays.clamp(0, 6);
+      totalTime += task.timeSpentInSeconds;
+      groups[dayIndex].add(_WeekTaskRow(
+        name: task.name,
+        project: entry.projectName,
+        timeSpent: _formatSeconds(task.timeSpentInSeconds),
+        costLabel: task.cost > 0 ? '${task.cost} ${task.currency}' : '',
+        isPaid: task.isPaid,
+        doneAt: DateFormat('HH:mm', 'en').format(doneOn),
+      ));
+    }
+
+    final job = _WeeklyPdfJob(
+      days: [
+        for (var i = 0; i < 7; i++)
+          _WeekDayGroup(
+            dayLabel: dayNames[i]!,
+            dateLabel: DateFormat('yyyy-MM-dd', 'en').format(
+              monday.add(Duration(days: i)),
+            ),
+            rows: groups[i],
+          ),
+      ],
+      isArabic: isArabic,
+      labels: _resolveWeeklyLabels(),
+      totalTimeLabel: _formatSeconds(totalTime),
+      fontData: fontData,
+      logoBytes: logoBytes,
+    );
+
+    onGenerating?.call(true);
+    try {
+      return await compute(_renderWeeklyPdf, job);
+    } finally {
+      onGenerating?.call(false);
+    }
+  }
+
+  /// Monday of the week containing [date], used by the weekly report builder
+  /// and by callers that need the same window when filtering tasks.
+  static DateTime weekStartOf(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    final offset = (day.weekday - DateTime.monday) % 7;
+    return day.subtract(Duration(days: offset));
+  }
 }
+
+// ── Weekly report isolate-side rendering ─────────────────────────────────────
+
+/// Plain payload for [_renderWeeklyPdf]. Only strings, byte caches and rows.
+class _WeeklyPdfJob {
+  const _WeeklyPdfJob({
+    required this.days,
+    required this.isArabic,
+    required this.labels,
+    required this.totalTimeLabel,
+    required this.fontData,
+    required this.logoBytes,
+  });
+
+  final List<_WeekDayGroup> days;
+  final bool isArabic;
+  final Map<String, String> labels;
+  final String totalTimeLabel;
+  final ByteData fontData;
+  final Uint8List? logoBytes;
+
+  String label(String key) => labels[key] ?? key;
+}
+
+class _WeekDayGroup {
+  const _WeekDayGroup({
+    required this.dayLabel,
+    required this.dateLabel,
+    required this.rows,
+  });
+
+  final String dayLabel;
+  final String dateLabel;
+  final List<_WeekTaskRow> rows;
+}
+
+class _WeekTaskRow {
+  const _WeekTaskRow({
+    required this.name,
+    required this.project,
+    required this.timeSpent,
+    required this.costLabel,
+    required this.isPaid,
+    required this.doneAt,
+  });
+
+  final String name;
+  final String project;
+  final String timeSpent;
+  final String costLabel;
+  final bool isPaid;
+  final String doneAt;
+}
+
+Future<Uint8List> _renderWeeklyPdf(_WeeklyPdfJob job) async {
+  final pdf = pw.Document();
+  final arabicFont = pw.Font.ttf(job.fontData);
+  final theme = pw.ThemeData.withFont(base: arabicFont, bold: arabicFont);
+  final totalTasks = job.days.fold<int>(
+    0,
+    (sum, day) => sum + day.rows.length,
+  );
+
+  pw.MemoryImage? logoImage;
+  if (job.logoBytes != null) {
+    logoImage = pw.MemoryImage(job.logoBytes!);
+  }
+
+  pdf.addPage(
+    pw.MultiPage(
+      theme: theme,
+      textDirection: job.isArabic ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(56.69),
+      header: (context) => _buildWeeklyHeader(job, logoImage, totalTasks),
+      footer: (context) => _buildWeeklyFooter(context, job),
+      build: (context) => [
+        pw.SizedBox(height: 10),
+        _buildWeeklySummary(job, totalTasks),
+        pw.SizedBox(height: 16),
+        ...job.days.map((day) => _buildWeekDaySection(job, day)),
+      ],
+    ),
+  );
+
+  return pdf.save();
+}
+
+pw.Widget _buildWeeklyHeader(
+  _WeeklyPdfJob job,
+  pw.MemoryImage? logoImage,
+  int totalTasks,
+) {
+  return pw.Container(
+    decoration: const pw.BoxDecoration(
+      border: pw.Border(
+        bottom: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 2),
+      ),
+    ),
+    padding: const pw.EdgeInsets.only(bottom: 10),
+    child: pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        if (logoImage != null) pw.Container(height: 50, width: 50, child: pw.Image(logoImage)),
+        pw.Expanded(
+          child: pw.Column(
+            children: [
+              pw.Text(
+                job.label('weeklySchedule'),
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                  color: const PdfColor.fromInt(0xFFF08010),
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                '${job.label('completedTasks')}: $totalTasks',
+                style: const pw.TextStyle(
+                  fontSize: 11,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        pw.Container(
+          width: 100,
+          child: pw.Column(
+            crossAxisAlignment: job.isArabic
+                ? pw.CrossAxisAlignment.start
+                : pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text(
+                job.label('createdAt'),
+                style: pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.grey600,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(
+                DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                style: const pw.TextStyle(
+                  fontSize: 10,
+                  color: PdfColors.black,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+pw.Widget _buildWeeklySummary(_WeeklyPdfJob job, int totalTasks) {
+  return pw.Container(
+    decoration: pw.BoxDecoration(
+      border: pw.Border.all(color: PdfColors.grey300, width: 1),
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+    ),
+    padding: const pw.EdgeInsets.all(12),
+    child: pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFE3F2FD)),
+          children: [
+            _buildSummaryHeaderCell(job.label('completedTasks')),
+            _buildSummaryHeaderCell(job.label('totalTrackedTime')),
+          ],
+        ),
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColors.white),
+          children: [
+            _buildSummaryDataCell('$totalTasks'),
+            _buildSummaryDataCell(job.totalTimeLabel),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+pw.Widget _buildWeekHeaderCell(String text) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.all(6),
+    child: pw.Text(
+      text,
+      style: pw.TextStyle(
+        fontSize: 9,
+        fontWeight: pw.FontWeight.bold,
+        color: PdfColors.grey800,
+      ),
+      textAlign: pw.TextAlign.center,
+    ),
+  );
+}
+
+pw.Widget _buildWeekBodyCell(String text) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.all(6),
+    child: pw.Text(
+      text.isNotEmpty ? text : '-',
+      style: const pw.TextStyle(fontSize: 9, color: PdfColors.black),
+      textAlign: pw.TextAlign.center,
+    ),
+  );
+}
+
+pw.Widget _buildWeeklyFooter(pw.Context context, _WeeklyPdfJob job) {
+  return pw.Container(
+    decoration: const pw.BoxDecoration(
+      border: pw.Border(
+        top: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 1.5),
+      ),
+    ),
+    padding: const pw.EdgeInsets.only(top: 8),
+    child: pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: pw.CrossAxisAlignment.end,
+      children: [
+        pw.Column(
+          crossAxisAlignment: job.isArabic
+              ? pw.CrossAxisAlignment.end
+              : pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Generated by Smart Planner',
+              style: pw.TextStyle(
+                color: PdfColors.grey600,
+                fontSize: 7,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 2),
+            pw.Text(
+              DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+              style: const pw.TextStyle(color: PdfColors.grey500, fontSize: 6),
+            ),
+          ],
+        ),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: pw.BoxDecoration(
+            color: const PdfColor.fromInt(0xFFF08010),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+          ),
+          child: pw.Text(
+            '${job.label('page')} ${context.pageNumber} ${job.label('of')} ${context.pagesCount}',
+            style: pw.TextStyle(
+              color: PdfColors.white,
+              fontWeight: pw.FontWeight.bold,
+              fontSize: 8,
+            ),
+          ),
+        ),
+        pw.Text(
+          'Smart Planner · smartplanner.app',
+          style: const pw.TextStyle(color: PdfColors.grey600, fontSize: 7),
+        ),
+      ],
+    ),
+  );
+}
+
+pw.Widget _buildWeekDaySection(_WeeklyPdfJob job, _WeekDayGroup day) {
+  final rows = day.rows;
+  return pw.Container(
+    margin: const pw.EdgeInsets.only(bottom: 14),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: const pw.BoxDecoration(
+            color: PdfColor.fromInt(0xFFF0F4FF),
+            borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                day.dayLabel,
+                style: pw.TextStyle(
+                  fontSize: 13,
+                  fontWeight: pw.FontWeight.bold,
+                  color: const PdfColor.fromInt(0xFFF08010),
+                ),
+              ),
+              pw.Text(
+                day.dateLabel,
+                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 6),
+        if (rows.isEmpty)
+          pw.Text(
+            job.label('noTasksOfDay'),
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey500),
+          )
+        else
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+            columnWidths: const {
+              0: pw.FlexColumnWidth(3),
+              1: pw.FlexColumnWidth(2),
+              2: pw.FlexColumnWidth(1.3),
+              3: pw.FlexColumnWidth(1.6),
+            },
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                children: [
+                  _buildWeekHeaderCell(job.label('tasks')),
+                  _buildWeekHeaderCell(job.label('projectLabel')),
+                  _buildWeekHeaderCell(job.label('timeSpent')),
+                  _buildWeekHeaderCell(job.label('cost')),
+                ],
+              ),
+              ...rows.map(
+                (row) => pw.TableRow(
+                  children: [
+                    _buildWeekBodyCell(row.name),
+                    _buildWeekBodyCell(row.project),
+                    _buildWeekBodyCell(row.timeSpent),
+                    _buildWeekBodyCell(row.costLabel),
+                  ],
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+}
+
 
 // ── Isolate-side rendering ────────────────────────────────────────────────────
 // Everything below runs in the background isolate: it only touches plain data

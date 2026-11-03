@@ -192,7 +192,7 @@ void main() {
           ),
           isEmpty,
         );
-        expect(await exported.getVersion(), 24);
+        expect(await exported.getVersion(), 25);
       } finally {
         await exported.close();
       }

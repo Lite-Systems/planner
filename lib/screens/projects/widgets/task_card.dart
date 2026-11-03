@@ -218,10 +218,8 @@ class _TaskCardState extends State<TaskCard> {
                         child: Text(
                           task.details,
                           maxLines: 2,
-                          style: const TextStyle(
-                            color: CupertinoColors.systemGrey,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.bodySecondary(context),
                         ),
                       ),
                     if (task.subTasks.isNotEmpty) ...[
@@ -264,7 +262,7 @@ class _TaskCardState extends State<TaskCard> {
                                 width: double.infinity,
                                 decoration: BoxDecoration(
                                   color: AppColors.elevatedBackground(context),
-                                  borderRadius: BorderRadius.circular(3),
+                                  borderRadius: BorderRadius.circular(2.5),
                                 ),
                                 child: FractionallySizedBox(
                                   alignment: Alignment.centerLeft,
@@ -274,7 +272,7 @@ class _TaskCardState extends State<TaskCard> {
                                       color: progress == 1.0
                                           ? CupertinoColors.activeGreen
                                           : AppColors.primary,
-                                      borderRadius: BorderRadius.circular(3),
+                                      borderRadius: BorderRadius.circular(2.5),
                                     ),
                                   ),
                                 ),
@@ -350,15 +348,21 @@ class _TaskCardState extends State<TaskCard> {
 }
 
 Widget buildTypeTag(String type) {
+  final color = switch (type) {
+    'bug' => CupertinoColors.systemRed,
+    'meeting' => const Color(0xFF6366F1),
+    'enhancement' => CupertinoColors.systemBlue,
+    _ => AppColors.primary,
+  };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: AppColors.primary.withValues(alpha: 0.1),
+      color: color.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(4),
     ),
     child: Text(
       type.tr(),
-      style: const TextStyle(fontSize: 12, color: AppColors.primary),
+      style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
     ),
   );
 }

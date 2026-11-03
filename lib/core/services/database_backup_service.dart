@@ -209,7 +209,7 @@ class DatabaseBackupService {
       if (integrity.length != 1 || integrity.first.values.single != 'ok') {
         throw const FormatException('Damaged backup');
       }
-      if (await testDb.getVersion() > 24) {
+      if (await testDb.getVersion() > 25) {
         throw Exception(
           'This Smart Planner backup requires a newer app version',
         );

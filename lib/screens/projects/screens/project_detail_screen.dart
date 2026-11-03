@@ -1,7 +1,11 @@
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/app_colors.dart';
+import 'dart:io';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/utils/icon_utils.dart';
+import 'package:planner/core/widgets/app_chips.dart';
+import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
 
 import 'package:provider/provider.dart';
@@ -407,10 +411,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           runSpacing: AppSpacing.xs,
           children: [
             for (final option in options.entries)
-              _buildFilterChip(
+              AppFilterChip(
                 key: ValueKey('task-$group-${option.key}'),
                 label: option.value,
-                isSelected: selected == option.key,
+                selected: selected == option.key,
                 onTap: () => onSelected(option.key),
               ),
           ],
@@ -419,45 +423,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     ),
   );
 
-  Widget _buildFilterChip({
-    Key? key,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      child: AppClickable(
-        key: key,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary
-                : AppColors.elevatedBackground(context),
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-          ),
-          child: Text(
-            label,
-            style: isSelected
-                ? AppText.caption(context).copyWith(
-                    color: CupertinoColors.white,
-                    fontWeight: FontWeight.w600,
-                  )
-                : AppText.caption(context).copyWith(
-                    color: AppColors.secondaryLabel(context),
-                    fontSize: 13,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -644,6 +609,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           ),
                         ),
                       ),
+                    _ProjectSummaryHeader(project: project, provider: provider),
                     _buildFilters(provider.getMembers(widget.project.id)),
                     Expanded(
                       child: Consumer<ProjectProvider>(
@@ -685,21 +651,19 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           }
 
                           if (tasks.isEmpty) {
-                            return Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    (_hasFilters ? 'noMatchingTasks' : 'noData')
-                                        .tr(),
-                                  ),
-                                  if (_hasFilters)
-                                    CupertinoButton(
-                                      onPressed: _clearFilters,
-                                      child: Text('clearFilters'.tr()),
-                                    ),
-                                ],
-                              ),
+                            return AppEmptyState(
+                              icon: _hasFilters
+                                  ? CupertinoIcons.search
+                                  : CupertinoIcons.list_bullet,
+                              title: (_hasFilters
+                                      ? 'noMatchingTasks'
+                                      : 'noData')
+                                  .tr(),
+                              subtitle: _hasFilters
+                                  ? null
+                                  : 'emptyTasksSubtitle'.tr(),
+                              ctaLabel: _hasFilters ? 'clearFilters'.tr() : null,
+                              onCta: _hasFilters ? _clearFilters : null,
                             );
                           }
 
@@ -917,5 +881,189 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
+  }
+}
+
+class _ProjectSummaryHeader extends StatelessWidget {
+  const _ProjectSummaryHeader({
+    required this.project,
+    required this.provider,
+  });
+
+  final Project project;
+  final ProjectProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final tasks = provider.getTasks(project.id);
+    final active = tasks.where((t) => !t.isArchived).toList();
+    final done = active.where((t) => t.isDone).length;
+    final total = active.length;
+    final progress = total == 0 ? 0.0 : done / total;
+    final isArchived = project.status == 'archived';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: AppCard.elevated(context),
+        child: Row(
+          children: [
+            _cover(context),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          project.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.cardTitle(context),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isArchived
+                              ? AppColors.elevatedBackground(context)
+                              : AppColors.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                        ),
+                        child: Text(
+                          project.status.tr(),
+                          style: AppText.micro(context).copyWith(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isArchived
+                                ? AppColors.secondaryLabel(context)
+                                : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (project.customer != null &&
+                      project.customer!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      project.customer!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySecondary(context).copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                  if (total > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$done/$total ${'tasks'.tr()}',
+                            style: AppText.caption(context),
+                          ),
+                        ),
+                        Text(
+                          '${(progress * 100).round()}%',
+                          style: AppText.caption(context).copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      height: 4,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppColors.elevatedBackground(context),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: progress >= 1.0
+                                ? AppColors.success
+                                : AppColors.primary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+             ),
+           ],
+        ),
+       ));
+  }
+
+  Widget _cover(BuildContext context) {
+    const size = 44.0;
+    if (project.usesIconCover) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Center(
+          child: FaIcon(
+            IconUtils.getIconData(project.icon ?? 0xe19f),
+            color: CupertinoColors.white,
+            size: 22,
+          ),
+        ),
+      );
+    }
+    if (project.imagePath != null) {
+      return ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        child: Image.file(
+          File(project.imagePath!),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, e, s) => _placeholder(context, size),
+        ),
+      );
+    }
+    return _placeholder(context, size);
+  }
+
+  Widget _placeholder(BuildContext context, double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.elevatedBackground(context),
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+      ),
+      child: const Center(
+        child: FaIcon(
+          FontAwesomeIcons.briefcase,
+          size: 20,
+          color: CupertinoColors.systemGrey,
+        ),
+      ),
+    );
   }
 }

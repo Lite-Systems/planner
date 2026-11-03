@@ -2,8 +2,11 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/app_layout.dart';
+import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/utils/timer_ticker.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../../models/project.dart';
 import '../../models/project_task.dart';
 import '../../providers/expenses_provider.dart';
@@ -78,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Use the available pane width, not a fixed device-size assumption.
-        final wide = constraints.maxWidth >= 1040;
+        final wide = constraints.maxWidth >= AppLayout.mediumMax;
         final gutter = constraints.maxWidth >= 700 ? 28.0 : 16.0;
         final progress = _TaskProgressCard(
           onTap: () => _open(flags.$3 ? AppSection.todos : AppSection.projects),
@@ -101,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     controller: _scrollController,
                     slivers: [
                       SliverPadding(
-                        padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 28),
+                        padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 24),
                         sliver: SliverToBoxAdapter(
                           child: Center(
                             child: ConstrainedBox(
@@ -126,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       const UsdRateWidget(),
                                     ],
                                   ],
-                                  const SizedBox(height: 26),
+                                  const SizedBox(height: AppSpacing.xxl),
                                   _SectionHeading(
                                     title: 'dashboardFinancialOverview'.tr(),
                                     subtitle: 'dashboardAutoUpdated'.tr(),
@@ -143,9 +146,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                           : AppSection.income,
                                     ),
                                   ),
-                                  const SizedBox(height: 26),
+                                  const SizedBox(height: AppSpacing.xxl),
                                   const StickyNotesSection(),
-                                  const SizedBox(height: 26),
+                                  const SizedBox(height: AppSpacing.xxl),
                                   if (wide)
                                     Row(
                                       key: const ValueKey(
@@ -162,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             children: [
                                               income,
                                               if (flags.$2) ...[
-                                                const SizedBox(height: 26),
+                                                const SizedBox(height: AppSpacing.xxl),
                                                 expenses,
                                               ],
                                             ],
@@ -185,13 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                     )
                                   else ...[
                                     progress,
-                                    const SizedBox(height: 26),
+                                    const SizedBox(height: AppSpacing.xxl),
                                     income,
                                     if (flags.$2) ...[
-                                      const SizedBox(height: 26),
+                                      const SizedBox(height: AppSpacing.xxl),
                                       expenses,
                                     ],
-                                    const SizedBox(height: 26),
+                                    const SizedBox(height: AppSpacing.xxl),
                                     wallets,
                                   ],
                                   _ActiveTimersSection(
@@ -227,43 +230,42 @@ class _HomeScreenState extends State<HomeScreen> {
 class _WelcomeHeader extends StatelessWidget {
   const _WelcomeHeader();
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: DashboardStyle.elevated(context),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: DashboardStyle.border(context)),
-              ),
-              child: Text(
-                'welcomeBack'.tr(),
-                style: DashboardStyle.text(
-                  context,
-                  size: 11,
-                  color: DashboardStyle.muted(context),
-                ),
-              ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // Scale the display title down and restack the status pill on narrow
+      // phones so neither the title nor the pill truncate or collide.
+      final titleSize = constraints.maxWidth < 520 ? 23.0 : 27.0;
+      final title = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: DashboardStyle.elevated(context),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: DashboardStyle.border(context)),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'dashboardOverview'.tr(),
+            child: Text(
+              'welcomeBack'.tr(),
               style: DashboardStyle.text(
                 context,
-                size: 27,
-                weight: FontWeight.w800,
+                size: 11,
+                color: DashboardStyle.muted(context),
               ),
             ),
-          ],
-        ),
-      ),
-      const SizedBox(width: 12),
-      Container(
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'dashboardOverview'.tr(),
+            style: DashboardStyle.text(
+              context,
+              size: titleSize,
+              weight: FontWeight.w800,
+            ),
+          ),
+        ],
+      );
+      final statusPill = Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: DashboardStyle.emerald.withValues(alpha: 0.08),
@@ -296,8 +298,26 @@ class _WelcomeHeader extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    ],
+      );
+      if (constraints.maxWidth < 480) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            title,
+            const SizedBox(height: 12),
+            statusPill,
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 12),
+          statusPill,
+        ],
+      );
+    },
   );
 }
 
@@ -350,17 +370,22 @@ class _SectionHeading extends StatelessWidget {
       ),
       const SizedBox(width: 12),
       if (onSeeAll != null)
-        CupertinoButton(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          minimumSize: const Size(44, 36),
-          onPressed: onSeeAll,
-          child: Text(
-            'viewAll'.tr(),
-            style: DashboardStyle.text(
-              context,
-              size: 12,
-              weight: FontWeight.w700,
-              color: DashboardStyle.orange,
+        DashboardHover(
+          builder: (context, hovered) => CupertinoButton(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            minimumSize: const Size(44, 36),
+            onPressed: onSeeAll,
+            child: Text(
+              'viewAll'.tr(),
+              style: DashboardStyle.text(
+                context,
+                size: 12,
+                weight: FontWeight.w700,
+                color: DashboardStyle.orange,
+              ).copyWith(
+                decoration: hovered ? TextDecoration.underline : null,
+                decorationColor: DashboardStyle.orange,
+              ),
             ),
           ),
         )
@@ -451,16 +476,27 @@ class _TaskProgressCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: DashboardStyle.border(context)),
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FractionallySizedBox(
-                    widthFactor: progress,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [DashboardStyle.amber, DashboardStyle.orange],
+                // TweenAnimationBuilder animates from the current value
+                // whenever the ratio changes; a single short-lived tween,
+                // no repeating ticker.
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: progress),
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: value,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              DashboardStyle.amber,
+                              DashboardStyle.orange,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        borderRadius: BorderRadius.circular(20),
                       ),
                     ),
                   ),
@@ -678,73 +714,77 @@ class _TransactionRow extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: EdgeInsets.zero,
-    onPressed: onTap,
-    child: DashboardPanel(
-      padding: const EdgeInsets.all(13),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withValues(alpha: 0.20)),
+  Widget build(BuildContext context) => DashboardHover(
+    builder: (context, hovered) => CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: onTap,
+      child: DashboardPanel(
+        padding: const EdgeInsets.all(13),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: color.withValues(alpha: 0.20)),
+                ),
+                child: Icon(icon, size: 17, color: color),
               ),
-              child: Icon(icon, size: 17, color: color),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashboardStyle.text(
+                        context,
+                        size: 12,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashboardStyle.text(
+                        context,
+                        size: 10,
+                        color: DashboardStyle.muted(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.33,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    amount,
+                    textDirection: TextDirection.ltr,
                     style: DashboardStyle.text(
                       context,
                       size: 12,
                       weight: FontWeight.w700,
+                      color: color,
+                    ).copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DashboardStyle.text(
-                      context,
-                      size: 10,
-                      color: DashboardStyle.muted(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth * 0.33,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  amount,
-                  textDirection: TextDirection.ltr,
-                  style: DashboardStyle.text(
-                    context,
-                    size: 12,
-                    weight: FontWeight.w700,
-                    color: color,
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -857,7 +897,7 @@ class _ActiveTimersSection extends StatelessWidget {
         for (final project in projects.projects) project.id: project,
       };
       return Padding(
-        padding: const EdgeInsets.only(top: 26),
+        padding: const EdgeInsets.only(top: AppSpacing.xxl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -985,7 +1025,7 @@ class _RecentProjectsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Consumer<ProjectProvider>(
     builder: (context, projects, _) => Padding(
-      padding: const EdgeInsets.only(top: 26),
+      padding: const EdgeInsets.only(top: AppSpacing.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1001,74 +1041,80 @@ class _RecentProjectsSection extends StatelessWidget {
             for (final project in projects.projects.take(3))
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => onOpenProject(project),
-                  child: DashboardPanel(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: DashboardStyle.orange.withValues(
-                              alpha: 0.10,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.briefcase,
-                            size: 19,
-                            color: DashboardStyle.orange,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                project.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: DashboardStyle.text(
-                                  context,
-                                  size: 13,
-                                  weight: FontWeight.w700,
-                                ),
+                child: DashboardHover(
+                  builder: (context, hovered) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => onOpenProject(project),
+                    child: DashboardPanel(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: DashboardStyle.orange.withValues(
+                                alpha: 0.10,
                               ),
-                              if (project.customer?.isNotEmpty == true) ...[
-                                const SizedBox(height: 4),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.briefcase,
+                              size: 19,
+                              color: DashboardStyle.orange,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  project.customer!,
+                                  project.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: DashboardStyle.text(
                                     context,
-                                    size: 11,
-                                    color: DashboardStyle.muted(context),
+                                    size: 13,
+                                    weight: FontWeight.w700,
                                   ),
                                 ),
+                                if (project.customer?.isNotEmpty == true) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    project.customer!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: DashboardStyle.text(
+                                      context,
+                                      size: 11,
+                                      color: DashboardStyle.muted(context),
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${projects.getTasks(project.id).where((t) => !t.isArchived).length}',
-                          style: DashboardStyle.text(
-                            context,
-                            weight: FontWeight.w700,
-                            color: DashboardStyle.orange,
+                          const SizedBox(width: 8),
+                          Text(
+                            '${projects.getTasks(project.id).where((t) => !t.isArchived).length}',
+                            style: DashboardStyle.text(
+                              context,
+                              weight: FontWeight.w700,
+                              color: DashboardStyle.orange,
+                            ).copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          CupertinoIcons.chevron_forward,
-                          size: 14,
-                          color: DashboardStyle.muted(context),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 14,
+                            color: DashboardStyle.muted(context),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1089,31 +1135,16 @@ class _EmptyState extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: EdgeInsets.zero,
-    onPressed: onTap,
-    child: DashboardPanel(
-      child: Row(
-        children: [
-          Icon(icon, size: 22, color: DashboardStyle.muted(context)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: DashboardStyle.text(
-                context,
-                size: 12,
-                color: DashboardStyle.muted(context),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(
-            CupertinoIcons.add_circled,
-            color: DashboardStyle.orange,
-            size: 22,
-          ),
-        ],
+  Widget build(BuildContext context) => DashboardHover(
+    builder: (context, hovered) => CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: onTap,
+      child: DashboardPanel(
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.lg,
+          horizontal: AppSpacing.md,
+        ),
+        child: AppEmptyState(icon: icon, title: label, compact: true),
       ),
     ),
   );

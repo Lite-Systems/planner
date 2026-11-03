@@ -26,6 +26,11 @@ class ProjectTask {
   final double estimatedTime;
   final double hourlyRate;
 
+  /// Minutes after [startDate] the local notification fires. Shared by normal
+  /// task reminders (60 = the legacy "an hour after start" behavior) and
+  /// meeting reminders, where the offset becomes user-configurable.
+  final int reminderOffsetMinutes;
+
   /// Member IDs tagged on this task (runtime; persisted in task_assignees).
   final List<String> assigneeIds;
 
@@ -56,6 +61,7 @@ class ProjectTask {
     this.timerEndAt,
     this.estimatedTime = 0.0,
     this.hourlyRate = 0.0,
+    this.reminderOffsetMinutes = 60,
     this.isArchived = false,
     this.assigneeIds = const [],
   });
@@ -84,6 +90,7 @@ class ProjectTask {
       'timerEndAt': timerEndAt?.toIso8601String(),
       'estimatedTime': estimatedTime,
       'hourlyRate': hourlyRate,
+      'reminderOffsetMinutes': reminderOffsetMinutes,
       'isArchived': isArchived ? 1 : 0,
     };
   }
@@ -123,6 +130,7 @@ class ProjectTask {
           : null,
       estimatedTime: map['estimatedTime'] ?? 0.0,
       hourlyRate: map['hourlyRate'] ?? 0.0,
+      reminderOffsetMinutes: map['reminderOffsetMinutes'] ?? 60,
       isArchived: map['isArchived'] == 1,
       assigneeIds: assigneeIds,
     );
@@ -156,6 +164,7 @@ class ProjectTask {
     DateTime? timerEndAt,
     double? estimatedTime,
     double? hourlyRate,
+    int? reminderOffsetMinutes,
     bool? isArchived,
     List<String>? assigneeIds,
   }) {
@@ -182,6 +191,7 @@ class ProjectTask {
       timerEndAt: timerEndAt ?? this.timerEndAt,
       estimatedTime: estimatedTime ?? this.estimatedTime,
       hourlyRate: hourlyRate ?? this.hourlyRate,
+      reminderOffsetMinutes: reminderOffsetMinutes ?? this.reminderOffsetMinutes,
       isArchived: isArchived ?? this.isArchived,
       assigneeIds: assigneeIds ?? this.assigneeIds,
     );

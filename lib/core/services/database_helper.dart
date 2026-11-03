@@ -75,7 +75,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 24,
+      version: 25,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
       onOpen: (db) => SyncStore.install(db, enabled: _accountId != null),
@@ -155,6 +155,7 @@ CREATE TABLE tasks (
   timerEndAt TEXT,
   estimatedTime REAL DEFAULT 0,
   hourlyRate REAL DEFAULT 0,
+  reminderOffsetMinutes INTEGER DEFAULT 60,
   isArchived INTEGER DEFAULT 0,
   FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE CASCADE,
   FOREIGN KEY (paymentMethodId) REFERENCES payment_methods (id)
@@ -242,6 +243,9 @@ CREATE TABLE sticky_notes (
   id $idType,
   content $textType,
   colorIndex INTEGER DEFAULT 0,
+  isBold INTEGER DEFAULT 0,
+  isItalic INTEGER DEFAULT 0,
+  isImportant INTEGER DEFAULT 0,
   createdAt $textType,
   updatedAt $textType
 )
@@ -613,6 +617,29 @@ CREATE TABLE tasks (
         ''');
       } catch (e) {
         log('Migration Error v23 sticky_notes: $e');
+      }
+    }
+
+    if (oldVersion < 25) {
+      try {
+        await db.execute(
+          'ALTER TABLE tasks ADD COLUMN reminderOffsetMinutes INTEGER DEFAULT 60',
+        );
+      } catch (e) {
+        log('Migration Error v25 task offsets: $e');
+      }
+      try {
+        await db.execute(
+          'ALTER TABLE sticky_notes ADD COLUMN isBold INTEGER DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE sticky_notes ADD COLUMN isItalic INTEGER DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE sticky_notes ADD COLUMN isImportant INTEGER DEFAULT 0',
+        );
+      } catch (e) {
+        log('Migration Error v25 sticky note formatting: $e');
       }
     }
   }

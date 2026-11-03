@@ -2,6 +2,8 @@ import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_layout.dart';
+import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -100,7 +102,13 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Widget _list(ProjectProvider provider, {required bool showHeader}) {
     final projects = _filteredProjects(provider.projects);
     final list = projects.isEmpty
-        ? Center(child: Text('noProjectsYet'.tr()))
+        ? AppEmptyState(
+            icon: CupertinoIcons.briefcase,
+            title: 'noProjectsYet'.tr(),
+            subtitle: 'emptyProjectsSubtitle'.tr(),
+            ctaLabel: 'addProject'.tr(),
+            onCta: () => ProjectDialog.show(context),
+          )
         : ListView.builder(
             controller: _scrollController,
             primary: false,
@@ -110,6 +118,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               final project = projects[index];
               return ProjectCard(
                 project: project,
+                selected: widget.embedded && _selectedId == project.id,
                 onTap: () => _openProject(project),
               );
             },
@@ -138,21 +147,49 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  'projects'.tr(),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'projects'.tr(),
+                      style: AppText.sectionTitle(context),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${provider.projects.length} ${'projects'.tr()}',
+                      style: AppText.caption(context),
+                    ),
+                  ],
                 ),
               ),
               _filterButton(context),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
-                child: const FaIcon(FontAwesomeIcons.plus, size: 18),
-                onPressed: () => ProjectDialog.show(context),
+              const SizedBox(width: 4),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(40, 40),
+                  onPressed: () => ProjectDialog.show(context),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: AppShadows.card(context, tint: AppColors.primary.withValues(alpha: 0.30)),
+                    ),
+                    child: const Center(
+                      child: FaIcon(
+                        FontAwesomeIcons.plus,
+                        size: 16,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

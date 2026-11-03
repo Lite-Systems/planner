@@ -153,7 +153,9 @@ abstract final class AppShadows {
 // ── Card decoration ──────────────────────────────────────────────────────────
 
 abstract final class AppCard {
-  /// Standard surface card: background, hairline border, one soft shadow.
+  /// Standard surface card: background, hairline border, no elevation.
+  /// Used for inputs and static groupings; list cards should prefer
+  /// [elevated].
   static BoxDecoration container(
     BuildContext context, {
     double radius = AppRadius.xl,
@@ -165,6 +167,22 @@ abstract final class AppCard {
     borderRadius: BorderRadius.circular(radius),
     border: border ?? Border.all(color: AppColors.separator(context)),
     boxShadow: shadows,
+  );
+
+  /// Surface card that lifts off the page: same hairline border plus the
+  /// single soft [AppShadows.card] shadow. Kept opt-in so text inputs and
+  /// dense groupings stay visually flat and cheap to render on desktop.
+  static BoxDecoration elevated(
+    BuildContext context, {
+    double radius = AppRadius.xl,
+    Color? color,
+    BoxBorder? border,
+  }) => container(
+    context,
+    radius: radius,
+    color: color,
+    border: border,
+    shadows: AppShadows.card(context),
   );
 }
 

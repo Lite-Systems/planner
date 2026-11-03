@@ -1,79 +1,178 @@
 import 'dart:io';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/icon_utils.dart';
 import 'package:planner/models/project.dart';
+import 'package:planner/providers/project_provider.dart';
 
 class ProjectCard extends StatelessWidget {
   final Project project;
   final VoidCallback onTap;
+  final bool selected;
 
-  const ProjectCard({super.key, required this.project, required this.onTap});
+  const ProjectCard({
+    super.key,
+    required this.project,
+    required this.onTap,
+    this.selected = false,
+  });
 
-  static const _coverSize = 48.0;
-  static const _coverRadius = BorderRadius.all(Radius.circular(12));
+  static const _coverSize = 56.0;
+  static const _coverRadius = BorderRadius.all(Radius.circular(14));
 
   @override
   Widget build(BuildContext context) {
+    final isArchived = project.status == 'archived';
+    final border = selected
+        ? Border.all(color: AppColors.primary, width: 1.5)
+        : Border.all(color: AppColors.separator(context));
+    final background = selected
+        ? AppColors.primary.withValues(alpha: 0.06)
+        : AppColors.cardBackground(context);
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           padding: const EdgeInsets.all(14),
-          decoration: AppCard.container(context),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: border,
+            boxShadow: AppShadows.card(context),
+          ),
           child: Row(
             children: [
               _cover(context),
+              const SizedBox(width: 14),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        project.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: CupertinoTheme.of(context).textTheme.textStyle
-                            .copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                      ),
-                      if (project.customer != null &&
-                          project.customer!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
                           child: Text(
-                            project.customer!,
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      if (project.description.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Text(
-                            project.description,
-                            style: const TextStyle(
-                              color: CupertinoColors.systemGrey,
-                              fontSize: 14,
-                            ),
+                            project.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            style: AppText.body(context).copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
                           ),
                         ),
+                        if (isArchived) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.muted.resolveFrom(context)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                            ),
+                            child: Text(
+                              'archived'.tr(),
+                              style: AppText.micro(context).copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.secondaryLabel(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (project.customer != null &&
+                        project.customer!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        project.customer!,
+                        style: AppText.bodySecondary(context).copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
-                  ),
+                    if (project.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        project.description,
+                        style: AppText.bodySecondary(context),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Consumer<ProjectProvider>(
+                      builder: (context, provider, _) {
+                        final tasks = provider.getTasks(project.id);
+                        final total = tasks.where((t) => !t.isArchived).length;
+                        final done = tasks
+                            .where((t) => !t.isArchived && t.isDone)
+                            .length;
+                        final progress = total == 0 ? 0.0 : done / total;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  total == 0
+                                      ? 'noTasksYet'.tr()
+                                      : '$done/$total ${'tasks'.tr()}',
+                                  style: AppText.caption(context),
+                                ),
+                                const Spacer(),
+                                if (project.endDate != null)
+                                  Text(
+                                    DateFormat('yyyy-MM-dd', 'en')
+                                        .format(project.endDate!),
+                                    style: AppText.micro(context),
+                                  ),
+                              ],
+                            ),
+                            if (total > 0) ...[
+                              const SizedBox(height: 4),
+                              Container(
+                                height: 4,
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: AppColors.elevatedBackground(context),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                                child: FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: progress.clamp(0.0, 1.0),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: progress >= 1.0
+                                          ? AppColors.success
+                                          : AppColors.primary,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -96,7 +195,7 @@ class ProjectCard extends StatelessWidget {
           child: FaIcon(
             IconUtils.getIconData(project.icon ?? 0xe19f),
             color: CupertinoColors.white,
-            size: 28,
+            size: 26,
           ),
         ),
       );
@@ -134,7 +233,7 @@ class ProjectCard extends StatelessWidget {
       child: const Center(
         child: FaIcon(
           FontAwesomeIcons.briefcase,
-          size: 30,
+          size: 24,
           color: CupertinoColors.systemGrey,
         ),
       ),

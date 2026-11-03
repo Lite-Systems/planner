@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/utils/app_tokens.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../providers/income_provider.dart';
 import '../../../providers/project_provider.dart';
@@ -154,91 +155,99 @@ class _MetricCard extends StatelessWidget {
     final accent = dark
         ? Color.lerp(color, CupertinoColors.white, 0.18)!
         : Color.lerp(color, CupertinoColors.black, 0.18)!;
-    return CupertinoButton(
-      key: ValueKey('dashboard-metric-$id'),
-      padding: EdgeInsets.zero,
-      onPressed: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 140),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [
-              Color.alphaBlend(
-                color.withValues(alpha: dark ? 0.10 : 0.06),
+    return DashboardHover(
+      builder: (context, hovered) => CupertinoButton(
+        key: ValueKey('dashboard-metric-$id'),
+        padding: EdgeInsets.zero,
+        onPressed: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 140),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [
+                Color.alphaBlend(
+                  color.withValues(alpha: dark ? 0.10 : 0.06),
+                  DashboardStyle.surface(context),
+                ),
                 DashboardStyle.surface(context),
-              ),
-              DashboardStyle.surface(context),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: color.withValues(alpha: dark ? 0.34 : 0.25),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DashboardStyle.text(
-                      context,
-                      size: 12,
-                      weight: FontWeight.w700,
-                      color: accent,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 17, color: accent),
-                ),
               ],
             ),
-            const SizedBox(height: 18),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DashboardStyle.text(
-                context,
-                size: 10,
-                color: DashboardStyle.muted(context),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: color.withValues(
+                alpha: hovered ? 0.5 : (dark ? 0.34 : 0.25),
               ),
             ),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  settings.formatMoney(amount),
-                  textDirection: TextDirection.ltr,
-                  style: DashboardStyle.text(
-                    context,
-                    size: 20,
-                    weight: FontWeight.w800,
-                    color: id == 'income' || id == 'balance'
-                        ? accent
-                        : DashboardStyle.label(context),
+            boxShadow: AppShadows.card(
+              context,
+              tint: color.withValues(alpha: dark ? 0.22 : 0.14),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashboardStyle.text(
+                        context,
+                        size: 12,
+                        weight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 17, color: accent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DashboardStyle.text(
+                  context,
+                  size: 10,
+                  color: DashboardStyle.muted(context),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    settings.formatMoney(amount),
+                    textDirection: TextDirection.ltr,
+                    style: DashboardStyle.text(
+                      context,
+                      size: 20,
+                      weight: FontWeight.w800,
+                      color: id == 'income' || id == 'balance'
+                          ? accent
+                          : DashboardStyle.label(context),
+                    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

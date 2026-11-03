@@ -1,3 +1,4 @@
+import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'dart:io';
@@ -47,7 +48,12 @@ class ProjectDialog {
     showCupertinoModalPopup(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoPageScaffold(
+      builder: (context) => Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: AppLayout.of(context).isCompact ? double.infinity : 560,
+          ),
+          child: CupertinoPageScaffold(
         navigationBar: AppNavigationBar(
           middle: Text(
             project == null ? 'addProject'.tr() : 'editProject'.tr(),
@@ -174,6 +180,7 @@ class ProjectDialog {
             ),
           ),
         ),
+        )),
       ),
     );
   }
@@ -190,7 +197,7 @@ class _ImagePickerBox extends StatelessWidget {
     return GestureDetector(
       onTap: onPick,
       child: Container(
-        height: 200,
+        height: 160,
         decoration: BoxDecoration(
           color: AppColors.elevatedBackground(context),
           borderRadius: BorderRadius.circular(12),

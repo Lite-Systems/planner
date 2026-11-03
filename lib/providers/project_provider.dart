@@ -298,11 +298,24 @@ class ProjectProvider with ChangeNotifier {
       await NotificationService().cancelTaskReminder(task.id);
       return;
     }
+    final isMeeting = task.type == 'meeting';
+    // Meetings are alerted ahead of time ([reminderOffsetMinutes] before the
+    // start). Tasks keep the legacy "an hour after the start date" alert.
+    final when = isMeeting
+        ? task.startDate.subtract(Duration(minutes: task.reminderOffsetMinutes))
+        : task.startDate.add(Duration(minutes: task.reminderOffsetMinutes));
     await NotificationService().scheduleTaskReminder(
       taskId: task.id,
-      title: 'taskDueReminderTitle'.tr(),
-      body: 'taskDueReminderBody'.tr(namedArgs: {'name': task.name}),
-      startDate: task.startDate,
+      title: isMeeting ? 'meetingReminderTitle'.tr() : 'taskDueReminderTitle'.tr(),
+      body: isMeeting
+          ? 'meetingReminderBody'.tr(
+              namedArgs: {
+                'name': task.name,
+                'time': DateFormat('HH:mm', 'en').format(task.startDate),
+              },
+            )
+          : 'taskDueReminderBody'.tr(namedArgs: {'name': task.name}),
+      when: when,
     );
   }
 

@@ -1,14 +1,14 @@
 {
   "schema": "picalica-submission",
   "draft_status": "draft-candidate",
-  "prepared_at": "2026-10-18",
+  "prepared_at": "2026-10-27",
   "marketplace": "Picalica",
   "product": {
     "name": "Smart Planner",
     "name_ar": "المخطط الذكي",
     "title_ar_proposed": "المخطط الذكي - إدارة المشاريع والمهام والمالية",
     "title_ar_note": "يتّبع نمط العنوان في إرشادات بيكاليكا: اسم المنتج ثم وصف مختصر واضح. الحد الأقصى للطول غير موثّق في الصفحات المتاحة.",
-    "summary_ar": "تطبيق جاهز ومكتمل لإدارة المشاريع والمهام وتتبّع الوقت والإيرادات والمصروفات والمحافظ، يعمل دون إنترنت مع قاعدة بيانات SQLite محلية، بواجهة عربية/إنجليزية كاملة (RTL) وطباعة فواتير PDF. شيفرة مصدرية جاهزة للتعديل مبنية بـ Flutter.",
+    "summary_ar": "تطبيق جاهز ومكتمل لإدارة المشاريع والمهام وتتبّع الوقت والإيرادات والمصروفات والمحافظ، مع ملاحظات لاصقة (Sticky Notes) على لوحة التحكم، ومزامنة اختيارية عبر حساب (Firebase REST) للأجهزة المتعددة، يعمل دون إنترنت مع قاعدة بيانات SQLite محلية، بواجهة عربية/إنجليزية كاملة (RTL) وطباعة فواتير PDF. شيفرة مصدرية جاهزة للتعديل مبنية بـ Flutter.",
     "category_proposed": "تطبيقات",
     "category_note": "التصنيف المقترح: «تطبيقات» (تطبيقات جوال في الأساس مع إصدارات سطح مكتب وخارطة ويب)؛ يلزم التأكد من قائمة التصنيفات الدقيقة داخل نموذج رفع المنتج.",
     "tags": [
@@ -21,17 +21,18 @@
       "offline-first",
       "SQLite"
     ],
-    "version": "1.0.0+8",
-    "version_source": "pubspec.yaml (يلاحظ أن README.md تذكر قديمة 1.0.0+6)",
+    "version": "1.3.0+12",
+    "version_source": "pubspec.yaml (1.3.0+12)",
     "primary_language": "ar",
     "other_languages": [
       "en"
     ],
     "source_stack": [
-      "Flutter ^3.47.2 (fvm)",
+      "Flutter ^3.47.8 (fvm)",
       "Dart SDK ^3.12.1",
       "SQLite (sqflite / sqflite_common_ffi)",
-      "Firebase Messaging (اختياري)"
+      "Firebase Auth/Firestore REST (optional account sync)",
+      "macOS widget (optional)"
     ],
     "platforms_claimed": [
       "Android",
@@ -42,7 +43,7 @@
       "Linux"
     ],
     "platforms_verified": [
-      "فحوص تحليل واختبارات ناجحة بعد إزالة Firebase (2026-10-18)؛ بناءات release حديثة لمُلَّت بعد"
+      "فحوص flutter analyze و flutter test ناجحة (2026-10-27)؛ بناءات release لم تُحدَّث بعد"
     ],
     "preview_url": null,
     "preview_url_note": "رابط معاينة مباشر غير متوفر؛ موصى به بقوة في إرشادات بيكاليكا"

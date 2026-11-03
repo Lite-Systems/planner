@@ -43,13 +43,45 @@ class DashboardPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: DashboardStyle.surface(context),
-      border: Border.all(color: DashboardStyle.border(context)),
-      borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: AppCard.elevated(context, radius: AppRadius.xl),
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+/// Desktop hover affordance for tappable dashboard rows/cards: mouse users
+/// get a pointer cursor plus a gentle dim; touch devices never render the
+/// hover state (MouseRegion only fires for mouse hovering).
+class DashboardHover extends StatefulWidget {
+  const DashboardHover({
+    super.key,
+    required this.builder,
+    this.dimOpacity = 0.72,
+  });
+
+  final Widget Function(BuildContext context, bool hovered) builder;
+  final double dimOpacity;
+
+  @override
+  State<DashboardHover> createState() => _DashboardHoverState();
+}
+
+class _DashboardHoverState extends State<DashboardHover> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) {
+      if (!_hovered) setState(() => _hovered = true);
+    },
+    onExit: (_) {
+      if (_hovered) setState(() => _hovered = false);
+    },
+    child: AnimatedOpacity(
+      duration: const Duration(milliseconds: 120),
+      opacity: _hovered ? widget.dimOpacity : 1,
+      child: widget.builder(context, _hovered),
     ),
-    child: child,
   );
 }

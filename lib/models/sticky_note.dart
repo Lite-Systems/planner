@@ -12,10 +12,19 @@ class StickyNote {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Text formatting applied to the whole note ([isBold]/[isItalic]) and the
+  /// "important" marker that highlights high-priority notes on the board.
+  final bool isBold;
+  final bool isItalic;
+  final bool isImportant;
+
   StickyNote({
     required this.id,
     required this.content,
     this.colorIndex = 0,
+    this.isBold = false,
+    this.isItalic = false,
+    this.isImportant = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -24,6 +33,9 @@ class StickyNote {
     'id': id,
     'content': content,
     'colorIndex': colorIndex,
+    'isBold': isBold ? 1 : 0,
+    'isItalic': isItalic ? 1 : 0,
+    'isImportant': isImportant ? 1 : 0,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
   };
@@ -32,6 +44,9 @@ class StickyNote {
     id: map['id'] as String,
     content: map['content'] as String? ?? '',
     colorIndex: (map['colorIndex'] as int?) ?? 0,
+    isBold: map['isBold'] == 1,
+    isItalic: map['isItalic'] == 1,
+    isImportant: map['isImportant'] == 1,
     createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
         DateTime.now(),
     updatedAt: DateTime.tryParse(map['updatedAt'] as String? ?? '') ??
@@ -43,12 +58,18 @@ class StickyNote {
     String? id,
     String? content,
     int? colorIndex,
+    bool? isBold,
+    bool? isItalic,
+    bool? isImportant,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => StickyNote(
     id: id ?? this.id,
     content: content ?? this.content,
     colorIndex: colorIndex ?? this.colorIndex,
+    isBold: isBold ?? this.isBold,
+    isItalic: isItalic ?? this.isItalic,
+    isImportant: isImportant ?? this.isImportant,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );

@@ -5,7 +5,7 @@
 Smart Planner is a comprehensive freelance, project, task, and finance management app built with Flutter. It combines project tracking, time billing, income/expense management, wallets, reminders, PDF invoicing, voice input, backup/restore, and full Arabic/English localization in one offline-first app.
 
 - **App name:** Smart Planner
-- **Package:** `planner` · **Version:** 1.0.0+8
+- **Package:** `planner` · **Version:** 1.3.0+12
 - **Bundle ID (iOS):** `com.litesystems.smartplanner`
 - **UI:** Responsive Cupertino with shared navy/orange styling, light/dark themes and top-bar module navigation (no sidebar)
 - **Platforms:** Android, iOS, Web, macOS, Windows, Linux

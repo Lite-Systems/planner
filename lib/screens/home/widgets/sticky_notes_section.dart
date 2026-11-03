@@ -193,6 +193,9 @@ class _StickyNoteTile extends StatelessWidget {
         : height >= 173
         ? 7
         : 6;
+    // Scale the note's type size with the card width so the text stays
+    // readable on both compact phones and wide desktop columns.
+    final noteFontSize = (width / 22).clamp(11.0, 14.0);
     final now = DateTime.now();
     final updatedLabel =
         note.updatedAt.day == now.day &&
@@ -235,34 +238,61 @@ class _StickyNoteTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: DashboardStyle.text(
                         context,
-                        size: 12.5,
-                        weight: FontWeight.w500,
+                        size: noteFontSize,
+                        weight: note.isBold ? FontWeight.w700 : FontWeight.w500,
                         color: ink,
-                      ).copyWith(height: 1.45),
+                      ).copyWith(
+                        height: 1.45,
+                        fontStyle: note.isItalic
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.pencil,
-                        size: 11,
-                        color: ink.withValues(alpha: 0.55),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          updatedLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: DashboardStyle.text(
-                            context,
-                            size: 10,
-                            weight: FontWeight.w600,
-                            color: ink.withValues(alpha: 0.60),
+                      if (note.isImportant) ...[
+                        Icon(
+                          CupertinoIcons.exclamationmark_triangle_fill,
+                          size: 11,
+                          color: ink.withValues(alpha: 0.75),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            'stickyImportant'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashboardStyle.text(
+                              context,
+                              size: 10,
+                              weight: FontWeight.w700,
+                              color: ink.withValues(alpha: 0.85),
+                            ),
                           ),
                         ),
-                      ),
+                      ] else ...[
+                        Icon(
+                          CupertinoIcons.pencil,
+                          size: 11,
+                          color: ink.withValues(alpha: 0.55),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            updatedLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashboardStyle.text(
+                              context,
+                              size: 10,
+                              weight: FontWeight.w600,
+                              color: ink.withValues(alpha: 0.60),
+                            ),
+                          ),
+                        ),
+                      ],
                       GestureDetector(
                         onTap: () => _confirmDelete(context),
                         child: Padding(
@@ -304,6 +334,35 @@ class _StickyNoteTile extends StatelessWidget {
               ),
             ),
           ),
+          if (note.isImportant)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Transform.rotate(
+                angle: 0.08,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: CupertinoColors.systemRed.withValues(alpha: 0.90),
+                    borderRadius: BorderRadius.circular(6),
+                    boxShadow: [
+                      BoxShadow(
+                        color: CupertinoColors.black.withValues(alpha: 0.15),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.exclamationmark,
+                    size: 13,
+                    color: CupertinoColors.white,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -420,6 +479,44 @@ class _DashedRRectPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
+class _FormatToggle extends StatelessWidget {
+  const _FormatToggle({
+    required this.child,
+    required this.active,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final Widget child;
+  final bool active;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active
+              ? activeColor
+              : DashboardStyle.elevated(context),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active
+                ? activeColor
+                : DashboardStyle.border(context),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _NoteEditorSheet extends StatefulWidget {
   const _NoteEditorSheet({required this.provider, this.note});
 
@@ -436,6 +533,9 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   )..addListener(_handleTextChanged);
   late int _colorIndex = widget.note?.colorIndex ??
       widget.provider.notes.length % StickyNotePalette.colors.length;
+  late bool _isBold = widget.note?.isBold ?? false;
+  late bool _isItalic = widget.note?.isItalic ?? false;
+  late bool _isImportant = widget.note?.isImportant ?? false;
 
   @override
   void dispose() {
@@ -453,7 +553,10 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
     final note = widget.note;
     if (note != null &&
         note.content == content &&
-        note.colorIndex == _colorIndex) {
+        note.colorIndex == _colorIndex &&
+        note.isBold == _isBold &&
+        note.isItalic == _isItalic &&
+        note.isImportant == _isImportant) {
       Navigator.of(context).pop();
       return;
     }
@@ -462,6 +565,9 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
         id: note?.id ?? '',
         content: content,
         colorIndex: _colorIndex,
+        isBold: _isBold,
+        isItalic: _isItalic,
+        isImportant: _isImportant,
         createdAt: note?.createdAt ?? DateTime.now(),
         updatedAt: note?.updatedAt ?? DateTime.now(),
       ),
@@ -504,7 +610,10 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
     final canSave = _textController.text.trim().isNotEmpty &&
         (widget.note == null ||
             widget.note!.content != _textController.text.trim() ||
-            widget.note!.colorIndex != _colorIndex);
+            widget.note!.colorIndex != _colorIndex ||
+            widget.note!.isBold != _isBold ||
+            widget.note!.isItalic != _isItalic ||
+            widget.note!.isImportant != _isImportant);
 
     return Container(
       decoration: BoxDecoration(
@@ -556,14 +665,19 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               const SizedBox(height: 10),
               CupertinoTextField(
                 controller: _textController,
-                minLines: 5,
-                maxLines: 5,
+                minLines: 3,
+                maxLines: 8,
                 autofocus: !editing,
                 textCapitalization: TextCapitalization.sentences,
                 placeholder: 'stickyHint'.tr(),
                 padding: const EdgeInsets.all(14),
                 maxLength: 1000,
-                style: DashboardStyle.text(context, size: 13),
+                style: DashboardStyle.text(context, size: 13).copyWith(
+                  fontWeight: _isBold ? FontWeight.w700 : FontWeight.w500,
+                  fontStyle: _isItalic
+                      ? FontStyle.italic
+                      : FontStyle.normal,
+                ),
                 cursorColor: DashboardStyle.orange,
                 decoration: BoxDecoration(
                   color: DashboardStyle.elevated(context),
@@ -571,6 +685,73 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                   border: Border.all(color: DashboardStyle.border(context)),
                 ),
               ),
+              const SizedBox(height: 10),
+              // Formatting toolbar: bold / italic / important markers are
+              // applied to the whole note and saved into the sticky_notes row.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _FormatToggle(
+                    active: _isBold,
+                    activeColor: DashboardStyle.orange,
+                    onTap: () => setState(() => _isBold = !_isBold),
+                    child: Text(
+                      'B',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: _isBold
+                            ? CupertinoColors.white
+                            : DashboardStyle.muted(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _FormatToggle(
+                    active: _isItalic,
+                    activeColor: CupertinoColors.activeBlue,
+                    onTap: () => setState(() => _isItalic = !_isItalic),
+                    child: Text(
+                      'I',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w700,
+                        color: _isItalic
+                            ? CupertinoColors.white
+                            : DashboardStyle.muted(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _FormatToggle(
+                    active: _isImportant,
+                    activeColor: CupertinoColors.systemRed,
+                    onTap: () => setState(() => _isImportant = !_isImportant),
+                    child: Icon(
+                      _isImportant
+                          ? CupertinoIcons.exclamationmark_shield_fill
+                          : CupertinoIcons.exclamationmark_shield,
+                      size: 18,
+                      color: _isImportant
+                          ? CupertinoColors.white
+                          : CupertinoColors.systemRed,
+                    ),
+                  ),
+                ],
+              ),
+              if (_isImportant) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'stickyImportantHint'.tr(),
+                  textAlign: TextAlign.center,
+                  style: DashboardStyle.text(
+                    context,
+                    size: 11,
+                    color: DashboardStyle.muted(context),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

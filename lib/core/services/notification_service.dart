@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -46,7 +47,7 @@ class NotificationService {
   }
 
   Future<void> _initialize() async {
-    tzdata.initializeTimeZones();
+    await _configureLocalTimeZone();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -88,14 +89,16 @@ class NotificationService {
     ),
   );
 
+  /// Schedules a reminder to fire exactly at [when]. Callers compute the
+  /// moment (task reminders fire an hour after start; meeting reminders fire
+  /// a user-selected delay **before** the meeting time).
   Future<void> scheduleTaskReminder({
     required String taskId,
     required String title,
     required String body,
-    required DateTime startDate,
+    required DateTime when,
   }) => _runSafely('schedule task reminder', () async {
     await _notificationsPlugin.cancel(id: _idForTask(taskId));
-    final when = startDate.add(const Duration(hours: 1));
     if (!when.isAfter(DateTime.now())) return;
 
     await _notificationsPlugin.zonedSchedule(
@@ -115,6 +118,26 @@ class NotificationService {
     'cancel task reminder',
     () => _notificationsPlugin.cancel(id: _idForTask(taskId)),
   );
+
+  /// Mirrors the OS timezone into the `tz` database. The timezone package
+  /// defaults to UTC, so without this every scheduled alert fires at the UTC
+  /// wall clock — the classic "scheduled notification never shows / shows
+  /// hours late" failure.
+  Future<void> _configureLocalTimeZone() async {
+    if (kIsWeb) return;
+    tzdata.initializeTimeZones();
+    if (!kIsWeb &&
+        !{TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS}
+            .contains(defaultTargetPlatform)) {
+      return;
+    }
+    try {
+      final info = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(info.identifier));
+    } catch (error) {
+      _logFailure('configure local timezone', error);
+    }
+  }
 
   Future<void> _runSafely(
     String operation,
