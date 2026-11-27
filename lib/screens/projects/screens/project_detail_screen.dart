@@ -1,6 +1,10 @@
 import 'package:planner/core/widgets/app_navigation_bar.dart';
+import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Tooltip;
 import 'package:planner/core/utils/app_colors.dart';
+import 'package:planner/core/utils/app_layout.dart';
+import 'package:planner/core/widgets/app_ui.dart';
 import 'dart:io';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/icon_utils.dart';
@@ -47,6 +51,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   String _selectedType = 'all';
   String _selectedStatus = 'all';
   String _selectedMemberId = 'all';
+  String _selectedPayment = 'all';
   bool _filtersExpanded = false;
 
   @override
@@ -78,6 +83,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     _selectedType = 'all';
     _selectedStatus = 'all';
     _selectedMemberId = 'all';
+    _selectedPayment = 'all';
     _filtersExpanded = false;
     Provider.of<ProjectProvider>(
       context,
@@ -245,7 +251,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       (_searchController.text.trim().isNotEmpty ? 1 : 0) +
       (_selectedType != 'all' ? 1 : 0) +
       (_selectedStatus != 'all' ? 1 : 0) +
-      (_selectedMemberId != 'all' ? 1 : 0);
+      (_selectedMemberId != 'all' ? 1 : 0) +
+      (_selectedPayment != 'all' ? 1 : 0);
 
   void _clearFilters() {
     setState(() {
@@ -253,6 +260,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       _selectedType = 'all';
       _selectedStatus = 'all';
       _selectedMemberId = 'all';
+      _selectedPayment = 'all';
     });
   }
 
@@ -271,6 +279,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 controller: _searchController,
                 placeholder: 'searchTasks'.tr(),
                 style: AppText.body(context),
+                backgroundColor: AppColors.cardBackground(context),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 onTap: () {
                   if (_filtersExpanded) {
                     setState(() => _filtersExpanded = false);
@@ -282,30 +292,68 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             const SizedBox(width: AppSpacing.sm),
             CupertinoButton(
               key: const ValueKey('project-task-filters'),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(40, 36),
               onPressed: () {
                 FocusScope.of(context).unfocus();
                 setState(() => _filtersExpanded = !_filtersExpanded);
               },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FaIcon(
-                    _filtersExpanded
-                        ? FontAwesomeIcons.chevronUp
-                        : FontAwesomeIcons.sliders,
-                    size: 14,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: _filtersExpanded || _hasFilters
+                      ? AppColors.primary.withValues(alpha: 0.12)
+                      : AppColors.cardBackground(context),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: _filtersExpanded || _hasFilters
+                        ? AppColors.primary.withValues(alpha: 0.4)
+                        : AppColors.separator(context),
                   ),
-                  const SizedBox(width: 6),
-                  Text('filterTasks'.tr(), style: AppText.caption(context)),
-                  if (_hasFilters) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      '($_activeFilterCount)',
-                      style: AppText.caption(context),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FaIcon(
+                      _filtersExpanded
+                          ? FontAwesomeIcons.chevronUp
+                          : FontAwesomeIcons.sliders,
+                      size: 13,
+                      color: AppColors.primary,
                     ),
+                    if (!AppLayout.of(context).isCompact) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        'filterTasks'.tr(),
+                        style: AppText.caption(context).copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                    if (_hasFilters) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$_activeFilterCount',
+                          style: AppText.micro(context).copyWith(
+                            color: CupertinoColors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],
@@ -366,6 +414,16 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               },
               onSelected: (value) => setState(() => _selectedStatus = value),
             ),
+            _filterGroup(
+              title: 'sectionPayment'.tr(),
+              group: 'payment',
+              selected: _selectedPayment,
+              options: {
+                for (final value in ['all', 'paid', 'unpaid'])
+                  value: value.tr(),
+              },
+              onSelected: (value) => setState(() => _selectedPayment = value),
+            ),
             if (members.isNotEmpty)
               _filterGroup(
                 title: 'allMembers'.tr(),
@@ -423,6 +481,63 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     ),
   );
 
+  List<ProjectTask> _selectedTasks() =>
+      Provider.of<ProjectProvider>(context, listen: false)
+          .getTasks(widget.project.id)
+          .where((t) => _selectedTaskIds.contains(t.id))
+          .toList();
+
+  void _endSelection() => setState(() {
+    _isSelectionMode = false;
+    _selectedTaskIds.clear();
+  });
+
+  void _shareSelected(BuildContext context) {
+    final tasks = _selectedTasks();
+    if (tasks.isEmpty) return;
+    _sharePdf(tasks, sharePositionOrigin: _shareOrigin(context));
+    _endSelection();
+  }
+
+  void _printSelected() {
+    final tasks = _selectedTasks();
+    if (tasks.isEmpty) return;
+    _generatePdf(tasks);
+    _endSelection();
+  }
+
+  void _deleteSelected() {
+    if (_selectedTaskIds.isEmpty) return;
+    showCupertinoDialog(
+      useRootNavigator: false,
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: Text('deleteTasks'.tr()),
+        content: Text('deleteTasksConfirm'.tr()),
+        actions: [
+          CupertinoDialogAction(
+            child: Text('cancel'.tr()),
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            child: Text('delete'.tr()),
+            onPressed: () {
+              final provider = Provider.of<ProjectProvider>(
+                context,
+                listen: false,
+              );
+              for (final id in _selectedTaskIds) {
+                provider.deleteTask(id, widget.project.id);
+              }
+              _endSelection();
+              Navigator.pop(dialogContext);
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,156 +550,78 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
         return CupertinoPageScaffold(
           navigationBar: AppNavigationBar(
             middle: Text(project.name),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!_isSelectionMode) ...[
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(FontAwesomeIcons.userGroup, size: 18),
-                    onPressed: () =>
-                        ProjectMembersSheet.show(context, widget.project.id),
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(FontAwesomeIcons.penToSquare, size: 20),
-                    onPressed: () =>
-                        ProjectDialog.show(context, project: project),
-                  ),
-                  if (provider.archivableCount(widget.project.id) > 0)
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      child: const FaIcon(
-                        FontAwesomeIcons.boxArchive,
-                        size: 18,
+            trailing: _NavActions(
+              compact: AppLayout.of(context).isCompact,
+              actions: _isSelectionMode
+                  ? [
+                      _NavAction(
+                        icon: FontAwesomeIcons.trashCan,
+                        label: 'deleteTasks'.tr(),
+                        destructive: true,
+                        onTap: _deleteSelected,
                       ),
-                      onPressed: () => _confirmArchive(context),
-                    ),
-                ],
-                if (_isSelectionMode) ...[
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(
-                      FontAwesomeIcons.trashCan,
-                      color: CupertinoColors.destructiveRed,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      if (_selectedTaskIds.isEmpty) return;
-                      showCupertinoDialog(
-                        useRootNavigator: false,
-                        context: context,
-                        builder: (context) => CupertinoAlertDialog(
-                          title: Text('deleteTasks'.tr()),
-                          content: Text('deleteTasksConfirm'.tr()),
-                          actions: [
-                            CupertinoDialogAction(
-                              child: Text('cancel'.tr()),
-                              onPressed: () => Navigator.pop(context),
-                            ),
-                            CupertinoDialogAction(
-                              isDestructiveAction: true,
-                              child: Text('delete'.tr()),
-                              onPressed: () {
-                                final provider = Provider.of<ProjectProvider>(
-                                  context,
-                                  listen: false,
-                                );
-                                for (var id in _selectedTaskIds) {
-                                  provider.deleteTask(id, widget.project.id);
-                                }
-                                setState(() {
-                                  _isSelectionMode = false;
-                                  _selectedTaskIds.clear();
-                                });
-                                Navigator.pop(context);
-                              },
-                            ),
-                          ],
+                      _NavAction(
+                        icon: FontAwesomeIcons.whatsapp,
+                        label: 'shareInvoice'.tr(),
+                        color: CupertinoColors.activeGreen,
+                        onTap: () => _shareSelected(context),
+                      ),
+                      _NavAction(
+                        icon: FontAwesomeIcons.print,
+                        label: 'printInvoice'.tr(),
+                        onTap: _printSelected,
+                      ),
+                      _NavAction(
+                        icon: FontAwesomeIcons.boxArchive,
+                        label: 'archiveTasks'.tr(),
+                        onTap: () {
+                          if (_selectedTaskIds.isEmpty) return;
+                          _confirmArchive(
+                            context,
+                            ids: Set<String>.from(_selectedTaskIds),
+                          );
+                        },
+                      ),
+                    ]
+                  : [
+                      _NavAction(
+                        icon: FontAwesomeIcons.userGroup,
+                        label: 'members'.tr(),
+                        onTap: () => ProjectMembersSheet.show(
+                          context,
+                          widget.project.id,
                         ),
-                      );
-                    },
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(
-                      FontAwesomeIcons.whatsapp,
-                      size: 20,
-                      color: CupertinoColors.activeGreen,
-                    ),
-                    onPressed: () {
-                      if (_selectedTaskIds.isEmpty) return;
-                      final provider = Provider.of<ProjectProvider>(
-                        context,
-                        listen: false,
-                      );
-                      final allTasks = provider.getTasks(widget.project.id);
-                      final selectedTasks = allTasks
-                          .where((t) => _selectedTaskIds.contains(t.id))
-                          .toList();
-                      if (selectedTasks.isNotEmpty) {
-                        _sharePdf(
-                          selectedTasks,
-                          sharePositionOrigin: _shareOrigin(context),
-                        );
-                        setState(() {
-                          _isSelectionMode = false;
-                          _selectedTaskIds.clear();
-                        });
-                      }
-                    },
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(FontAwesomeIcons.print, size: 20),
-                    onPressed: () {
-                      if (_selectedTaskIds.isEmpty) return;
-                      final provider = Provider.of<ProjectProvider>(
-                        context,
-                        listen: false,
-                      );
-                      final allTasks = provider.getTasks(widget.project.id);
-                      final selectedTasks = allTasks
-                          .where((t) => _selectedTaskIds.contains(t.id))
-                          .toList();
-                      if (selectedTasks.isNotEmpty) {
-                        _generatePdf(selectedTasks);
-                        setState(() {
-                          _isSelectionMode = false;
-                          _selectedTaskIds.clear();
-                        });
-                      }
-                    },
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(FontAwesomeIcons.boxArchive, size: 18),
-                    onPressed: () {
-                      if (_selectedTaskIds.isEmpty) return;
-                      _confirmArchive(
-                        context,
-                        ids: Set<String>.from(_selectedTaskIds),
-                      );
-                    },
-                  ),
-                ],
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  child: Text(_isSelectionMode ? 'cancel'.tr() : 'select'.tr()),
-                  onPressed: () {
-                    setState(() {
-                      _isSelectionMode = !_isSelectionMode;
-                      _selectedTaskIds.clear();
-                    });
-                  },
-                ),
-                if (!_isSelectionMode)
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    child: const FaIcon(FontAwesomeIcons.trashCan, size: 20),
-                    onPressed: () => _confirmDeleteProject(context),
-                  ),
-              ],
+                      ),
+                      _NavAction(
+                        icon: FontAwesomeIcons.penToSquare,
+                        label: 'editProject'.tr(),
+                        onTap: () =>
+                            ProjectDialog.show(context, project: project),
+                      ),
+                      if (provider.archivableCount(widget.project.id) > 0)
+                        _NavAction(
+                          icon: FontAwesomeIcons.boxArchive,
+                          label: 'archiveTasks'.tr(),
+                          onTap: () => _confirmArchive(context),
+                        ),
+                      _NavAction(
+                        icon: FontAwesomeIcons.trashCan,
+                        label: 'deleteProject'.tr(),
+                        destructive: true,
+                        onTap: () => _confirmDeleteProject(context),
+                      ),
+                    ],
+              toggle: CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(44, 44),
+                child: Text(_isSelectionMode ? 'cancel'.tr() : 'select'.tr()),
+                onPressed: () {
+                  setState(() {
+                    _isSelectionMode = !_isSelectionMode;
+                    _selectedTaskIds.clear();
+                  });
+                },
+              ),
             ),
           ),
           child: SafeArea(
@@ -592,24 +629,16 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               children: [
                 Column(
                   children: [
-                    if (project.customer != null &&
-                        project.customer!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          0,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            project.customer!,
-                            style: AppText.bodySecondary(context),
-                          ),
-                        ),
+                    _ProjectSummaryHeader(
+                      project: project,
+                      provider: provider,
+                      onShare: (origin) => _sharePdf(
+                        provider.activeTasks(widget.project.id),
+                        sharePositionOrigin: origin,
                       ),
-                    _ProjectSummaryHeader(project: project, provider: provider),
+                      onPrint: () =>
+                          _generatePdf(provider.activeTasks(widget.project.id)),
+                    ),
                     _buildFilters(provider.getMembers(widget.project.id)),
                     Expanded(
                       child: Consumer<ProjectProvider>(
@@ -641,6 +670,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                 .toList();
                           }
 
+                          if (_selectedPayment != 'all') {
+                            final paid = _selectedPayment == 'paid';
+                            tasks = tasks
+                                .where((t) => t.isPaid == paid)
+                                .toList();
+                          }
+
                           if (_selectedMemberId != 'all') {
                             tasks = tasks
                                 .where(
@@ -651,19 +687,24 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           }
 
                           if (tasks.isEmpty) {
-                            return AppEmptyState(
-                              icon: _hasFilters
-                                  ? CupertinoIcons.search
-                                  : CupertinoIcons.list_bullet,
-                              title: (_hasFilters
-                                      ? 'noMatchingTasks'
-                                      : 'noData')
-                                  .tr(),
-                              subtitle: _hasFilters
-                                  ? null
-                                  : 'emptyTasksSubtitle'.tr(),
-                              ctaLabel: _hasFilters ? 'clearFilters'.tr() : null,
-                              onCta: _hasFilters ? _clearFilters : null,
+                            // Scroll-safe: short windows, big text and an
+                            // open filter panel leave little room here.
+                            return SingleChildScrollView(
+                              child: AppEmptyState(
+                                icon: _hasFilters
+                                    ? CupertinoIcons.search
+                                    : CupertinoIcons.list_bullet,
+                                title:
+                                    (_hasFilters ? 'noMatchingTasks' : 'noData')
+                                        .tr(),
+                                subtitle: _hasFilters
+                                    ? null
+                                    : 'emptyTasksSubtitle'.tr(),
+                                ctaLabel: _hasFilters
+                                    ? 'clearFilters'.tr()
+                                    : null,
+                                onCta: _hasFilters ? _clearFilters : null,
+                              ),
                             );
                           }
 
@@ -704,171 +745,152 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         },
                       ),
                     ),
-                    Padding(
+                    Container(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.lg,
-                        AppSpacing.sm,
+                        AppSpacing.md,
                         AppSpacing.lg,
-                        AppSpacing.lg,
+                        AppSpacing.md,
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: CupertinoButton.filled(
-                              padding: EdgeInsets.zero,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(CupertinoIcons.add, size: 18),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'addTask'.tr(),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  NoAnimationPageRoute(
-                                    builder: (_) => AddTaskScreen(
-                                      projectId: widget.project.id,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: () {
-                                showCupertinoModalPopup(
-                                  useRootNavigator: false,
-                                  context: context,
-                                  builder: (_) => VoiceTaskSheet(
-                                    projectId: widget.project.id,
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.lg,
-                                  vertical: AppSpacing.md,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF8B5CF6),
-                                      AppColors.expensePrimary,
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.md,
-                                  ),
-                                  boxShadow: AppShadows.hero(
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundColor(context),
+                        border: Border(
+                          top: BorderSide(color: AppColors.separator(context)),
+                        ),
+                      ),
+                      child: AppLayout.constrain(
+                        maxWidth: 640,
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 46),
+                                onPressed: () {
+                                  Navigator.push(
                                     context,
-                                    AppColors.expensePrimary,
-                                    alpha: 0.25,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      CupertinoIcons.mic_fill,
-                                      color: CupertinoColors.white,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: Text(
-                                        'voiceCreate'.tr(),
-                                        textAlign: TextAlign.center,
-                                        style: AppText.body(context).copyWith(
-                                          color: CupertinoColors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                        ),
+                                    NoAnimationPageRoute(
+                                      builder: (_) => AddTaskScreen(
+                                        projectId: widget.project.id,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                // Floating Share/Print buttons for all tasks
-                if (!_isSelectionMode)
-                  Consumer<ProjectProvider>(
-                    builder: (context, provider, _) {
-                      final tasks = provider.activeTasks(widget.project.id);
-                      if (tasks.isEmpty) return const SizedBox.shrink();
-
-                      return Positioned(
-                        bottom: 80,
-                        right: 16,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: () => _sharePdf(
-                                tasks,
-                                sharePositionOrigin: _shareOrigin(context),
-                              ),
-                              child: Container(
-                                width: 50,
-                                height: 50,
-                                decoration: const BoxDecoration(
-                                  color: CupertinoColors.activeGreen,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: FaIcon(
-                                    FontAwesomeIcons.whatsapp,
-                                    color: CupertinoColors.white,
-                                    size: 24,
+                                  );
+                                },
+                                child: Container(
+                                  height: 46,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      begin: AlignmentDirectional.topStart,
+                                      end: AlignmentDirectional.bottomEnd,
+                                      colors: [
+                                        AppColors.primaryLight,
+                                        AppColors.primary,
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.md,
+                                    ),
+                                    boxShadow: AppShadows.hero(
+                                      context,
+                                      AppColors.primary,
+                                      alpha: 0.25,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        CupertinoIcons.add,
+                                        size: 18,
+                                        color: CupertinoColors.white,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'addTask'.tr(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppText.body(context).copyWith(
+                                            color: CupertinoColors.white,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: () => _generatePdf(tasks),
-                              child: Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  color: CupertinoColors.systemGrey.withValues(
-                                    alpha: 0.8,
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              flex: 2,
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 46),
+                                onPressed: () {
+                                  showCupertinoModalPopup(
+                                    useRootNavigator: false,
+                                    context: context,
+                                    builder: (_) => VoiceTaskSheet(
+                                      projectId: widget.project.id,
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  height: 46,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
                                   ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: FaIcon(
-                                    FontAwesomeIcons.print,
-                                    color: CupertinoColors.white,
-                                    size: 24,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.md,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.accent.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        CupertinoIcons.mic_fill,
+                                        color: AppColors.accent,
+                                        size: 17,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'voiceCreate'.tr(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppText.body(context).copyWith(
+                                            color: AppColors.accent,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -888,131 +910,226 @@ class _ProjectSummaryHeader extends StatelessWidget {
   const _ProjectSummaryHeader({
     required this.project,
     required this.provider,
+    required this.onShare,
+    required this.onPrint,
   });
 
   final Project project;
   final ProjectProvider provider;
+  final ValueChanged<Rect?> onShare;
+  final VoidCallback onPrint;
 
   @override
   Widget build(BuildContext context) {
+    context.select<SettingsProvider, (bool, String)>(
+      (s) => (s.hideAmounts, s.currency),
+    );
+    final settings = context.read<SettingsProvider>();
     final tasks = provider.getTasks(project.id);
     final active = tasks.where((t) => !t.isArchived).toList();
     final done = active.where((t) => t.isDone).length;
     final total = active.length;
     final progress = total == 0 ? 0.0 : done / total;
     final isArchived = project.status == 'archived';
+    var cost = 0.0;
+    var paid = 0.0;
+    for (final task in active) {
+      final value = settings.convert(task.cost, task.currency);
+      cost += value;
+      if (task.isPaid) paid += value;
+    }
+
+    Widget stat(String label, double value, Color color) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.elevatedBackground(context),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.micro(context).copyWith(fontSize: 11),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  settings.formatMoney(value),
+                  textDirection: ui.TextDirection.ltr,
+                  style: AppText.amount(context, color).copyWith(fontSize: 14),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget iconAction(
+      FaIconData icon,
+      String tooltip,
+      Color color,
+      void Function(BuildContext) onTap,
+    ) => Builder(
+      builder: (buttonContext) => Tooltip(
+        message: tooltip,
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(36, 36),
+          onPressed: total == 0 ? null : () => onTap(buttonContext),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: total == 0 ? 0.05 : 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: FaIcon(
+                icon,
+                size: 15,
+                color: total == 0 ? color.withValues(alpha: 0.4) : color,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.lg,
-        AppSpacing.sm,
+        AppSpacing.xs,
       ),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: AppCard.elevated(context),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _cover(context),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Row(
+              children: [
+                _cover(context),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          project.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.cardTitle(context),
-                        ),
+                      Text(
+                        project.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.cardTitle(
+                          context,
+                        ).copyWith(fontWeight: FontWeight.w800),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isArchived
-                              ? AppColors.elevatedBackground(context)
-                              : AppColors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(AppRadius.xl),
-                        ),
-                        child: Text(
-                          project.status.tr(),
-                          style: AppText.micro(context).copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          AppBadge(
+                            label: project.status.tr(),
                             color: isArchived
                                 ? AppColors.secondaryLabel(context)
-                                : AppColors.primary,
+                                : AppColors.info,
+                            dot: true,
                           ),
-                        ),
+                          if (project.customer != null &&
+                              project.customer!.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                project.customer!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.caption(context).copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
-                  if (project.customer != null &&
-                      project.customer!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      project.customer!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.bodySecondary(context).copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                  if (total > 0) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '$done/$total ${'tasks'.tr()}',
-                            style: AppText.caption(context),
-                          ),
-                        ),
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: AppText.caption(context).copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      height: 4,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: AppColors.elevatedBackground(context),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: progress.clamp(0.0, 1.0),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: progress >= 1.0
-                                ? AppColors.success
-                                : AppColors.primary,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                ),
+                const SizedBox(width: 6),
+                iconAction(
+                  FontAwesomeIcons.whatsapp,
+                  'shareInvoice'.tr(),
+                  CupertinoColors.activeGreen,
+                  (ctx) {
+                    final box = ctx.findRenderObject() as RenderBox?;
+                    onShare(
+                      box == null || !box.hasSize
+                          ? null
+                          : box.localToGlobal(Offset.zero) & box.size,
+                    );
+                  },
+                ),
+                const SizedBox(width: 6),
+                iconAction(
+                  FontAwesomeIcons.print,
+                  'printInvoice'.tr(),
+                  AppColors.secondaryLabel(context),
+                  (_) => onPrint(),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    total == 0
+                        ? 'noTasksYet'.tr()
+                        : '$done/$total ${'tasks'.tr()}',
+                    style: AppText.caption(context),
+                  ),
+                ),
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: AppText.caption(context).copyWith(
+                    color: progress >= 1
+                        ? AppColors.success
+                        : AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            AppProgressBar(value: progress, height: 6),
+            if (cost > 0) ...[
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  stat(
+                    'totalCost'.tr(),
+                    cost,
+                    AppColors.label.resolveFrom(context),
+                  ),
+                  const SizedBox(width: 8),
+                  stat('paid'.tr(), paid, AppColors.success),
+                  const SizedBox(width: 8),
+                  stat('remainingCost'.tr(), cost - paid, AppColors.warning),
                 ],
               ),
-             ),
-           ],
+            ],
+          ],
         ),
-       ));
+      ),
+    );
   }
 
   Widget _cover(BuildContext context) {
@@ -1064,6 +1181,116 @@ class _ProjectSummaryHeader extends StatelessWidget {
           color: CupertinoColors.systemGrey,
         ),
       ),
+    );
+  }
+}
+
+class _NavAction {
+  const _NavAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+    this.color,
+  });
+
+  final FaIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+  final Color? color;
+}
+
+/// Toolbar actions that stay inline on wide windows but collapse into a
+/// single "more" action sheet on phones, so the navigation bar never
+/// overflows or crowds out the project title.
+class _NavActions extends StatelessWidget {
+  const _NavActions({
+    required this.actions,
+    required this.toggle,
+    required this.compact,
+  });
+
+  final List<_NavAction> actions;
+  final Widget toggle;
+  final bool compact;
+
+  void _showSheet(BuildContext context) {
+    showCupertinoModalPopup<void>(
+      useRootNavigator: false,
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text('moreActions'.tr()),
+        actions: [
+          for (final action in actions)
+            CupertinoActionSheetAction(
+              isDestructiveAction: action.destructive,
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                action.onTap();
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FaIcon(
+                    action.icon,
+                    size: 16,
+                    color: action.destructive
+                        ? CupertinoColors.destructiveRed
+                        : (action.color ?? AppColors.primary),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text(action.label)),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(sheetContext),
+          child: Text('cancel'.tr()),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          toggle,
+          CupertinoButton(
+            key: const ValueKey('project-more-actions'),
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(40, 44),
+            onPressed: () => _showSheet(context),
+            child: const Icon(CupertinoIcons.ellipsis_circle, size: 24),
+          ),
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final action in actions)
+          Tooltip(
+            message: action.label,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(40, 44),
+              onPressed: action.onTap,
+              child: FaIcon(
+                action.icon,
+                size: 18,
+                color: action.destructive
+                    ? CupertinoColors.destructiveRed
+                    : action.color,
+              ),
+            ),
+          ),
+        toggle,
+      ],
     );
   }
 }

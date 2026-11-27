@@ -488,5 +488,15 @@
   "sectionOrganization": "Organization",
   "sectionPayment": "Payment",
   "emptyProjectsSubtitle": "Create your first project to start tracking tasks and payments",
-  "emptyTasksSubtitle": "Add your first task to get started"
+  "emptyTasksSubtitle": "Add your first task to get started",
+  "goodMorning": "Good morning",
+  "goodAfternoon": "Good afternoon",
+  "goodEvening": "Good evening",
+  "quickActions": "Quick actions",
+  "moreActions": "More actions",
+  "printInvoice": "Print invoice",
+  "shareInvoice": "Share invoice",
+  "overdue": "Overdue",
+  "dueOn": "Due",
+  "completedLabel": "Completed"
 }

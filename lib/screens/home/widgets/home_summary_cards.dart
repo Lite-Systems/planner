@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../providers/income_provider.dart';
@@ -49,7 +50,7 @@ class HomeSummaryCards extends StatelessWidget {
                 ),
                 settings: settings,
                 color: DashboardStyle.orange,
-                icon: CupertinoIcons.square_stack_3d_up,
+                icon: CupertinoIcons.creditcard_fill,
                 onTap: onWalletTap,
               ),
             ),
@@ -73,7 +74,7 @@ class HomeSummaryCards extends StatelessWidget {
                   amount: pending,
                   settings: settings,
                   color: DashboardStyle.amber,
-                  icon: CupertinoIcons.clock,
+                  icon: CupertinoIcons.clock_fill,
                   onTap: onPendingTap,
                 );
               },
@@ -92,7 +93,7 @@ class HomeSummaryCards extends StatelessWidget {
                 ),
                 settings: settings,
                 color: DashboardStyle.emerald,
-                icon: CupertinoIcons.arrow_up_right,
+                icon: CupertinoIcons.arrow_down_left,
                 onTap: onIncomeTap,
               ),
             ),
@@ -161,7 +162,7 @@ class _MetricCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         onPressed: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 140),
+          constraints: const BoxConstraints(minHeight: 132),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -191,10 +192,34 @@ class _MetricCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [
+                          Color.lerp(color, CupertinoColors.white, 0.15)!,
+                          color,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.30),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, size: 16, color: CupertinoColors.white),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: DashboardStyle.text(
                         context,
@@ -204,29 +229,16 @@ class _MetricCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 17, color: accent),
+                  Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 13,
+                    color: DashboardStyle.muted(
+                      context,
+                    ).withValues(alpha: hovered ? 1 : 0.6),
                   ),
                 ],
               ),
               const SizedBox(height: 18),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DashboardStyle.text(
-                  context,
-                  size: 10,
-                  color: DashboardStyle.muted(context),
-                ),
-              ),
-              const SizedBox(height: 6),
               SizedBox(
                 width: double.infinity,
                 child: FittedBox(
@@ -235,15 +247,30 @@ class _MetricCard extends StatelessWidget {
                   child: Text(
                     settings.formatMoney(amount),
                     textDirection: TextDirection.ltr,
-                    style: DashboardStyle.text(
-                      context,
-                      size: 20,
-                      weight: FontWeight.w800,
-                      color: id == 'income' || id == 'balance'
-                          ? accent
-                          : DashboardStyle.label(context),
-                    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    style:
+                        DashboardStyle.text(
+                          context,
+                          size: 22,
+                          weight: FontWeight.w800,
+                          color: id == 'balance' && amount < 0
+                              ? AppColors.danger
+                              : DashboardStyle.label(context),
+                        ).copyWith(
+                          letterSpacing: -0.3,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                   ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DashboardStyle.text(
+                  context,
+                  size: 11,
+                  color: DashboardStyle.muted(context),
                 ),
               ),
             ],
