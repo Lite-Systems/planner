@@ -5,22 +5,22 @@
     
     
       
-      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.000505">
+      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.000177">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="1: Switch to android build_aab_release lane" time="0.000369">
+      <testcase classname="fastlane.lanes" name="1: Switch to android build_aab_release lane" time="0.000101">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="2: flutter clean" time="27.527814">
+      <testcase classname="fastlane.lanes" name="2: flutter clean" time="8.104957">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="3: flutter build appbundle" time="304.934821">
+      <testcase classname="fastlane.lanes" name="3: flutter build appbundle" time="58.057375">
         
       </testcase>
     
