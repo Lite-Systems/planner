@@ -1,5 +1,7 @@
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Tooltip;
+import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
@@ -30,7 +32,6 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   String _searchQuery = '';
   String _statusFilter = 'all';
   String _sortOrder = 'name';
-  bool _filtersExpanded = false;
 
   @override
   void initState() {
@@ -101,225 +102,202 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   Widget _list(ProjectProvider provider, {required bool showHeader}) {
     final projects = _filteredProjects(provider.projects);
-    final list = projects.isEmpty
-        ? AppEmptyState(
-            icon: CupertinoIcons.briefcase,
-            title: 'noProjectsYet'.tr(),
-            subtitle: 'emptyProjectsSubtitle'.tr(),
-            ctaLabel: 'addProject'.tr(),
-            onCta: () => ProjectDialog.show(context),
-          )
-        : ListView.builder(
-            controller: _scrollController,
-            primary: false,
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: projects.length,
-            itemBuilder: (context, index) {
-              final project = projects[index];
-              return ProjectCard(
-                project: project,
-                selected: widget.embedded && _selectedId == project.id,
-                onTap: () => _openProject(project),
-              );
-            },
-          );
-    if (!showHeader) {
-      return Column(
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                top: 8,
-                start: 16,
-                end: 16,
-              ),
-              child: _filterButton(context),
+    final Widget list;
+    if (projects.isEmpty) {
+      list = _hasFilters && provider.projects.isNotEmpty
+          ? AppEmptyState(
+              icon: CupertinoIcons.search,
+              title: 'noData'.tr(),
+              ctaLabel: 'clearFilters'.tr(),
+              onCta: _clearFilters,
+            )
+          : AppEmptyState(
+              icon: CupertinoIcons.briefcase,
+              title: 'noProjectsYet'.tr(),
+              subtitle: 'emptyProjectsSubtitle'.tr(),
+              ctaLabel: 'addProject'.tr(),
+              onCta: () => ProjectDialog.show(context),
+            );
+    } else {
+      list = ListView.builder(
+        controller: _scrollController,
+        primary: false,
+        padding: const EdgeInsets.only(top: 4, bottom: 24),
+        itemCount: projects.length,
+        itemBuilder: (context, index) {
+          final project = projects[index];
+          return AppLayout.constrain(
+            ProjectCard(
+              project: project,
+              selected: widget.embedded && _selectedId == project.id,
+              onTap: () => _openProject(project),
             ),
-          ),
-          _filterPanel(context),
-          Expanded(child: list),
-        ],
+            maxWidth: showHeader ? double.infinity : 760,
+          );
+        },
       );
     }
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        if (showHeader)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'projects'.tr(),
+                        style: AppText.sectionTitle(context),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${provider.projects.length} ${'projects'.tr()}',
+                        style: AppText.caption(context),
+                      ),
+                    ],
+                  ),
+                ),
+                MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(40, 40),
+                    onPressed: () => ProjectDialog.show(context),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                          colors: [AppColors.primaryLight, AppColors.primary],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: AppShadows.card(
+                          context,
+                          tint: AppColors.primary.withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: const Center(
+                        child: FaIcon(
+                          FontAwesomeIcons.plus,
+                          size: 16,
+                          color: CupertinoColors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        AppLayout.constrain(
+          _filterBar(context, provider),
+          maxWidth: showHeader ? double.infinity : 760,
+        ),
+        Expanded(child: list),
+      ],
+    );
+  }
+
+  /// Always-visible search, status chips (with counts) and sort toggle.
+  /// Replaces the old collapsed filter panel, which hid the most common
+  /// action (search) behind an extra tap on phones.
+  Widget _filterBar(BuildContext context, ProjectProvider provider) {
+    int count(String status) => status == 'all'
+        ? provider.projects.length
+        : provider.projects.where((p) => p.status == status).length;
+    final byDate = _sortOrder == 'date';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'projects'.tr(),
-                      style: AppText.sectionTitle(context),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${provider.projects.length} ${'projects'.tr()}',
-                      style: AppText.caption(context),
-                    ),
-                  ],
+                child: CupertinoSearchTextField(
+                  placeholder: 'searchProjects'.tr(),
+                  controller: _searchController,
+                  style: AppText.body(context),
+                  backgroundColor: AppColors.cardBackground(context),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onChanged: (value) => setState(() => _searchQuery = value),
                 ),
               ),
-              _filterButton(context),
-              const SizedBox(width: 4),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'sortBy'.tr(),
                 child: CupertinoButton(
                   padding: EdgeInsets.zero,
-                  minimumSize: const Size(40, 40),
-                  onPressed: () => ProjectDialog.show(context),
+                  minimumSize: const Size(40, 36),
+                  onPressed: () =>
+                      setState(() => _sortOrder = byDate ? 'name' : 'date'),
                   child: Container(
-                    width: 36,
                     height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: AppShadows.card(context, tint: AppColors.primary.withValues(alpha: 0.30)),
-                    ),
-                    child: const Center(
-                      child: FaIcon(
-                        FontAwesomeIcons.plus,
-                        size: 16,
-                        color: CupertinoColors.white,
+                      color: byDate
+                          ? AppColors.primary.withValues(alpha: 0.12)
+                          : AppColors.cardBackground(context),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: byDate
+                            ? AppColors.primary.withValues(alpha: 0.4)
+                            : AppColors.separator(context),
                       ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          byDate
+                              ? CupertinoIcons.calendar
+                              : CupertinoIcons.textformat_abc,
+                          size: 16,
+                          color: byDate
+                              ? AppColors.primary
+                              : AppColors.secondaryLabel(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          CupertinoIcons.arrow_up_arrow_down,
+                          size: 12,
+                          color: byDate
+                              ? AppColors.primary
+                              : AppColors.secondaryLabel(context),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-        _filterPanel(context),
-        Expanded(child: list),
-      ],
-    );
-  }
-
-  Widget _filterButton(BuildContext context) {
-    return CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      onPressed: () => setState(() => _filtersExpanded = !_filtersExpanded),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FaIcon(
-            _filtersExpanded
-                ? FontAwesomeIcons.chevronUp
-                : FontAwesomeIcons.sliders,
-            size: 14,
-          ),
-          const SizedBox(width: 6),
-          Text('filterProjects'.tr()),
-          if (_hasFilters) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _activeFilterCount.toString(),
-                style: const TextStyle(
-                  color: CupertinoColors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (value, label) in [
+                ('all', 'allProjects'.tr()),
+                ('active', 'active'.tr()),
+                ('archived', 'archived'.tr()),
+              ])
+                AppFilterChip(
+                  key: ValueKey('project-status-$value'),
+                  label: '$label  ${count(value)}',
+                  selected: _statusFilter == value,
+                  onTap: () => setState(() => _statusFilter = value),
                 ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ],
       ),
-    );
-  }
-
-  int get _activeFilterCount {
-    var count = 0;
-    if (_searchQuery.trim().isNotEmpty) count++;
-    if (_statusFilter != 'all') count++;
-    if (_sortOrder != 'name') count++;
-    return count;
-  }
-
-  Widget _filterPanel(BuildContext context) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 180),
-      alignment: Alignment.topCenter,
-      child: _filtersExpanded
-          ? Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.elevatedBackground(context),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.separator(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CupertinoSearchTextField(
-                    placeholder: 'searchProjects'.tr(),
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _searchQuery = value),
-                  ),
-                  const SizedBox(height: 12),
-                  CupertinoSlidingSegmentedControl<String>(
-                    backgroundColor: AppColors.elevatedBackground(context),
-                    thumbColor: AppColors.cardBackground(context),
-                    groupValue: _statusFilter,
-                    children: {
-                      'all': Text('allProjects'.tr()),
-                      'active': Text('active'.tr()),
-                      'archived': Text('archived'.tr()),
-                    },
-                    onValueChanged: (value) {
-                      if (value != null) setState(() => _statusFilter = value);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'sortBy'.tr(),
-                          style: TextStyle(
-                            color: AppColors.secondaryLabel(context),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      CupertinoSlidingSegmentedControl<String>(
-                        backgroundColor: AppColors.elevatedBackground(context),
-                        thumbColor: AppColors.cardBackground(context),
-                        groupValue: _sortOrder,
-                        children: {
-                          'name': Text('nameLabel'.tr()),
-                          'date': Text('endDate'.tr()),
-                        },
-                        onValueChanged: (value) {
-                          if (value != null) setState(() => _sortOrder = value);
-                        },
-                      ),
-                    ],
-                  ),
-                  if (_hasFilters)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: CupertinoButton(
-                        padding: const EdgeInsets.only(top: 8),
-                        onPressed: _clearFilters,
-                        child: Text('clearFilters'.tr()),
-                      ),
-                    ),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(),
     );
   }
 
@@ -368,7 +346,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   ),
                   Expanded(
                     child: selected == null
-                        ? Center(child: Text('selectProject'.tr()))
+                        ? AppEmptyState(
+                            icon: CupertinoIcons.square_list,
+                            title: 'selectProject'.tr(),
+                          )
                         : ProjectDetailScreen(
                             key: ValueKey(selected.id),
                             project: selected,

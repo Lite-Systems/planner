@@ -487,5 +487,15 @@
   "sectionOrganization": "التنظيم",
   "sectionPayment": "الدفع",
   "emptyProjectsSubtitle": "أنشئ أول مشروع لتبدأ بتتبع المهام والمدفوعات",
-  "emptyTasksSubtitle": "أضف أول مهمة للبدء"
+  "emptyTasksSubtitle": "أضف أول مهمة للبدء",
+  "goodMorning": "صباح الخير",
+  "goodAfternoon": "مساء الخير",
+  "goodEvening": "مساء الخير",
+  "quickActions": "إجراءات سريعة",
+  "moreActions": "المزيد",
+  "printInvoice": "طباعة الفاتورة",
+  "shareInvoice": "مشاركة الفاتورة",
+  "overdue": "متأخر",
+  "dueOn": "الاستحقاق",
+  "completedLabel": "مكتمل"
 }

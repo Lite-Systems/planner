@@ -1,8 +1,10 @@
+import 'dart:ui' as ui;
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/core/utils/timer_ticker.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
@@ -28,6 +30,8 @@ class TaskCard extends StatefulWidget {
 }
 
 class _TaskCardState extends State<TaskCard> {
+  bool _hovered = false;
+
   @override
   Widget build(BuildContext context) {
     final task = widget.task;
@@ -38,267 +42,237 @@ class _TaskCardState extends State<TaskCard> {
       (s) => (s.hideAmounts, s.currency),
     );
     final settings = context.read<SettingsProvider>();
+    final selected =
+        widget.isSelectionMode && widget.selectedTaskIds.contains(task.id);
+    final status = task.isDone
+        ? 'done'
+        : (task.status == 'todo' ? 'toDo' : task.status);
+    final statusColor = taskStatusColor(status);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: AppCard.container(
-            context,
-            border:
-                widget.isSelectionMode &&
-                    widget.selectedTaskIds.contains(task.id)
-                ? Border.all(color: AppColors.primary, width: 2)
-                : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? Color.alphaBlend(
+                    AppColors.primary.withValues(alpha: 0.06),
+                    AppColors.cardBackground(context),
+                  )
+                : AppColors.cardBackground(context),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: selected
+                  ? AppColors.primary
+                  : (_hovered
+                        ? AppColors.primary.withValues(alpha: 0.35)
+                        : AppColors.separator(context)),
+              width: selected ? 1.5 : 1,
+            ),
+            boxShadow: AppShadows.card(context),
           ),
-          child: Row(
-            children: [
-              if (widget.isSelectionMode)
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg - 1),
+            child: Stack(
+              children: [
+                // Status accent on the leading edge.
+                PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 4, color: statusColor),
+                ),
                 Padding(
-                  padding: const EdgeInsets.only(right: 12.0),
-                  child: FaIcon(
-                    widget.selectedTaskIds.contains(task.id)
-                        ? FontAwesomeIcons.solidCircleCheck
-                        : FontAwesomeIcons.circle,
-                    color: widget.selectedTaskIds.contains(task.id)
-                        ? AppColors.primary
-                        : CupertinoColors.systemGrey,
-                    size: 20,
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.isSelectionMode)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: 12,
+                            top: 2,
+                          ),
+                          child: FaIcon(
+                            selected
+                                ? FontAwesomeIcons.solidCircleCheck
+                                : FontAwesomeIcons.circle,
+                            color: selected
+                                ? AppColors.primary
+                                : CupertinoColors.systemGrey,
+                            size: 20,
+                          ),
+                        ),
+                      Expanded(
+                        child: _content(context, task, settings, status),
+                      ),
+                    ],
                   ),
                 ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            task.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              settings.formatMoney(task.cost, task.currency),
-                              style: const TextStyle(
-                                color: CupertinoColors.systemGreen,
-                              ),
-                            ),
-                            if (task.estimatedTime > 0)
-                              Text(
-                                '${task.estimatedTime} ${'hours'.tr()}',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: CupertinoColors.systemGrey,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: task.status == 'done'
-                                ? CupertinoColors.systemGreen.withValues(
-                                    alpha: 0.1,
-                                  )
-                                : (task.status == 'inProgress'
-                                      ? CupertinoColors.systemOrange.withValues(
-                                          alpha: 0.1,
-                                        )
-                                      : CupertinoColors.systemGrey.withValues(
-                                          alpha: 0.1,
-                                        )),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            task.status.tr(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: task.status == 'done'
-                                  ? CupertinoColors.systemGreen
-                                  : (task.status == 'inProgress'
-                                        ? CupertinoColors.systemOrange
-                                        : CupertinoColors.systemGrey),
-                            ),
-                          ),
-                        ),
-                        // Timer Display — ticks itself every second; only the
-                        // elapsed time inside this chip rebuilds, never the card.
-                        _LiveTimerChip(task: task),
-                        // Timer Button
-                        MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: GestureDetector(
-                            onTap: () {
-                              // Prevent triggering row tap
-                              Provider.of<ProjectProvider>(
-                                context,
-                                listen: false,
-                              ).toggleTaskTimer(task.id, task.projectId);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: task.isTimerRunning
-                                    ? CupertinoColors.destructiveRed.withValues(
-                                        alpha: 0.1,
-                                      )
-                                    : AppColors.primary.withValues(alpha: 0.1),
-                              ),
-                              child: FaIcon(
-                                task.isTimerRunning
-                                    ? FontAwesomeIcons.stop
-                                    : FontAwesomeIcons.play,
-                                size: 12,
-                                color: task.isTimerRunning
-                                    ? CupertinoColors.destructiveRed
-                                    : AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (task.timerStartAt != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 2, right: 2),
-                            child: FaIcon(
-                              FontAwesomeIcons.clockRotateLeft,
-                              size: 10,
-                              color: CupertinoColors.systemGrey,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${'timerStart'.tr()}: ${DateFormat('HH:mm', 'en').format(task.timerStartAt!)}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: CupertinoColors.systemGrey,
-                            ),
-                          ),
-                          if (task.timerEndAt != null) ...[
-                            Text(
-                              ' - ${'timerEnd'.tr()}: ${DateFormat('HH:mm', 'en').format(task.timerEndAt!)}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: CupertinoColors.systemGrey,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                    if (task.details.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          task.details,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.bodySecondary(context),
-                        ),
-                      ),
-                    if (task.subTasks.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final doneCount = task.subTasks
-                              .where((s) => s['isDone'] == true)
-                              .length;
-                          final totalCount = task.subTasks.length;
-                          final progress = doneCount / totalCount;
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'todoList'.tr(),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: CupertinoColors.systemGrey,
-                                    ),
-                                  ),
-                                  Text(
-                                    '$doneCount/$totalCount (${(progress * 100).toStringAsFixed(0)}%)',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                height: 6,
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: AppColors.elevatedBackground(context),
-                                  borderRadius: BorderRadius.circular(2.5),
-                                ),
-                                child: FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: progress,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: progress == 1.0
-                                          ? CupertinoColors.activeGreen
-                                          : AppColors.primary,
-                                      borderRadius: BorderRadius.circular(2.5),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        buildTypeTag(task.type),
-                        buildPaymentTag(context, task),
-                        _TaskAssigneeChips(task: task),
-                      ],
-                    ),
-                  ],
+  Widget _content(
+    BuildContext context,
+    ProjectTask task,
+    SettingsProvider settings,
+    String status,
+  ) {
+    final muted = AppColors.secondaryLabel(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                task.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body(context).copyWith(
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                  decoration: task.isDone ? TextDecoration.lineThrough : null,
+                  decorationColor: muted,
+                  color: task.isDone ? muted : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  settings.formatMoney(task.cost, task.currency),
+                  textDirection: ui.TextDirection.ltr,
+                  style: AppText.amount(
+                    context,
+                    task.isPaid
+                        ? AppColors.success
+                        : AppColors.label.resolveFrom(context),
+                  ).copyWith(fontSize: 14),
+                ),
+                if (task.estimatedTime > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${task.estimatedTime} ${'hours'.tr()}',
+                    style: AppText.micro(context),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+        if (task.details.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            task.details,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.bodySecondary(context),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  AppBadge(
+                    label: status.tr(),
+                    color: taskStatusColor(status),
+                    dot: true,
+                  ),
+                  buildTypeTag(task.type),
+                  buildPaymentTag(context, task),
+                  // Ticks itself every second; only this chip rebuilds.
+                  _LiveTimerChip(task: task),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _TimerButton(task: task),
+          ],
+        ),
+        if (task.timerStartAt != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              FaIcon(FontAwesomeIcons.clockRotateLeft, size: 10, color: muted),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${'timerStart'.tr()}: ${DateFormat('HH:mm', 'en').format(task.timerStartAt!)}'
+                  '${task.timerEndAt != null ? '  ·  ${'timerEnd'.tr()}: ${DateFormat('HH:mm', 'en').format(task.timerEndAt!)}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.micro(context),
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        ],
+        if (task.subTasks.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Builder(
+            builder: (context) {
+              final doneCount = task.subTasks
+                  .where((s) => s['isDone'] == true)
+                  .length;
+              final totalCount = task.subTasks.length;
+              final progress = doneCount / totalCount;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.checkmark_square,
+                        size: 13,
+                        color: muted,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'todoList'.tr(),
+                          style: AppText.caption(context),
+                        ),
+                      ),
+                      Text(
+                        '$doneCount/$totalCount · ${(progress * 100).toStringAsFixed(0)}%',
+                        style: AppText.caption(context).copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: progress >= 1
+                              ? AppColors.success
+                              : AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  AppProgressBar(value: progress, height: 5),
+                ],
+              );
+            },
+          ),
+        ],
+        _TaskAssigneeChips(task: task),
+      ],
     );
   }
 
@@ -308,63 +282,81 @@ class _TaskCardState extends State<TaskCard> {
           .where((m) => m.id == task.paymentMethodId)
           .firstOrNull
           ?.name,
-      builder: (context, paymentName, _) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: task.isPaid
-                ? CupertinoColors.systemGreen.withValues(alpha: 0.1)
-                : CupertinoColors.systemOrange.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FaIcon(
-                task.isPaid
-                    ? FontAwesomeIcons.circleCheck
-                    : FontAwesomeIcons.circleInfo,
-                size: 10,
-                color: task.isPaid
-                    ? CupertinoColors.systemGreen
-                    : CupertinoColors.systemOrange,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                task.isPaid ? (paymentName ?? 'paid'.tr()) : 'unpaid'.tr(),
-                style: TextStyle(
-                  fontSize: 10,
-                  color: task.isPaid
-                      ? CupertinoColors.systemGreen
-                      : CupertinoColors.systemOrange,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (context, paymentName, _) => AppBadge(
+        icon: task.isPaid
+            ? CupertinoIcons.checkmark_circle_fill
+            : CupertinoIcons.clock,
+        label: task.isPaid ? (paymentName ?? 'paid'.tr()) : 'unpaid'.tr(),
+        color: task.isPaid ? AppColors.success : AppColors.warning,
+      ),
     );
   }
 }
 
 Widget buildTypeTag(String type) {
   final color = switch (type) {
-    'bug' => CupertinoColors.systemRed,
-    'meeting' => const Color(0xFF6366F1),
-    'enhancement' => CupertinoColors.systemBlue,
+    'bug' => AppColors.danger,
+    'meeting' => AppColors.accent,
+    'enhancement' => AppColors.info,
     _ => AppColors.primary,
   };
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Text(
-      type.tr(),
-      style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
-    ),
-  );
+  final icon = switch (type) {
+    'bug' => CupertinoIcons.ant,
+    'meeting' => CupertinoIcons.person_2,
+    'enhancement' => CupertinoIcons.wand_stars,
+    _ => CupertinoIcons.sparkles,
+  };
+  return AppBadge(label: type.tr(), color: color, icon: icon);
+}
+
+class _TimerButton extends StatelessWidget {
+  const _TimerButton({required this.task});
+
+  final ProjectTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final running = task.isTimerRunning;
+    final color = running ? AppColors.danger : AppColors.primary;
+    return Semantics(
+      button: true,
+      label: (running ? 'timerEnd' : 'timerStart').tr(),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Provider.of<ProjectProvider>(
+            context,
+            listen: false,
+          ).toggleTaskTimer(task.id, task.projectId),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: running ? color : color.withValues(alpha: 0.12),
+              boxShadow: running
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Center(
+              child: FaIcon(
+                running ? FontAwesomeIcons.stop : FontAwesomeIcons.play,
+                size: 12,
+                color: running ? CupertinoColors.white : color,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Assignee avatar chips for a task. Isolated into its own widget so a member
@@ -380,43 +372,45 @@ class _TaskAssigneeChips extends StatelessWidget {
     if (assignees.isEmpty) return const SizedBox.shrink();
     final visible = assignees.take(3).toList();
     final overflow = assignees.length - visible.length;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(width: 6),
-        ...visible.map((m) {
-          final color = Color(m.color);
-          return Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-                border: Border.all(color: color.withValues(alpha: 0.5)),
-              ),
-              child: Text(
-                m.initials,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...visible.map((m) {
+            final color = Color(m.color);
+            return Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color.withValues(alpha: 0.5)),
+                ),
+                child: Text(
+                  m.initials,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
                 ),
               ),
+            );
+          }),
+          if (overflow > 0)
+            Text(
+              '+$overflow',
+              style: const TextStyle(
+                fontSize: 11,
+                color: CupertinoColors.systemGrey,
+              ),
             ),
-          );
-        }),
-        if (overflow > 0)
-          Text(
-            '+$overflow',
-            style: const TextStyle(
-              fontSize: 11,
-              color: CupertinoColors.systemGrey,
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -505,15 +499,15 @@ class _LiveTimerChipState extends State<_LiveTimerChip> {
 
   Widget _buildChip(BuildContext context, ProjectTask task) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: task.isTimerRunning
-            ? AppColors.primary.withValues(alpha: 0.1)
+            ? AppColors.primary.withValues(alpha: 0.12)
             : AppColors.elevatedBackground(context),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
           color: task.isTimerRunning
-              ? AppColors.primary
+              ? AppColors.primary.withValues(alpha: 0.5)
               : AppColors.separator(context),
           width: 0.5,
         ),
@@ -523,7 +517,7 @@ class _LiveTimerChipState extends State<_LiveTimerChip> {
         children: [
           FaIcon(
             FontAwesomeIcons.clock,
-            size: 12,
+            size: 10,
             color: task.isTimerRunning
                 ? AppColors.primary
                 : CupertinoColors.systemGrey,
@@ -532,8 +526,9 @@ class _LiveTimerChipState extends State<_LiveTimerChip> {
           Text(
             _formatDuration(_currentSeconds),
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontFamily: AppText.family,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
               color: task.isTimerRunning
                   ? AppColors.primary

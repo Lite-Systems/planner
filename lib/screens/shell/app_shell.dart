@@ -228,12 +228,20 @@ class _ModuleBar extends StatelessWidget {
         TargetPlatform.linux => true,
         _ => false,
       };
-      final navigation = Row(
-        children: [
-          for (final module in sections)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+      // One segmented track instead of individually bordered buttons: it
+      // reads as a single control, takes less height on phones and keeps
+      // the selected module obvious in both themes.
+      final navigation = Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppColors.elevatedBackground(context),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.separator(context)),
+        ),
+        child: Row(
+          children: [
+            for (final module in sections)
+              Expanded(
                 child: _ModuleButton(
                   module: module,
                   selected: section == module,
@@ -242,12 +250,17 @@ class _ModuleBar extends StatelessWidget {
                   onTap: () => onSelect(module),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
       return Container(
         key: const ValueKey('module-top-bar'),
-        padding: EdgeInsets.fromLTRB(12, 8, 12, narrow ? 10 : 8),
+        padding: EdgeInsets.fromLTRB(
+          narrow ? 12 : 16,
+          narrow ? 4 : 8,
+          narrow ? 12 : 16,
+          narrow ? 10 : 8,
+        ),
         decoration: BoxDecoration(
           color: AppColors.backgroundColor(context),
           border: Border(
@@ -260,11 +273,16 @@ class _ModuleBar extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: _CompactBrand(showName: !desktop)),
+                      Expanded(
+                        child: _CompactBrand(
+                          showName: !desktop,
+                          section: section,
+                        ),
+                      ),
                       _PrivacyButton(),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   navigation,
                 ],
               )
@@ -286,9 +304,13 @@ class _ModuleBar extends StatelessWidget {
 }
 
 class _CompactBrand extends StatelessWidget {
-  const _CompactBrand({required this.showName});
+  const _CompactBrand({required this.showName, this.section});
 
   final bool showName;
+
+  /// When set (phones), the current module name is shown under the brand so
+  /// the compact header doubles as the page title.
+  final AppSection? section;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -298,29 +320,54 @@ class _CompactBrand extends StatelessWidget {
         width: 24,
         height: 24,
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          gradient: const LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [AppColors.primaryLight, AppColors.primary],
+          ),
           borderRadius: BorderRadius.circular(7),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.30),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: const Icon(
-          CupertinoIcons.square_grid_2x2,
+          CupertinoIcons.square_grid_2x2_fill,
           color: CupertinoColors.white,
-          size: 14,
+          size: 13,
         ),
       ),
-      if (showName) const SizedBox(width: 9),
+      if (showName) const SizedBox(width: 10),
       if (showName)
         Flexible(
-          child: Text(
-            'Smart Planner',
+          child: Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Smart Planner'),
+                if (section != null)
+                  TextSpan(
+                    text: '  ·  ${_sectionLabel(section!)}',
+                    style: AppText.caption(context).copyWith(fontSize: 12),
+                  ),
+              ],
+            ),
             key: const ValueKey('app-brand-name'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.cardTitle(context).copyWith(fontSize: 13),
+            style: AppText.cardTitle(
+              context,
+            ).copyWith(fontSize: 14, fontWeight: FontWeight.w800),
           ),
         ),
     ],
   );
 }
+
+String _sectionLabel(AppSection module) =>
+    (module == AppSection.home ? 'home' : module.name).tr();
 
 class _PrivacyButton extends StatelessWidget {
   @override
@@ -334,10 +381,28 @@ class _PrivacyButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         onPressed: () =>
             context.read<SettingsProvider>().setHideAmounts(!hidden),
-        child: Icon(
-          hidden ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-          size: 19,
-          color: AppColors.secondaryLabel(context),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: hidden
+                ? AppColors.primary.withValues(alpha: 0.12)
+                : AppColors.elevatedBackground(context),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: hidden
+                  ? AppColors.primary.withValues(alpha: 0.35)
+                  : AppColors.separator(context),
+            ),
+          ),
+          child: Icon(
+            hidden ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+            size: 17,
+            color: hidden
+                ? AppColors.primary
+                : AppColors.secondaryLabel(context),
+          ),
         ),
       ),
     ),
@@ -360,12 +425,18 @@ class _ModuleButton extends StatelessWidget {
   final VoidCallback onTap;
 
   IconData get _icon => switch (module) {
-    AppSection.home => CupertinoIcons.house,
-    AppSection.projects => CupertinoIcons.briefcase,
-    AppSection.todos => CupertinoIcons.checkmark_square,
-    AppSection.income => CupertinoIcons.arrow_down_left,
-    AppSection.expenses => CupertinoIcons.arrow_up_right,
-    AppSection.settings => CupertinoIcons.gear,
+    AppSection.home =>
+      selected ? CupertinoIcons.house_fill : CupertinoIcons.house,
+    AppSection.projects =>
+      selected ? CupertinoIcons.briefcase_fill : CupertinoIcons.briefcase,
+    AppSection.todos =>
+      selected
+          ? CupertinoIcons.checkmark_square_fill
+          : CupertinoIcons.checkmark_square,
+    AppSection.income => CupertinoIcons.arrow_down_left_circle,
+    AppSection.expenses => CupertinoIcons.arrow_up_right_circle,
+    AppSection.settings =>
+      selected ? CupertinoIcons.gear_solid : CupertinoIcons.gear,
   };
 
   @override
@@ -373,16 +444,19 @@ class _ModuleButton extends StatelessWidget {
     final color = selected
         ? AppColors.primary
         : AppColors.secondaryLabel(context);
-    final icon = Icon(_icon, size: 19, color: color);
+    final icon = Icon(_icon, size: stacked ? 19 : 18, color: color);
+    final text = _sectionLabel(module);
     final label = Flexible(
       child: Text(
-        (module == AppSection.home ? 'home' : module.name).tr(),
+        text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
         style: AppText.caption(context).copyWith(
-          fontSize: stacked ? 10 : 12,
+          fontSize: stacked ? 10 : 12.5,
+          height: 1.1,
           color: color,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
         ),
       ),
     );
@@ -390,31 +464,35 @@ class _ModuleButton extends StatelessWidget {
       selected: selected,
       button: true,
       child: Tooltip(
-        message: (module == AppSection.home ? 'home' : module.name).tr(),
+        message: text,
         child: CupertinoButton(
           key: ValueKey('module-${module.name}'),
           padding: EdgeInsets.zero,
-          minimumSize: Size(44, stacked ? 60 : 44),
+          minimumSize: Size(40, stacked ? 50 : 40),
           onPressed: onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
             width: double.infinity,
-            constraints: BoxConstraints(minHeight: stacked ? 60 : 44),
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+            constraints: BoxConstraints(minHeight: stacked ? 50 : 40),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
             decoration: BoxDecoration(
               color: selected
-                  ? AppColors.primary.withValues(alpha: 0.12)
-                  : AppColors.elevatedBackground(context),
-              borderRadius: BorderRadius.circular(12),
+                  ? AppColors.cardBackground(context)
+                  : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected
-                    ? AppColors.primary.withValues(alpha: 0.4)
-                    : AppColors.separator(context),
+                    ? AppColors.primary.withValues(alpha: 0.28)
+                    : const Color(0x00000000),
               ),
+              boxShadow: selected ? AppShadows.card(context) : null,
             ),
             child: stacked
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [icon, const SizedBox(height: 5), label],
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [icon, const SizedBox(height: 4), label],
                   )
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
