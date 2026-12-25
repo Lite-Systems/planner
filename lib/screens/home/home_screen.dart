@@ -28,6 +28,7 @@ import '../settings/payment_methods_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/app_shell.dart';
 import '../todos/todos_screen.dart';
+import 'widgets/cash_flow_chart.dart';
 import 'widgets/dashboard_style.dart';
 import 'widgets/home_summary_cards.dart';
 import 'widgets/sticky_notes_section.dart';
@@ -169,6 +170,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                           : AppSection.income,
                                     ),
                                   ),
+                                  if (!flags.$1)
+                                    CashFlowChart(expensesEnabled: flags.$2),
                                   const SizedBox(height: AppSpacing.xxl),
                                   const StickyNotesSection(),
                                   const SizedBox(height: AppSpacing.xxl),

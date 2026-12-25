@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planner/core/services/pdf_service.dart';
+import 'package:planner/core/utils/invoice_totals.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
 import 'package:planner/models/project.dart';
 import 'package:planner/models/project_task.dart';
@@ -31,6 +32,7 @@ class TaskArchiveScreen extends StatelessWidget {
         tasks,
         context.locale,
         currency: settings.currency,
+        convert: settings.convert,
         showHourCost: settings.showHourCostInPrint,
         showTaskType: settings.showTaskTypeInPrint,
         showTaskTime: settings.showTaskTimeInPrint,
@@ -46,6 +48,7 @@ class TaskArchiveScreen extends StatelessWidget {
         tasks,
         context.locale,
         currency: settings.currency,
+        convert: settings.convert,
         showHourCost: settings.showHourCostInPrint,
         showTaskType: settings.showTaskTypeInPrint,
         showTaskTime: settings.showTaskTimeInPrint,
@@ -117,10 +120,15 @@ class _ProjectArchiveSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final totals = TaskTotals.of(
+      tasks,
+      fallbackCurrency: settings.currency,
+      convert: settings.convert,
+    );
     return AppListSection(
       header: Text(project.name),
       footer: Text(
-        '${tasks.length} • ${settings.formatMoney(tasks.fold<double>(0, (s, t) => s + t.cost))}',
+        '${tasks.length} • ${settings.formatMoney(totals.cost, totals.currency)}',
       ),
       children: [
         for (final task in tasks)

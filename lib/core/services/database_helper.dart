@@ -740,7 +740,13 @@ CREATE TABLE tasks (
     });
   }
 
-  Future<void> _saveTaskRelations(DatabaseExecutor tx, ProjectTask task) async {
+  /// [previous] is the stored row before an update. It limits the linked income
+  /// to fields that changed on the task, so manual income edits survive.
+  Future<void> _saveTaskRelations(
+    DatabaseExecutor tx,
+    ProjectTask task, {
+    Map<String, Object?>? previous,
+  }) async {
     await tx.delete('task_assignees', where: 'taskId=?', whereArgs: [task.id]);
     for (final memberId in task.assigneeIds) {
       await tx.insert('task_assignees', {
@@ -757,7 +763,24 @@ CREATE TABLE tasks (
       where: 'taskId=?',
       whereArgs: [task.id],
     );
-    if (existing.isNotEmpty) return;
+    if (existing.isNotEmpty) {
+      if (previous == null) return;
+      final changes = <String, Object?>{
+        if (previous['name'] != task.name) 'title': task.name,
+        if (previous['cost'] != task.cost) 'amount': task.cost,
+        if (previous['currency'] != task.currency) 'currency': task.currency,
+        if (previous['paymentMethodId'] != task.paymentMethodId)
+          'paymentMethodId': task.paymentMethodId,
+      };
+      if (changes.isEmpty) return;
+      await tx.update(
+        'incomes',
+        changes,
+        where: 'taskId=?',
+        whereArgs: [task.id],
+      );
+      return;
+    }
     final categories = await tx.query('income_categories');
     if (categories.isEmpty) {
       await tx.insert('income_categories', {
@@ -825,13 +848,19 @@ CREATE TABLE tasks (
   Future<int> updateTask(ProjectTask task) async {
     final db = await database;
     return db.transaction((tx) async {
+      final previous = await tx.query(
+        'tasks',
+        columns: ['name', 'cost', 'currency', 'paymentMethodId'],
+        where: 'id=?',
+        whereArgs: [task.id],
+      );
       final result = await tx.update(
         'tasks',
         task.toMap(),
         where: 'id=?',
         whereArgs: [task.id],
       );
-      await _saveTaskRelations(tx, task);
+      await _saveTaskRelations(tx, task, previous: previous.firstOrNull);
       return result;
     });
   }
@@ -857,15 +886,20 @@ CREATE TABLE tasks (
   ) async {
     if (taskIds.isEmpty) return {};
     final db = await instance.database;
-    final placeholders = List.filled(taskIds.length, '?').join(',');
-    final rows = await db.rawQuery(
-      'SELECT taskId, memberId FROM task_assignees WHERE taskId IN ($placeholders)',
-      taskIds,
-    );
     final map = <String, List<String>>{};
-    for (final row in rows) {
-      final taskId = row['taskId'] as String;
-      map.putIfAbsent(taskId, () => []).add(row['memberId'] as String);
+    // SQLite on older Android accepts at most 999 variables per statement.
+    const chunkSize = 500;
+    for (var start = 0; start < taskIds.length; start += chunkSize) {
+      final chunk = taskIds.skip(start).take(chunkSize).toList();
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = await db.rawQuery(
+        'SELECT taskId, memberId FROM task_assignees WHERE taskId IN ($placeholders)',
+        chunk,
+      );
+      for (final row in rows) {
+        final taskId = row['taskId'] as String;
+        map.putIfAbsent(taskId, () => []).add(row['memberId'] as String);
+      }
     }
     return map;
   }

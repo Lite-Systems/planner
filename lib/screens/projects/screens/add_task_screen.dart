@@ -108,7 +108,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       final minutes = (widget.task!.timeSpentInSeconds % 3600) ~/ 60;
       hoursController.text = hours.toString();
       minutesController.text = minutes.toString();
-      subTasks = List<Map<String, dynamic>>.from(widget.task!.subTasks);
+      // Copy each item: ticking one must not change the task until it is saved.
+      subTasks = [
+        for (final item in widget.task!.subTasks)
+          Map<String, dynamic>.from(item),
+      ];
       isPaid = widget.task!.isPaid;
       selectedPaymentMethodId = widget.task!.paymentMethodId;
       isArchived = widget.task!.isArchived;
@@ -285,6 +289,20 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return key.tr();
   }
 
+  /// Applies the picked day to [startDate], keeping its time of day because the
+  /// date picker reports midnight. The end date never precedes the start.
+  void _applyStartDate(DateTime picked) {
+    startDate = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+      startDate.hour,
+      startDate.minute,
+    );
+    final firstDay = DateUtils.dateOnly(startDate);
+    if (endDate != null && endDate!.isBefore(firstDay)) endDate = firstDay;
+  }
+
   /// Applies the picked time of day to [startDate], keeping its date part.
   void _applyMeetingTime(DateTime picked) {
     setState(() {
@@ -362,7 +380,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
                 final hours = int.tryParse(hoursController.text) ?? 0;
                 final minutes = int.tryParse(minutesController.text) ?? 0;
-                final newTimeSpentSeconds = (hours * 3600) + (minutes * 60);
+                final newTimeSpentSeconds =
+                    widget.task?.recordedSecondsFor(hours, minutes) ??
+                    (hours * 3600) + (minutes * 60);
 
                 bool shouldSave = true;
 
@@ -764,9 +784,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                         mode: CupertinoDatePickerMode.date,
                         use24hFormat: true,
                         onDateTimeChanged: (DateTime newDate) {
-                          setState(() {
-                            startDate = newDate;
-                          });
+                          setState(() => _applyStartDate(newDate));
                         },
                       ),
                     ),
@@ -787,8 +805,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('endDate'.tr()),
+            Expanded(child: Text('endDate'.tr())),
+            if (endDate != null)
+              CupertinoButton(
+                key: const ValueKey('clear-end-date'),
+                padding: EdgeInsets.zero,
+                onPressed: () => setState(() => endDate = null),
+                child: Icon(
+                  CupertinoIcons.clear_circled_solid,
+                  size: 18,
+                  color: CupertinoColors.systemGrey,
+                  semanticLabel: 'clearEndDate'.tr(),
+                ),
+              ),
             CupertinoButton(
+              key: const ValueKey('end-date'),
               padding: EdgeInsets.zero,
               child: Text(
                 endDate != null
@@ -797,6 +828,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 style: const TextStyle(color: AppColors.primary),
               ),
               onPressed: () {
+                final firstDay = DateUtils.dateOnly(startDate);
+                final current = DateUtils.dateOnly(endDate ?? startDate);
+                final initial = current.isBefore(firstDay) ? firstDay : current;
+                // The picker reports only scrolls, so select its first value.
+                setState(() => endDate = initial);
                 showCupertinoModalPopup(
                   useRootNavigator: false,
                   context: context,
@@ -810,10 +846,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     child: SafeArea(
                       top: false,
                       child: CupertinoDatePicker(
-                        initialDateTime: endDate ?? startDate,
+                        initialDateTime: initial,
                         mode: CupertinoDatePickerMode.date,
                         use24hFormat: true,
-                        minimumDate: startDate,
+                        minimumDate: firstDay,
                         onDateTimeChanged: (DateTime newDate) {
                           setState(() {
                             endDate = newDate;

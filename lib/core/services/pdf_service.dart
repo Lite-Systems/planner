@@ -13,6 +13,8 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../models/project.dart';
 import '../../models/project_task.dart';
+import '../utils/currency_helper.dart';
+import '../utils/invoice_totals.dart';
 
 /// One completed task prepared for the weekly schedule report. Built on the
 /// main isolate (where project names are already cached by ProjectProvider).
@@ -58,6 +60,7 @@ class PdfService {
     List<ProjectTask> tasks,
     Locale locale, {
     required String currency,
+    required MoneyConverter convert,
     bool showHourCost = true,
     bool showTaskType = true,
     bool showTaskTime = true,
@@ -70,6 +73,7 @@ class PdfService {
       tasks,
       locale,
       currency: currency,
+      convert: convert,
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -88,6 +92,7 @@ class PdfService {
     List<ProjectTask> tasks,
     Locale locale, {
     required String currency,
+    required MoneyConverter convert,
     bool showHourCost = true,
     bool showTaskType = true,
     bool showTaskTime = true,
@@ -101,6 +106,7 @@ class PdfService {
       tasks,
       locale,
       currency: currency,
+      convert: convert,
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -169,6 +175,7 @@ class PdfService {
     List<ProjectTask> tasks,
     Locale locale, {
     required String currency,
+    required MoneyConverter convert,
     required bool showHourCost,
     required bool showTaskType,
     required bool showTaskTime,
@@ -183,7 +190,12 @@ class PdfService {
       project: project,
       tasks: tasks,
       isArabic: locale.languageCode == 'ar',
-      currency: currency,
+      // Totalled here because the converter cannot cross into the isolate.
+      totals: TaskTotals.of(
+        tasks,
+        fallbackCurrency: currency,
+        convert: convert,
+      ),
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -211,6 +223,7 @@ class PdfService {
     Locale locale,
     String filePath, {
     required String currency,
+    required MoneyConverter convert,
     bool showHourCost = true,
     bool showTaskType = true,
     bool showTaskTime = true,
@@ -223,6 +236,7 @@ class PdfService {
       tasks,
       locale,
       currency: currency,
+      convert: convert,
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -242,6 +256,7 @@ class PdfService {
     List<ProjectTask> tasks,
     Locale locale, {
     required String currency,
+    required MoneyConverter convert,
     bool showHourCost = true,
     bool showTaskType = true,
     bool showTaskTime = true,
@@ -254,6 +269,7 @@ class PdfService {
       tasks,
       locale,
       currency: currency,
+      convert: convert,
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -275,6 +291,7 @@ class PdfService {
     List<ProjectTask> tasks,
     Locale locale, {
     required String currency,
+    required MoneyConverter convert,
     bool showHourCost = true,
     bool showTaskType = true,
     bool showTaskTime = true,
@@ -287,6 +304,7 @@ class PdfService {
       tasks,
       locale,
       currency: currency,
+      convert: convert,
       showHourCost: showHourCost,
       showTaskType: showTaskType,
       showTaskTime: showTaskTime,
@@ -798,7 +816,7 @@ class _PdfJob {
     required this.project,
     required this.tasks,
     required this.isArabic,
-    required this.currency,
+    required this.totals,
     required this.showHourCost,
     required this.showTaskType,
     required this.showTaskTime,
@@ -814,7 +832,7 @@ class _PdfJob {
   final Project project;
   final List<ProjectTask> tasks;
   final bool isArabic;
-  final String currency;
+  final TaskTotals totals;
   final bool showHourCost;
   final bool showTaskType;
   final bool showTaskTime;
@@ -985,12 +1003,10 @@ pw.Widget _buildHeader(
 
 pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
   final tasks = job.tasks;
-  final currency = job.currency;
-  final totalCost = tasks.fold(0.0, (sum, t) => sum + t.cost);
-  final totalPaid = tasks
-      .where((t) => t.isPaid)
-      .fold(0.0, (sum, t) => sum + t.cost);
-  final totalRemaining = totalCost - totalPaid;
+  final currency = job.totals.currency;
+  final totalCost = job.totals.cost;
+  final totalPaid = job.totals.paid;
+  final totalRemaining = job.totals.remaining;
   final completedTasks = tasks.where((t) => t.isCompleted).length;
   final completionRate = tasks.isEmpty
       ? 0.0
@@ -1208,7 +1224,6 @@ pw.Widget _buildTaskDetailsSection(_PdfJob job, bool isArabic) {
 }
 
 pw.Widget _buildTaskCard(_PdfJob job, ProjectTask task, bool isArabic) {
-  final currency = job.currency;
   return pw.Container(
     margin: const pw.EdgeInsets.only(bottom: 15),
     padding: const pw.EdgeInsets.all(12),
@@ -1230,7 +1245,11 @@ pw.Widget _buildTaskCard(_PdfJob job, ProjectTask task, bool isArabic) {
               ),
             ),
             if (job.showHourCost)
-              _buildPriceLabel(task.cost, currency, task.isPaid),
+              _buildPriceLabel(
+                task.cost,
+                CurrencyHelper.normalize(task.currency),
+                task.isPaid,
+              ),
           ],
         ),
         pw.SizedBox(height: 4),

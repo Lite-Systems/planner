@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/utils/task_grouping.dart';
 import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/core/utils/timer_ticker.dart';
 import 'package:planner/providers/project_provider.dart';
@@ -19,11 +20,15 @@ class TaskCard extends StatefulWidget {
     required this.task,
     this.isSelectionMode = false,
     this.selectedTaskIds = const {},
+    this.onToggleDone,
   });
   final Function()? onTap;
   final bool isSelectionMode;
   final Set<String> selectedTaskIds;
   final ProjectTask task;
+
+  /// Shows a one-tap complete/reopen button when set.
+  final VoidCallback? onToggleDone;
 
   @override
   State<TaskCard> createState() => _TaskCardState();
@@ -108,6 +113,12 @@ class _TaskCardState extends State<TaskCard> {
                                 : CupertinoColors.systemGrey,
                             size: 20,
                           ),
+                        ),
+                      if (widget.onToggleDone != null &&
+                          !widget.isSelectionMode)
+                        _DoneButton(
+                          done: task.isDone,
+                          onPressed: widget.onToggleDone!,
                         ),
                       Expanded(
                         child: _content(context, task, settings, status),
@@ -199,9 +210,11 @@ class _TaskCardState extends State<TaskCard> {
                     dot: true,
                   ),
                   buildTypeTag(task.type),
+                  if (!task.isDone && taskDueDate(task) != null)
+                    TaskDueBadge(task: task),
                   buildPaymentTag(context, task),
                   // Ticks itself every second; only this chip rebuilds.
-                  _LiveTimerChip(task: task),
+                  TaskTimerChip(task: task),
                 ],
               ),
             ),
@@ -293,6 +306,29 @@ class _TaskCardState extends State<TaskCard> {
   }
 }
 
+/// The task's due day, highlighted once it has passed. Needs a due date.
+class TaskDueBadge extends StatelessWidget {
+  const TaskDueBadge({super.key, required this.task});
+
+  final ProjectTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final overdue = isTaskOverdue(task, DateTime.now());
+    final date = DateFormat.MMMd(
+      context.locale.toString(),
+    ).format(taskDueDate(task)!);
+    return AppBadge(
+      icon: overdue
+          ? CupertinoIcons.exclamationmark_circle_fill
+          : CupertinoIcons.calendar,
+      // Not a middle dot: next to Arabic digits it reads as a zero.
+      label: overdue ? '${'overdue'.tr()}: $date' : date,
+      color: overdue ? AppColors.danger : CupertinoColors.systemGrey,
+    );
+  }
+}
+
 Widget buildTypeTag(String type) {
   final color = switch (type) {
     'bug' => AppColors.danger,
@@ -307,6 +343,30 @@ Widget buildTypeTag(String type) {
     _ => CupertinoIcons.sparkles,
   };
   return AppBadge(label: type.tr(), color: color, icon: icon);
+}
+
+class _DoneButton extends StatelessWidget {
+  const _DoneButton({required this.done, required this.onPressed});
+
+  final bool done;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 4),
+    child: CupertinoButton(
+      key: const ValueKey('task-toggle-done'),
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(40, 40),
+      onPressed: onPressed,
+      child: Icon(
+        done ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+        size: 24,
+        color: done ? AppColors.success : AppColors.secondaryLabel(context),
+        semanticLabel: (done ? 'reopenTask' : 'markTaskDone').tr(),
+      ),
+    ),
+  );
 }
 
 class _TimerButton extends StatelessWidget {
@@ -418,16 +478,16 @@ class _TaskAssigneeChips extends StatelessWidget {
 /// Elapsed-time chip for a task. Runs its own one-second ticker so only this
 /// chip rebuilds per tick — the surrounding card stays static, which matters
 /// on desktop where many cards can be visible at once.
-class _LiveTimerChip extends StatefulWidget {
-  const _LiveTimerChip({required this.task});
+class TaskTimerChip extends StatefulWidget {
+  const TaskTimerChip({super.key, required this.task});
 
   final ProjectTask task;
 
   @override
-  State<_LiveTimerChip> createState() => _LiveTimerChipState();
+  State<TaskTimerChip> createState() => _TaskTimerChipState();
 }
 
-class _LiveTimerChipState extends State<_LiveTimerChip> {
+class _TaskTimerChipState extends State<TaskTimerChip> {
   bool _attached = false;
 
   @override
@@ -437,7 +497,7 @@ class _LiveTimerChipState extends State<_LiveTimerChip> {
   }
 
   @override
-  void didUpdateWidget(_LiveTimerChip oldWidget) {
+  void didUpdateWidget(TaskTimerChip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.task.isTimerRunning != oldWidget.task.isTimerRunning) _sync();
   }

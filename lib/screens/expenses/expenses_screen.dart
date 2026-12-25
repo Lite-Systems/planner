@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_layout.dart';
 import '../../core/utils/app_tokens.dart';
+import '../../core/widgets/month_filter_bar.dart';
 import '../../models/expense.dart';
 import '../../models/expense_category.dart';
 import '../../models/payment_method.dart';
@@ -59,18 +60,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
   }
 
-  List<DateTime> _getAvailableMonths(List<Expense> expenses) {
-    final List<DateTime> months = [];
-    for (final exp in expenses) {
-      final date = DateTime(exp.date.year, exp.date.month);
-      if (!months.any((m) => m.year == date.year && m.month == date.month)) {
-        months.add(date);
-      }
-    }
-    months.sort((a, b) => b.compareTo(a)); // latest first
-    return months;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<ExpensesProvider>(
@@ -94,7 +83,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         final walletProvider = context.read<WalletProvider>();
         final desktop = AppLayout.of(context).isDesktop;
         final allExpenses = expProvider.expenses;
-        final availableMonths = _getAvailableMonths(allExpenses);
+        final availableMonths = MonthFilterBar.monthsOf(
+          allExpenses.map((e) => e.date),
+        );
 
         // 1. Filter by Selected Month
         List<Expense> monthFiltered = allExpenses;
@@ -169,7 +160,15 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
                   // ── Month Filter ───────────────────────────────────────────
                   SliverToBoxAdapter(
-                    child: _buildMonthFilterBar(availableMonths),
+                    child: MonthFilterBar(
+                      months: availableMonths,
+                      selected: _selectedMonth,
+                      onSelected: (month) => setState(() {
+                        _selectedMonth = month;
+                        // Reset the category filter when switching month.
+                        _selectedCategoryId = 'all';
+                      }),
+                    ),
                   ),
 
                   // ── Chart ──────────────────────────────────────────────────
@@ -431,84 +430,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // ── Month Filter Bar ───────────────────────────────────────────────────────
-
-  Widget _buildMonthFilterBar(List<DateTime> availableMonths) {
-    if (availableMonths.isEmpty) return const SizedBox.shrink();
-
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-
-    return Container(
-      height: 38,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: availableMonths.length + 1,
-        itemBuilder: (context, index) {
-          final isAll = index == 0;
-          final DateTime? month = isAll ? null : availableMonths[index - 1];
-          final isSelected = isAll
-              ? (_selectedMonth == null)
-              : (_selectedMonth != null &&
-                    _selectedMonth!.year == month!.year &&
-                    _selectedMonth!.month == month.month);
-
-          String label;
-          if (isAll) {
-            label = 'all'.tr();
-          } else {
-            label = DateFormat.yMMMM(context.locale.toString()).format(month!);
-          }
-
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                _selectedMonth = month;
-                _selectedCategoryId =
-                    'all'; // Reset category filter when switching month
-              });
-            },
-            child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: isSelected
-                    ? const LinearGradient(colors: AppColors.expenseGradient)
-                    : null,
-                color: isSelected
-                    ? null
-                    : (isDark
-                          ? AppColors.cardDark
-                          : AppColors.elevatedBackground(context)),
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(
-                  color: isSelected
-                      ? CupertinoColors.transparent
-                      : (isDark
-                            ? AppColors.cardBorderDark
-                            : const Color(0xFFE2E8F0)),
-                  width: 0.8,
-                ),
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: isSelected
-                      ? CupertinoColors.white
-                      : CupertinoColors.label.resolveFrom(context),
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }

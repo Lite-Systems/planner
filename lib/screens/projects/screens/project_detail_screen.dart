@@ -126,6 +126,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       tasks,
       context.locale,
       currency: settingsProvider.currency,
+      convert: settingsProvider.convert,
       showHourCost: settingsProvider.showHourCostInPrint,
       showTaskType: settingsProvider.showTaskTypeInPrint,
       showTaskTime: settingsProvider.showTaskTimeInPrint,
@@ -148,6 +149,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       tasks,
       context.locale,
       currency: settingsProvider.currency,
+      convert: settingsProvider.convert,
       showHourCost: settingsProvider.showHourCostInPrint,
       showTaskType: settingsProvider.showTaskTypeInPrint,
       showTaskTime: settingsProvider.showTaskTimeInPrint,
@@ -399,7 +401,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               group: 'type',
               selected: _selectedType,
               options: {
-                for (final value in ['all', 'newFeature', 'bug', 'enhancement'])
+                for (final value in [
+                  'all',
+                  'newFeature',
+                  'bug',
+                  'enhancement',
+                  'meeting',
+                ])
                   value: value.tr(),
               },
               onSelected: (value) => setState(() => _selectedType = value),

@@ -36,6 +36,15 @@ class ProjectTask {
 
   bool get isDone => isCompleted || status == 'done';
 
+  /// Recorded seconds for [hours] and [minutes] typed in the editor, which
+  /// hides seconds: unchanged fields keep the exact recorded time.
+  int recordedSecondsFor(int hours, int minutes) {
+    final unchanged =
+        hours == timeSpentInSeconds ~/ 3600 &&
+        minutes == (timeSpentInSeconds % 3600) ~/ 60;
+    return unchanged ? timeSpentInSeconds : hours * 3600 + minutes * 60;
+  }
+
   bool get canArchive => isDone && isPaid && !isArchived;
 
   ProjectTask({

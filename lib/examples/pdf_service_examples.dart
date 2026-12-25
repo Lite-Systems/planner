@@ -1,8 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../core/services/pdf_service.dart';
+import '../core/utils/currency_helper.dart';
 import '../models/project.dart';
 import '../models/project_task.dart';
+
+/// Example rates; the app passes `SettingsProvider.convert`.
+double _convert(double amount, String from, [String? to]) =>
+    CurrencyHelper.convert(
+      amount,
+      from,
+      to ?? CurrencyHelper.usd,
+      usdToEgp: 48.5,
+      usdToSar: 3.75,
+    );
 
 /// Example usage of the enhanced PDF service
 class PdfServiceExamples {
@@ -19,6 +30,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'USD',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
     );
@@ -35,6 +47,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'SAR', // Saudi Riyal
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
       // Note: isDraft parameter needs to be added to printProjectInvoice method
@@ -58,6 +71,7 @@ class PdfServiceExamples {
       context.locale,
       downloadsPath,
       currency: 'USD',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
       isDraft: false,
@@ -77,6 +91,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'EUR',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
       isDraft: false,
@@ -94,6 +109,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'USD',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
     );
@@ -110,6 +126,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'GBP',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
       isDraft: false,
@@ -131,6 +148,7 @@ class PdfServiceExamples {
       tasks,
       context.locale,
       currency: 'USD',
+      convert: _convert,
       showHourCost: false,
       showTaskType: false, // Hide task type badges
     );
@@ -152,6 +170,7 @@ class PdfServiceExamples {
       context.locale,
       path,
       currency: 'USD',
+      convert: _convert,
       showHourCost: true,
       showTaskType: true,
       isDraft: true, // Adds watermark
@@ -171,6 +190,7 @@ class PdfServiceExamples {
       context.locale,
       '/path/to/invoice_usd.pdf',
       currency: 'USD',
+      convert: _convert,
     );
 
     // EUR version
@@ -180,6 +200,7 @@ class PdfServiceExamples {
       context.locale,
       '/path/to/invoice_eur.pdf',
       currency: 'EUR',
+      convert: _convert,
     );
 
     // SAR version (Saudi Riyal)
@@ -189,6 +210,7 @@ class PdfServiceExamples {
       context.locale,
       '/path/to/invoice_sar.pdf',
       currency: 'SAR',
+      convert: _convert,
     );
   }
 
@@ -204,6 +226,7 @@ class PdfServiceExamples {
       const Locale('ar'),
       '/path/to/invoice_ar.pdf',
       currency: 'SAR',
+      convert: _convert,
     );
 
     // English version
@@ -213,6 +236,7 @@ class PdfServiceExamples {
       const Locale('en'),
       '/path/to/invoice_en.pdf',
       currency: 'USD',
+      convert: _convert,
     );
   }
 }
@@ -245,6 +269,7 @@ class _PrintInvoiceButtonState extends State<PrintInvoiceButton> {
         widget.tasks,
         context.locale,
         currency: 'USD',
+        convert: _convert,
         showHourCost: true,
         showTaskType: true,
       );
@@ -304,6 +329,7 @@ class PdfActionMenu extends StatelessWidget {
               tasks,
               context.locale,
               currency: 'USD',
+              convert: _convert,
             );
             break;
           case 'preview':
@@ -312,6 +338,7 @@ class PdfActionMenu extends StatelessWidget {
               tasks,
               context.locale,
               currency: 'USD',
+              convert: _convert,
             );
             break;
           case 'share':
@@ -320,6 +347,7 @@ class PdfActionMenu extends StatelessWidget {
               tasks,
               context.locale,
               currency: 'USD',
+              convert: _convert,
             );
             break;
           case 'save':
@@ -330,6 +358,7 @@ class PdfActionMenu extends StatelessWidget {
               context.locale,
               '/Users/hany/Downloads/$fileName',
               currency: 'USD',
+              convert: _convert,
             );
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(

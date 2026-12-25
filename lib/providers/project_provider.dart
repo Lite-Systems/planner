@@ -62,7 +62,7 @@ class ProjectProvider with ChangeNotifier {
       await DatabaseHelper.instance.updateTask(archived);
       final index = tasks?.indexWhere((t) => t.id == archived.id) ?? -1;
       if (index != -1) tasks![index] = archived;
-      await NotificationService().cancelTaskReminder(archived.id);
+      await _cancelReminders(archived.id);
     }
     // One aggregate refresh and one notification for the whole batch.
     await _refreshStats();
@@ -177,6 +177,9 @@ class ProjectProvider with ChangeNotifier {
   Future<void> deleteProject(String id) async {
     await DatabaseHelper.instance.deleteProject(id);
     await onFinancialDataChanged?.call();
+    for (final task in getTasks(id)) {
+      await _cancelReminders(task.id);
+    }
     _projects.removeWhere((p) => p.id == id);
     _tasks.remove(id);
     _members.remove(id);
@@ -243,20 +246,35 @@ class ProjectProvider with ChangeNotifier {
   }
 
   Future<void> updateTask(ProjectTask task) async {
-    final existingTask = _tasks[task.projectId]?.firstWhere(
-      (t) => t.id == task.id,
-      orElse: () => task,
-    );
-    final paymentChanged =
-        existingTask != null && existingTask.isPaid != task.isPaid;
+    final existing = _tasks[task.projectId]
+        ?.where((t) => t.id == task.id)
+        .firstOrNull;
+    final paymentChanged = existing != null && existing.isPaid != task.isPaid;
 
-    ProjectTask taskToUpdate = task;
-    if (task.status == 'done' && task.timerEndAt == null) {
-      taskToUpdate = task.copyWith(
-        timerEndAt: DateTime.now(),
-        timerStartAt: task.timerStartAt ?? task.startDate,
-      );
+    var taskToUpdate = task;
+    if (task.isDone) {
+      final now = DateTime.now();
+      if (taskToUpdate.isTimerRunning) {
+        taskToUpdate = _stopTimer(taskToUpdate, now);
+      }
+      // The finish time dates the task in the weekly report, so completing it
+      // again must replace an earlier pause or completion.
+      final completing = existing != null && !existing.isDone;
+      if (completing || taskToUpdate.timerEndAt == null) {
+        taskToUpdate = taskToUpdate.copyWith(
+          timerEndAt: now,
+          timerStartAt: taskToUpdate.timerStartAt ?? taskToUpdate.startDate,
+        );
+      }
     }
+    // Mirrors the linked-income update in DatabaseHelper.updateTask.
+    final incomeChanged =
+        taskToUpdate.isPaid &&
+        existing != null &&
+        (existing.name != taskToUpdate.name ||
+            existing.cost != taskToUpdate.cost ||
+            existing.currency != taskToUpdate.currency ||
+            existing.paymentMethodId != taskToUpdate.paymentMethodId);
     await DatabaseHelper.instance.updateTask(taskToUpdate);
     if (_tasks.containsKey(taskToUpdate.projectId)) {
       final index = _tasks[taskToUpdate.projectId]!.indexWhere(
@@ -269,16 +287,27 @@ class ProjectProvider with ChangeNotifier {
     await _refreshStats();
     notifyListeners();
     await _syncTaskReminder(taskToUpdate);
-    if (paymentChanged) await onFinancialDataChanged?.call();
+    if (paymentChanged || incomeChanged) {
+      await onFinancialDataChanged?.call();
+    }
     if (paymentChanged && onTaskPaidChanged != null) {
       await onTaskPaidChanged!(taskToUpdate, taskToUpdate.isPaid);
     }
   }
 
+  /// Moves a task to [status], keeping the legacy `isCompleted` flag in step.
+  Future<void> setTaskStatus(ProjectTask task, String status) async {
+    final current = task.isDone ? 'done' : task.status;
+    if (current == status) return;
+    await updateTask(
+      task.copyWith(status: status, isCompleted: status == 'done'),
+    );
+  }
+
   Future<void> deleteTask(String id, String projectId) async {
     await DatabaseHelper.instance.deleteTask(id);
     await onFinancialDataChanged?.call();
-    await NotificationService().cancelTaskReminder(id);
+    await _cancelReminders(id);
     if (_tasks.containsKey(projectId)) {
       _tasks[projectId]!.removeWhere((t) => t.id == id);
       await _refreshStats();
@@ -293,11 +322,35 @@ class ProjectProvider with ChangeNotifier {
     }
   }
 
-  Future<void> _syncTaskReminder(ProjectTask task) async {
-    if (task.isCompleted || task.status == 'done' || task.isArchived) {
-      await NotificationService().cancelTaskReminder(task.id);
+  /// The due reminder needs its own ID so it never replaces the start reminder.
+  static String _dueReminderId(String taskId) => '$taskId:due';
+
+  Future<void> _cancelReminders(String taskId) async {
+    await NotificationService().cancelTaskReminder(taskId);
+    await NotificationService().cancelTaskReminder(_dueReminderId(taskId));
+  }
+
+  /// Reminds at 09:00 on the end date. Meetings already alert before they start.
+  Future<void> _syncDueReminder(ProjectTask task) async {
+    final due = task.endDate;
+    if (due == null || task.type == 'meeting') {
+      await NotificationService().cancelTaskReminder(_dueReminderId(task.id));
       return;
     }
+    await NotificationService().scheduleTaskReminder(
+      taskId: _dueReminderId(task.id),
+      title: 'taskDueTodayTitle'.tr(),
+      body: 'taskDueTodayBody'.tr(namedArgs: {'name': task.name}),
+      when: DateTime(due.year, due.month, due.day, 9),
+    );
+  }
+
+  Future<void> _syncTaskReminder(ProjectTask task) async {
+    if (task.isCompleted || task.status == 'done' || task.isArchived) {
+      await _cancelReminders(task.id);
+      return;
+    }
+    await _syncDueReminder(task);
     final isMeeting = task.type == 'meeting';
     // Meetings are alerted ahead of time ([reminderOffsetMinutes] before the
     // start). Tasks keep the legacy "an hour after the start date" alert.
@@ -319,6 +372,24 @@ class ProjectProvider with ChangeNotifier {
     );
   }
 
+  /// Adds the running stretch to the recorded time. Hourly tasks are repriced,
+  /// except paid ones: their price has already been collected.
+  ProjectTask _stopTimer(ProjectTask task, DateTime now) {
+    final elapsed = now.difference(task.lastStartTime ?? now).inSeconds;
+    final timeSpent = task.timeSpentInSeconds + elapsed;
+    final cost = task.hourlyRate > 0 && !task.isPaid
+        ? double.parse(
+            ((timeSpent / 3600.0) * task.hourlyRate).toStringAsFixed(2),
+          )
+        : task.cost;
+    return task.copyWith(
+      timeSpentInSeconds: timeSpent,
+      cost: cost,
+      isTimerRunning: false,
+      timerEndAt: now,
+    );
+  }
+
   Future<void> toggleTaskTimer(String taskId, String projectId) async {
     final tasks = _tasks[projectId];
     if (tasks == null) return;
@@ -331,23 +402,7 @@ class ProjectProvider with ChangeNotifier {
     ProjectTask updatedTask;
 
     if (task.isTimerRunning) {
-      final startTime = task.lastStartTime ?? now;
-      final difference = now.difference(startTime).inSeconds;
-      final newTimeSpent = task.timeSpentInSeconds + difference;
-
-      double newCost = task.cost;
-      if (task.hourlyRate > 0) {
-        newCost = (newTimeSpent / 3600.0) * task.hourlyRate;
-        newCost = double.parse(newCost.toStringAsFixed(2));
-      }
-
-      updatedTask = task.copyWith(
-        timeSpentInSeconds: newTimeSpent,
-        cost: newCost,
-        isTimerRunning: false,
-        lastStartTime: null,
-        timerEndAt: now,
-      );
+      updatedTask = _stopTimer(task, now);
     } else {
       updatedTask = task.copyWith(
         isTimerRunning: true,

@@ -26,6 +26,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Live USD exchange-rate widget (USD → EGP / SAR) with manual refresh and last-update timestamp
 - Compact wallet previews
 - Active timers list with per-second elapsed-label updates
+- Income vs. expenses chart for the last 6 months, in the app currency (hidden while amounts are hidden)
 - Recent projects, recent income (3), and recent expenses (3) previews
 
 ### Projects
@@ -36,13 +37,14 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Per-project invoice: **print, share, save, and preview as PDF**
 
 ### Tasks
-- Full task editor: name, details, cost + currency, start/end dates, status (`To Do` / `In Progress` / `Done`), type (`New Feature` / `Bug` / `Enhancement`)
+- Full task editor: name, details, cost + currency, start/end dates, status (`To Do` / `In Progress` / `Done`), type (`New Feature` / `Bug` / `Enhancement` / `Meeting`)
 - Paid tracking with payment-method selection — marking a task paid **auto-creates an income record**; unpaying removes it
 - Built-in time tracker: start/pause timer, accumulated time-spent, hourly rate with automatic cost calculation, timer start/end range, estimated vs. actual time
 - Subtasks checklist with CRUD
 - File and image attachments (persisted locally)
 - Team members per project (name, phone, email, color avatar) with task assignment
-- Task reminders: automatic local notification scheduling on start date
+- Task reminders: automatic local notifications on the start date and at 09:00 on the end date
+- Completing a task stops its running timer
 - Bulk archive (only done + paid tasks are archivable), archive screen with restore, per-project grouping, totals, and **print/share archive PDF**
 
 ### Voice Task Creation
@@ -52,12 +54,16 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Locale-aware recognition (`ar-EG` / `en-US`)
 
 ### To-Do Aggregator (optional module)
-- Cross-project view of all active tasks sorted by start date, grouped with project labels
-- Status filter (`All` / `To Do` / `In Progress` / `Done`), tap to edit
+- **List**: active tasks from every project, grouped into Overdue / Today / Upcoming / No due date / Done, with one-tap complete
+- **Board**: To Do / In Progress / Done columns; drag a card to change its status (long-press first on phones)
+- **Calendar**: Monday-first month grid; tasks sit on their end date (or start date), tap a day to list its tasks
+- Search by task or project name in every view; status filter in List and Calendar
+- Weekly PDF report of completed tasks
 - Can be toggled on/off in Settings
 
 ### Income Management
-- Income list with category and month filters, totals header
+- Income list with search, category and month filters; the total follows the filters
+- Deleting income that came from a paid task asks first, then marks that task unpaid
 - Add/edit income: title, amount + currency, date, category, payment method, note, optional linked task
 - Income categories with CRUD (name, color, icon); delete blocked when in use
 - Default seeded categories: Projects, Freelance, Other
@@ -88,7 +94,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 | `DatabaseHelper` | `lib/core/services/database_helper.dart` | Singleton SQLite (`planner.db`, v21, legacy `masrofy.db` auto-migrated). 9 tables: projects, tasks, members, task-assignees, payment methods, income, income categories, expenses, expense categories. Full CRUD + usage counters + reset. Desktop uses `sqflite_common_ffi`. |
 | `DatabaseBackupService` | `lib/core/services/database_backup_service.dart` | WAL checkpoint + copy, share backup (`.db` via `share_plus`), save-to-storage picker, import picker with validation (must contain `projects` + `tasks`), safe database replacement. |
 | `PdfService` | `lib/core/services/pdf_service.dart` | A4 RTL/LTR invoices with Arabic Almarai font, app logo, header (project/customer/date), summary tables, per-task cards (price, paid badge, type badge, time-spent, dates, timer range, subtasks checklist), page footer, draft watermark. Print / share / save / preview. Content toggles for hour-cost, task time, task type, subtasks. |
-| `NotificationService` | `lib/core/services/notification_service.dart` | `flutter_local_notifications` + `timezone`. Init (Android + iOS, permission request), task-due reminders (start date + 1h, skipped if past), cancel on update/delete/complete/archive. |
+| `NotificationService` | `lib/core/services/notification_service.dart` | `flutter_local_notifications` + `timezone`. Init (Android + iOS, permission request), task reminders (start date + 1h, and 09:00 on the end date; skipped if past), cancel on update/delete/complete/archive. |
 | `CurrencyService` | `lib/core/services/currency_service.dart` | Fetches latest USD → EGP/SAR rates from `https://open.er-api.com/v6/latest/USD` (8s timeout, null-safe fallback to saved rates). |
 | `BiometricService` | `lib/core/services/biometric_service.dart` | `local_auth` authentication (`canCheckBiometrics \|\| isDeviceSupported`, device PIN fallback allowed, persists across backgrounding). |
 
@@ -120,7 +126,7 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 | `sqflite`, `sqflite_common_ffi` | Local SQLite (+ desktop FFI) |
 | `path_provider`, `path` | DB / docs / temp paths |
 | `intl` | Date/number formatting (UI + PDF) |
-| `fl_chart` | Expense pie chart |
+| `fl_chart` | Expense pie chart, dashboard cash-flow chart |
 | `local_auth` | Biometric app lock |
 | `pdf`, `printing` | Invoice PDF generation/print |
 | `uuid` | Entity IDs |
@@ -176,6 +182,10 @@ flutter build apk --release
 flutter build ipa --release
 flutter build web --release
 ```
+
+### Release signing
+
+Release builds read `android/key.properties`, which is not in git; without it they use the debug key. See [`docs/ANDROID_SIGNING.md`](./docs/ANDROID_SIGNING.md) for local setup and the GitHub secrets.
 
 ### Backup & PDF docs
 - Production/store listing pack: [`docs/productions.md`](./docs/productions.md), [`docs/google-play/`](./docs/google-play/)
