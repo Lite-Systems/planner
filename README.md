@@ -165,7 +165,9 @@ docs/
 
 ## Getting Started
 
-Prerequisites: Flutter SDK (see `.fvmrc`), Dart `^3.12.1`, Xcode for iOS, Android SDK for Android.
+Prerequisites: the Flutter version in `.fvmrc`, JDK 17 and the Android SDK for Android, Xcode for iOS and macOS.
+
+All release workflows install the version in `.fvmrc`. When you change it, commit the matching `pubspec.lock`, because CI installs with `--enforce-lockfile`, and check that the Gradle, Android Gradle Plugin and Kotlin versions in `android/` still meet that Flutter version's minimums.
 
 ```bash
 flutter pub get
