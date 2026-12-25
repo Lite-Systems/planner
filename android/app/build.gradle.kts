@@ -20,18 +20,13 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.lite.smartplanner"
-    compileSdk = 36 
-    buildToolsVersion= "35.0.0"
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -60,6 +55,12 @@ android {
                 if (keystorePropertiesFile.exists()) "release" else "debug"
             )
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 
