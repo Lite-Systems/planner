@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -7,6 +9,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing lives in android/key.properties, which is never committed.
+// CI recreates it from GitHub secrets; see docs/ANDROID_SIGNING.md.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
 
 android {
     namespace = "com.lite.smartplanner"
@@ -32,17 +42,23 @@ android {
         versionName = flutter.versionName
     }
     signingConfigs {
-        create("release") { 
-            storeFile = file("release-key.jks")
-            storePassword = "301096"
-            keyPassword = "301096"
-            keyAlias = "upload" 
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+            }
         }
     }
 
     buildTypes {
-        release { 
-            signingConfig = signingConfigs.getByName("release")
+        release {
+            // Without key.properties, local release builds use the debug key.
+            // Google Play rejects those, and CI refuses to build without secrets.
+            signingConfig = signingConfigs.getByName(
+                if (keystorePropertiesFile.exists()) "release" else "debug"
+            )
         }
     }
 }

@@ -46,8 +46,32 @@ jobs:
       - name: Install locked dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Restore signing files from secrets
+        # Fails when a secret is missing: Gradle would otherwise fall back to the
+        # debug key and produce a bundle Google Play rejects.
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub secret $name (see docs/ANDROID_SIGNING.md)"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-key.jks
+          test -s android/app/upload-key.jks
+          {
+            printf 'storeFile=upload-key.jks\n'
+            printf 'storePassword=%s\n' "$ANDROID_STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+          } > android/key.properties
+
       - name: Build release App Bundle
-        # Signing comes from the committed android/key.properties + upload-keystore.jks.
         # Gradle resolves storeFile relative to android/app/, where the keystore lives.
         # Do NOT pass --no-pub: it skips the tool's release-mode regeneration of
         # GeneratedPluginRegistrant, so dev-dependency plugins (integration_test)
@@ -68,6 +92,10 @@ jobs:
           fi
 
           echo "AAB size: $(du -h "$ANDROID_AAB" | cut -f1)"
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/key.properties android/app/upload-key.jks
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
