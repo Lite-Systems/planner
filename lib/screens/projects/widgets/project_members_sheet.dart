@@ -241,8 +241,8 @@ class _MemberFormSheetState extends State<_MemberFormSheet> {
                   minimumSize: const Size(44, 44),
                   onPressed: () => setState(() => _color = c.toARGB32()),
                   child: Container(
-                    width: 36,
-                    height: 36,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: c,
                       shape: BoxShape.circle,

@@ -516,6 +516,21 @@ void main() {
       ),
     );
     expect(row.first['name'], 'Renamed category');
+    final incomeId = 'income-cat-link';
+    await income.addIncome(
+      Income(
+        id: incomeId,
+        title: 'Linked',
+        amount: 42,
+        date: DateTime(2026, 1, 1),
+        categoryId: original.id,
+        currency: 'USD',
+      ),
+    );
+    expect(
+      income.incomes.firstWhere((i) => i.id == incomeId).categoryId,
+      original.id,
+    );
   });
 
   testWidgets('Save runs once and stays a pill while saving', (tester) async {

@@ -1,10 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/utils/app_layout.dart';
-import '../../../providers/locale_provider.dart';
-import '../../../providers/settings_provider.dart';
+import '../../../core/utils/app_tokens.dart';
 import 'settings_backup_section.dart';
 import 'settings_desktop_section.dart';
 import 'settings_general_section.dart';
@@ -25,41 +23,34 @@ class SettingsList extends StatelessWidget {
         defaultTargetPlatform == TargetPlatform.macOS ||
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.linux;
-    return Consumer2<LocaleProvider, SettingsProvider>(
-      builder: (context, localeProvider, settings, _) {
-        return ListView(
-          primary: true,
-          physics: const ClampingScrollPhysics(),
-          addAutomaticKeepAlives: false,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16),
-          children: [
-            SettingsGeneralSection(
-              localeProvider: localeProvider,
-              settings: settings,
-            ),
-            const SizedBox(height: 16),
-            SettingsMoneySection(settings: settings),
-            const SizedBox(height: 16),
-            SettingsPrivacySection(settings: settings),
-            const SizedBox(height: 16),
-            SettingsInvoicesSection(settings: settings),
-            const SizedBox(height: 16),
-            SettingsModulesSection(settings: settings),
-            const SizedBox(height: 16),
-            SettingsRemindersSection(settings: settings),
-            if (showDesktop) ...[
-              const SizedBox(height: 16),
-              SettingsDesktopSection(settings: settings),
-            ],
-            const SizedBox(height: 16),
-            const SettingsBackupSection(),
-            const SizedBox(height: 16),
-            const SettingsResetSection(),
-            const SizedBox(height: 32),
-          ],
-        );
-      },
+    return ListView(
+      primary: true,
+      physics: const ClampingScrollPhysics(),
+      addAutomaticKeepAlives: false,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        const SettingsGeneralSection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsMoneySection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsPrivacySection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsRemindersSection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsModulesSection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsInvoicesSection(),
+        if (showDesktop) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const SettingsDesktopSection(),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsBackupSection(),
+        const SizedBox(height: AppSpacing.lg),
+        const SettingsResetSection(),
+        const SizedBox(height: AppSpacing.xl),
+      ],
     );
   }
 }

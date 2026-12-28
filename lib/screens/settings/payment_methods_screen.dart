@@ -34,7 +34,14 @@ class PaymentMethodsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    context.select<SettingsProvider, bool>((s) => s.hideAmounts);
+    context.select<SettingsProvider, (bool, String, double, double)>(
+      (s) => (s.hideAmounts, s.currency, s.usdToEgp, s.usdToSar),
+    );
+    final methods = context.select<WalletProvider, List<PaymentMethod>>(
+      (w) => w.paymentMethods,
+    );
+    final settings = context.read<SettingsProvider>();
+    final wallet = context.read<WalletProvider>();
     return CupertinoPageScaffold(
       navigationBar: AppNavigationBar(
         middle: Text('paymentMethods'.tr()),
@@ -58,73 +65,70 @@ class PaymentMethodsScreen extends StatelessWidget {
       ),
       child: SafeArea(
         child: AppLayout.constrain(
-          Consumer<WalletProvider>(
-            builder: (context, provider, child) {
-              final settings = context.watch<SettingsProvider>();
-              if (provider.paymentMethods.isEmpty) {
-                return Center(
+          methods.isEmpty
+              ? Center(
                   child: AppEmptyState(
                     icon: CupertinoIcons.creditcard,
                     title: 'noPaymentMethods'.tr(),
                     ctaLabel: 'addPaymentMethod'.tr(),
                     onCta: () => _openEditor(context),
                   ),
-                );
-              }
-              var total = 0.0;
-              for (final method in provider.paymentMethods) {
-                total += provider.balanceFor(method, settings: settings);
-              }
-              return ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'balance'.tr(),
-                          style: AppText.caption(context),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          settings.formatMoney(total),
-                          style: AppText.amount(
-                            context,
-                            AppColors.label.resolveFrom(context),
-                          ),
-                        ),
-                      ],
-                    ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
                   ),
-                  for (final method in provider.paymentMethods)
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Container(
-                        decoration: AppCard.container(context),
-                        child: CupertinoListTile(
-                          key: ValueKey('wallet-row-${method.id}'),
-                          onTap: () => _openEditor(context, method: method),
-                          leading: _WalletIcon(method: method),
-                          title: Text(method.name),
-                          subtitle: Text(_typeLabel(method.type)),
-                          trailing: Text(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'balance'.tr(),
+                            style: AppText.caption(context),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
                             settings.formatMoney(
-                              provider.balanceFor(method, settings: settings),
+                              methods.fold<double>(
+                                0,
+                                (sum, m) =>
+                                    sum +
+                                    wallet.balanceFor(m, settings: settings),
+                              ),
                             ),
-                            style: AppText.body(context),
+                            style: AppText.amount(
+                              context,
+                              AppColors.label.resolveFrom(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final method in methods)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Container(
+                          decoration: AppCard.container(context),
+                          child: CupertinoListTile(
+                            key: ValueKey('wallet-row-${method.id}'),
+                            onTap: () => _openEditor(context, method: method),
+                            leading: _WalletIcon(method: method),
+                            title: Text(method.name),
+                            subtitle: Text(_typeLabel(method.type)),
+                            trailing: Text(
+                              settings.formatMoney(
+                                wallet.balanceFor(method, settings: settings),
+                              ),
+                              style: AppText.body(context),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
-          ),
+                  ],
+                ),
           maxWidth: 760,
         ),
       ),

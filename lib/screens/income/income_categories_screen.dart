@@ -1,5 +1,6 @@
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/utils/category_icons.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:planner/core/widgets/category_editor_sheet.dart';
@@ -11,19 +12,8 @@ import 'package:planner/providers/income_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../expenses/expense_categories_screen.dart';
-
 class IncomeCategoriesScreen extends StatelessWidget {
   const IncomeCategoriesScreen({super.key});
-
-  static const _iconOptions = [
-    CupertinoIcons.tag,
-    CupertinoIcons.briefcase,
-    CupertinoIcons.chart_bar,
-    CupertinoIcons.gift,
-    CupertinoIcons.house,
-    CupertinoIcons.car,
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +24,21 @@ class IncomeCategoriesScreen extends StatelessWidget {
           padding: EdgeInsets.zero,
           minimumSize: const Size(44, 44),
           onPressed: () => _openEditor(context, null),
-          child: const Icon(CupertinoIcons.add),
+          child: Icon(
+            CupertinoIcons.add,
+            semanticLabel: 'addCategory'.tr(),
+          ),
         ),
       ),
       child: SafeArea(
         child: AppLayout.constrain(
-          Consumer<IncomeProvider>(
-            builder: (_, provider, _) {
-              if (provider.categories.isEmpty) {
+          Builder(
+            builder: (context) {
+              final categories = context.select<IncomeProvider, List<IncomeCategory>>(
+                (p) => p.categories,
+              );
+              final provider = context.read<IncomeProvider>();
+              if (categories.isEmpty) {
                 return Center(
                   child: AppEmptyState(
                     icon: CupertinoIcons.tag,
@@ -52,7 +49,7 @@ class IncomeCategoriesScreen extends StatelessWidget {
                 );
               }
               return ListView(
-                children: provider.categories
+                children: categories
                     .map(
                       (cat) => Container(
                         margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -67,9 +64,11 @@ class IncomeCategoriesScreen extends StatelessWidget {
                                   minimumSize: const Size(44, 44),
                                   onPressed: () =>
                                       _confirmDelete(context, cat, provider),
-                                  child: const Icon(
+                                  child: Icon(
                                     CupertinoIcons.delete,
-                                    color: CupertinoColors.systemRed,
+                                    color: CupertinoColors.destructiveRed
+                                        .resolveFrom(context),
+                                    semanticLabel: 'deleteCategory'.tr(),
                                   ),
                                 ),
                           onTap: () => _openEditor(context, cat),
@@ -90,7 +89,9 @@ class IncomeCategoriesScreen extends StatelessWidget {
     BuildContext context,
     IncomeCategory? existing,
   ) async {
-    final iconCodes = _iconOptions.map((i) => i.codePoint).toList();
+    final iconCodes = CategoryIcons.incomePickerIcons
+        .map((i) => i.codePoint)
+        .toList();
     final result = await showCategoryEditorSheet(
       context,
       title: existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
@@ -100,7 +101,7 @@ class IncomeCategoriesScreen extends StatelessWidget {
       initialIcon: existing?.icon ?? CupertinoIcons.tag.codePoint,
       iconCodes: iconCodes,
       iconBuilder: (code, selected) => Icon(
-        ExpenseCategoriesScreen.iconForCode(code),
+        CategoryIcons.iconForCode(code),
         size: 20,
         color: selected
             ? AppColors.primaryText(context)
@@ -195,7 +196,7 @@ class _CategoryDot extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Icon(
-        ExpenseCategoriesScreen.iconForCode(category.icon),
+        CategoryIcons.iconForCode(category.icon),
         size: 18,
         color: color,
       ),

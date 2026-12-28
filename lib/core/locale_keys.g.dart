@@ -5,6 +5,11 @@
 abstract class LocaleKeys {
   static const appName = 'appName';
   static const settings = 'settings';
+  static const settingsGeneral = 'settingsGeneral';
+  static const settingsMoney = 'settingsMoney';
+  static const settingsPrivacy = 'settingsPrivacy';
+  static const settingsReminders = 'settingsReminders';
+  static const settingsInvoices = 'settingsInvoices';
   static const language = 'language';
   static const english = 'english';
   static const arabic = 'arabic';

@@ -8,6 +8,7 @@ import '../../../providers/expenses_provider.dart';
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_layout.dart';
 import '../../../core/utils/app_tokens.dart';
+import '../../../core/utils/category_icons.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/category_editor_sheet.dart';
 
@@ -15,23 +16,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
   const ExpenseCategoriesScreen({super.key});
 
   /// Public static helper so other widgets (ExpenseCard, etc.) can reuse.
-  static IconData iconForCode(int code) {
-    const iconMap = {
-      0xe8b8: CupertinoIcons.tag,
-      0xe3b7: CupertinoIcons.wrench,
-      0xe0af: CupertinoIcons.briefcase,
-      0xe1d5: CupertinoIcons.airplane,
-      0xe8f0: CupertinoIcons.repeat,
-      0xe862: CupertinoIcons.cart,
-      0xe226: CupertinoIcons.flame,
-      0xe531: CupertinoIcons.heart_circle,
-      0xe80b: CupertinoIcons.heart,
-      0xe87f: CupertinoIcons.house,
-      0xe559: CupertinoIcons.car,
-      0xe8cc: CupertinoIcons.creditcard,
-    };
-    return iconMap[code] ?? CupertinoIcons.tag;
-  }
+  static IconData iconForCode(int code) => CategoryIcons.iconForCode(code);
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +26,19 @@ class ExpenseCategoriesScreen extends StatelessWidget {
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: () => _showCategoryDialog(context, null),
-          child: const Icon(CupertinoIcons.add),
+          child: Icon(
+            CupertinoIcons.add,
+            semanticLabel: 'addCategory'.tr(),
+          ),
         ),
       ),
       child: SafeArea(
-        child: Consumer<ExpensesProvider>(
-          builder: (_, provider, child) {
-            final categories = provider.categories;
+        child: Builder(
+          builder: (context) {
+            final categories = context.select<ExpensesProvider, List<ExpenseCategory>>(
+              (p) => p.categories,
+            );
+            final provider = context.read<ExpensesProvider>();
             if (categories.isEmpty) {
               return _buildEmptyState(context);
             }
@@ -98,24 +89,25 @@ class ExpenseCategoriesScreen extends StatelessWidget {
       background: Container(
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: CupertinoColors.destructiveRed,
+          color: AppColors.elevatedBackground(context),
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: 20),
+        padding: const EdgeInsetsDirectional.only(end: AppSpacing.lg),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               CupertinoIcons.delete_solid,
-              color: CupertinoColors.white,
+              color: CupertinoColors.destructiveRed.resolveFrom(context),
               size: 22,
+              semanticLabel: 'delete'.tr(),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               'delete'.tr(),
               style: AppText.micro(context).copyWith(
-                color: CupertinoColors.white,
+                color: CupertinoColors.destructiveRed.resolveFrom(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -187,6 +179,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                       CupertinoIcons.ellipsis,
                       size: 16,
                       color: AppColors.secondaryLabel(context),
+                      semanticLabel: 'editCategory'.tr(),
                     ),
                   ),
                 ),
@@ -318,21 +311,9 @@ class ExpenseCategoriesScreen extends StatelessWidget {
     BuildContext context,
     ExpenseCategory? existing,
   ) async {
-    const iconOptions = [
-      CupertinoIcons.tag,
-      CupertinoIcons.wrench,
-      CupertinoIcons.briefcase,
-      CupertinoIcons.airplane,
-      CupertinoIcons.repeat,
-      CupertinoIcons.cart,
-      CupertinoIcons.flame,
-      CupertinoIcons.heart_circle,
-      CupertinoIcons.heart,
-      CupertinoIcons.house,
-      CupertinoIcons.car,
-      CupertinoIcons.creditcard,
-    ];
-    final iconCodes = iconOptions.map((ic) => ic.codePoint).toList();
+    final iconCodes = CategoryIcons.expensePickerIcons
+        .map((ic) => ic.codePoint)
+        .toList();
     final result = await showCategoryEditorSheet(
       context,
       title: existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
