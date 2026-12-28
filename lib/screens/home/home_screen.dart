@@ -31,6 +31,7 @@ import '../todos/todos_screen.dart';
 import 'widgets/cash_flow_chart.dart';
 import 'widgets/dashboard_style.dart';
 import 'widgets/home_summary_cards.dart';
+import 'widgets/morning_brief_card.dart';
 import 'widgets/sticky_notes_section.dart';
 import 'widgets/usd_rate_widget.dart';
 
@@ -152,6 +153,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                       const UsdRateWidget(),
                                     ],
                                   ],
+                                  MorningBriefCard(
+                                    onOpenProject: _openProject,
+                                    onSeeAll: () => _open(
+                                      flags.$3
+                                          ? AppSection.todos
+                                          : AppSection.projects,
+                                    ),
+                                  ),
                                   const SizedBox(height: AppSpacing.xxl),
                                   _SectionHeading(
                                     title: 'dashboardFinancialOverview'.tr(),

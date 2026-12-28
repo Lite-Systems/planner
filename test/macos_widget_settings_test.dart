@@ -93,6 +93,8 @@ void main() {
       of: tile,
       matching: find.byType(CupertinoSwitch),
     );
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(settings.macosWidgetEnabled, isFalse);

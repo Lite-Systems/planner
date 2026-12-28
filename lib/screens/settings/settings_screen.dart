@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_list_section.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:flutter/cupertino.dart';
@@ -19,7 +20,9 @@ import '../../providers/locale_provider.dart';
 import '../../core/services/database_backup_service.dart';
 import '../../core/services/database_helper.dart';
 import '../../core/services/macos_widget_service.dart';
+import '../../core/services/notification_service.dart';
 import 'payment_methods_screen.dart';
+import 'widgets/on_time_reminders_tile.dart';
 import 'archive_screen.dart';
 import '../../providers/wallet_provider.dart';
 import '../../providers/project_provider.dart';
@@ -58,6 +61,36 @@ class _SettingsList extends StatelessWidget {
         );
       },
     );
+  }
+
+  static DateTime _briefTime(int minutes) =>
+      DateTime(2024, 1, 1, minutes ~/ 60, minutes % 60);
+
+  /// Saves once on close, so scrolling the wheel does not reschedule.
+  Future<void> _pickBriefTime(
+    BuildContext context,
+    SettingsProvider settings,
+  ) async {
+    var minutes = settings.morningBriefMinutes;
+    await showCupertinoModalPopup<void>(
+      useRootNavigator: false,
+      context: context,
+      builder: (context) => Container(
+        height: 216,
+        padding: const EdgeInsets.only(top: 6),
+        color: AppColors.cardBackground(context),
+        child: SafeArea(
+          top: false,
+          child: CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.time,
+            use24hFormat: true,
+            initialDateTime: _briefTime(minutes),
+            onDateTimeChanged: (time) => minutes = time.hour * 60 + time.minute,
+          ),
+        ),
+      ),
+    );
+    await settings.setMorningBriefMinutes(minutes);
   }
 
   @override
@@ -528,6 +561,75 @@ class _SettingsList extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            // ── Morning brief ────────────────────────────────────────
+            AppListSection(
+              margin: const EdgeInsets.all(8),
+              children: [
+                CupertinoListTile(
+                  leading: const Icon(
+                    CupertinoIcons.sun_max_fill,
+                    color: CupertinoColors.systemOrange,
+                  ),
+                  title: Text('morningBrief'.tr()),
+                  subtitle: Text('morningBriefSubtitle'.tr()),
+                  trailing: CupertinoSwitch(
+                    key: const ValueKey('morning-brief-switch'),
+                    activeTrackColor: AppColors.primary,
+                    value: settings.morningBriefEnabled,
+                    onChanged: settings.setMorningBriefEnabled,
+                  ),
+                ),
+                if (settings.morningBriefEnabled) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (
+                          var day = DateTime.monday;
+                          day <= DateTime.sunday;
+                          day++
+                        )
+                          AppFilterChip(
+                            key: ValueKey('morning-brief-day-$day'),
+                            // 1 January 2024 was a Monday.
+                            label: DateFormat.E(
+                              context.locale.toString(),
+                            ).format(DateTime(2024, 1, day)),
+                            selected: settings.morningBriefDays.contains(day),
+                            onTap: () => settings.toggleMorningBriefDay(day),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (NotificationService.isSupported)
+                    CupertinoListTile(
+                      key: const ValueKey('morning-brief-time'),
+                      title: Text('morningBriefTime'.tr()),
+                      additionalInfo: Text(
+                        DateFormat(
+                          'HH:mm',
+                          'en',
+                        ).format(_briefTime(settings.morningBriefMinutes)),
+                      ),
+                      trailing: const CupertinoListTileChevron(),
+                      onTap: () => _pickBriefTime(context, settings),
+                    ),
+                ],
+              ],
+            ),
+            if (NotificationService.needsExactPermission) ...[
+              const SizedBox(height: 16),
+              const AppListSection(
+                margin: EdgeInsets.all(8),
+                children: [OnTimeRemindersTile()],
+              ),
+            ],
             const SizedBox(height: 16),
             // ── Dark Mode ─────────────────────────────────────────────
             AppListSection(

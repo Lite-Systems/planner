@@ -519,5 +519,17 @@
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
   "noTasksOnDay": "No tasks on this day",
-  "boardColumnEmpty": "Drop a task here"
+  "boardColumnEmpty": "Drop a task here",
+  "morningBrief": "Morning brief",
+  "morningBriefSubtitle": "A summary of your day, on the days you choose",
+  "morningBriefTime": "Notification time",
+  "morningBriefReady": "Your brief for today is ready",
+  "morningBriefDueToday": "Due today",
+  "morningBriefFirstMeeting": "First meeting",
+  "morningBriefAwaitingPayment": "Awaiting payment",
+  "morningBriefEmpty": "Nothing due today",
+  "morningBriefDismiss": "Hide until tomorrow",
+  "onTimeReminders": "On-time reminders",
+  "onTimeRemindersOff": "Tap to stop delays of up to an hour",
+  "onTimeRemindersOn": "Reminders and briefs arrive on time"
 }
