@@ -24,17 +24,19 @@ class NotificationService {
     await _ensureInitialized();
   }
 
+  /// The platforms configured in [_initialize].
+  static bool get isSupported =>
+      !kIsWeb &&
+      {
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(defaultTargetPlatform);
+
   Future<bool> _ensureInitialized() async {
-    // These are the platforms configured below. Optional reminders must not
-    // stop task saves on a platform with no configured notification backend.
-    if (kIsWeb ||
-        !{
-          TargetPlatform.android,
-          TargetPlatform.iOS,
-          TargetPlatform.macOS,
-        }.contains(defaultTargetPlatform)) {
-      return false;
-    }
+    // Optional reminders must not stop task saves on a platform with no
+    // configured notification backend.
+    if (!isSupported) return false;
     final initialization = _initialization ??= _initialize();
     try {
       await initialization;
@@ -111,6 +113,33 @@ class NotificationService {
     );
   });
 
+  /// One slot per weekday. Negative, so it never meets a task's ID.
+  static int _briefId(int weekday) => -weekday;
+
+  Future<void> scheduleMorningBrief({
+    required String title,
+    required String body,
+    required DateTime when,
+  }) => _runSafely('schedule morning brief', () async {
+    if (!when.isAfter(DateTime.now())) return;
+    await _notificationsPlugin.zonedSchedule(
+      id: _briefId(when.weekday),
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.from(when, tz.local),
+      notificationDetails: _details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  });
+
+  Future<void> cancelMorningBriefs() =>
+      _runSafely('cancel morning briefs', () async {
+        for (var day = DateTime.monday; day <= DateTime.sunday; day++) {
+          await _notificationsPlugin.cancel(id: _briefId(day));
+        }
+      });
+
+  /// Clears every notification, morning briefs included.
   Future<void> cancelAllTaskReminders() =>
       _runSafely('clear reminders', _notificationsPlugin.cancelAll);
 

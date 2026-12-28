@@ -32,6 +32,10 @@ class SettingsProvider with ChangeNotifier {
   bool _keyboardShortcuts = true;
   bool _macosWidgetEnabled = false;
   String _lastSection = 'home';
+  bool _morningBriefEnabled = true;
+  Set<int> _morningBriefDays = defaultMorningBriefDays;
+  int _morningBriefMinutes = 8 * 60;
+  String _morningBriefDismissedOn = '';
   List<String> listCurency = CurrencyHelper.codes;
 
   bool get isBiometricEnabled => _isBiometricEnabled;
@@ -60,12 +64,27 @@ class SettingsProvider with ChangeNotifier {
   bool get keyboardShortcuts => _keyboardShortcuts;
   bool get macosWidgetEnabled => _macosWidgetEnabled;
   String get lastSection => _lastSection;
+  bool get morningBriefEnabled => _morningBriefEnabled;
+
+  /// Weekdays (`DateTime.monday`..`sunday`) the brief is delivered on.
+  Set<int> get morningBriefDays => _morningBriefDays;
+
+  /// Delivery time in minutes from local midnight.
+  int get morningBriefMinutes => _morningBriefMinutes;
   double get cardPadding => _compactDensity ? 12 : 20;
   double get listGap => _compactDensity ? 6 : 12;
 
   SettingsProvider() {
     _settingsReady = _loadSettings();
   }
+
+  static const defaultMorningBriefDays = {
+    DateTime.monday,
+    DateTime.tuesday,
+    DateTime.wednesday,
+    DateTime.thursday,
+    DateTime.friday,
+  };
 
   static const syncedKeys = {
     'currency',
@@ -135,6 +154,17 @@ class SettingsProvider with ChangeNotifier {
     _keyboardShortcuts = prefs.getBool('keyboardShortcuts') ?? true;
     _macosWidgetEnabled = prefs.getBool('macosWidgetEnabled') ?? false;
     _lastSection = prefs.getString('lastSection') ?? 'home';
+    _morningBriefEnabled = prefs.getBool('morningBriefEnabled') ?? true;
+    final briefDays = prefs
+        .getStringList('morningBriefDays')
+        ?.map(int.tryParse)
+        .nonNulls
+        .toSet();
+    _morningBriefDays = briefDays == null || briefDays.isEmpty
+        ? defaultMorningBriefDays
+        : briefDays;
+    _morningBriefMinutes = prefs.getInt('morningBriefMinutes') ?? 8 * 60;
+    _morningBriefDismissedOn = prefs.getString('morningBriefDismissedOn') ?? '';
     if (DatabaseHelper.instance.accountId != null) {
       final cloud = await DatabaseHelper.instance.accountPreferences();
       _currency = CurrencyHelper.normalize(
@@ -343,6 +373,52 @@ class SettingsProvider with ChangeNotifier {
     if (!_rememberLastSection) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('lastSection', value);
+  }
+
+  Future<void> setMorningBriefEnabled(bool value) async {
+    if (_morningBriefEnabled == value) return;
+    final prefs = await SharedPreferences.getInstance();
+    _morningBriefEnabled = value;
+    await prefs.setBool('morningBriefEnabled', value);
+    notifyListeners();
+  }
+
+  /// Adds or removes one weekday. The last day stays: the switch turns the
+  /// brief off.
+  Future<void> toggleMorningBriefDay(int weekday) async {
+    final days = {..._morningBriefDays};
+    if (!days.remove(weekday)) days.add(weekday);
+    if (days.isEmpty) return;
+    _morningBriefDays = days;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('morningBriefDays', [
+      for (final day in days.toList()..sort()) '$day',
+    ]);
+  }
+
+  Future<void> setMorningBriefMinutes(int value) async {
+    if (_morningBriefMinutes == value) return;
+    _morningBriefMinutes = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('morningBriefMinutes', value);
+  }
+
+  static String _dayKey(DateTime day) => '${day.year}-${day.month}-${day.day}';
+
+  /// Whether the dashboard shows the brief on the day of [now].
+  bool showsMorningBrief(DateTime now) =>
+      _morningBriefEnabled &&
+      _morningBriefDays.contains(now.weekday) &&
+      _morningBriefDismissedOn != _dayKey(now);
+
+  /// Hides the dashboard brief until the next day.
+  Future<void> dismissMorningBrief(DateTime now) async {
+    _morningBriefDismissedOn = _dayKey(now);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('morningBriefDismissedOn', _morningBriefDismissedOn);
   }
 
   Future<void> setMacosWidgetEnabled(bool value) async {

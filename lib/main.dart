@@ -27,6 +27,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'core/services/notification_service.dart';
 import 'core/services/macos_widget_service.dart';
+import 'core/services/morning_brief_service.dart';
 import 'screens/splash/splash_screen.dart';
 import 'core/widgets/restart_widget.dart';
 import 'core/widgets/app_lock_gate.dart';
@@ -64,6 +65,15 @@ void main() async {
             create: (context) => MacosWidgetService(
               settings: context.read<SettingsProvider>(),
               projects: context.read<ProjectProvider>(),
+            ),
+            dispose: (_, service) => service.dispose(),
+          ),
+          Provider(
+            lazy: false,
+            create: (context) => MorningBriefService(
+              settings: context.read<SettingsProvider>(),
+              projects: context.read<ProjectProvider>(),
+              locale: context.read<LocaleProvider>(),
             ),
             dispose: (_, service) => service.dispose(),
           ),
@@ -126,6 +136,7 @@ class _ProviderWiringState extends State<ProviderWiring> {
     income.addListener(() => unawaited(wallet.refreshFlowTotals()));
     expenses.addListener(() => unawaited(wallet.refreshFlowTotals()));
     final account = context.read<AccountProvider>();
+    final brief = context.read<MorningBriefService>();
     Future<void> reloadData() async {
       await Future.wait([
         wallet.loadData(),
@@ -135,7 +146,9 @@ class _ProviderWiringState extends State<ProviderWiring> {
         notes.loadData(),
         settings.reloadAccountSettings(),
       ]);
+      // Clears every notification, so the briefs are scheduled again after it.
       await projects.refreshReminders();
+      await brief.refresh();
     }
 
     for (final provider in [

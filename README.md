@@ -25,6 +25,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Task progress card (total / pending / in-progress with completion %)
 - Live USD exchange-rate widget (USD → EGP / SAR) with manual refresh and last-update timestamp
 - Compact wallet previews
+- Morning brief card: overdue tasks, today's meetings and due tasks, running timers and money awaiting payment; can be hidden until tomorrow
 - Active timers list with per-second elapsed-label updates
 - Income vs. expenses chart for the last 6 months, in the app currency (hidden while amounts are hidden)
 - Recent projects, recent income (3), and recent expenses (3) previews
@@ -46,6 +47,13 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Task reminders: automatic local notifications on the start date and at 09:00 on the end date
 - Completing a task stops its running timer
 - Bulk archive (only done + paid tasks are archivable), archive screen with restore, per-project grouping, totals, and **print/share archive PDF**
+
+### Morning Brief
+- Built on the device from local data; works offline
+- On by default, Monday to Friday at 08:00; days and time are set in Settings and stay on that device
+- Local notification on Android, iOS and macOS, with counts only (no amounts) and generic text while app lock is on; days with nothing to report are skipped
+- Windows, Linux and web show the Home card only
+- Text is prepared for the next 7 days and refreshed when data changes or the app opens, so briefs stop if the app stays closed for a week
 
 ### Voice Task Creation
 - Speech-to-text bottom sheet with pulsing mic and waveform animation

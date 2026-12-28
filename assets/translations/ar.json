@@ -518,5 +518,14 @@
   "previousMonth": "الشهر السابق",
   "nextMonth": "الشهر التالي",
   "noTasksOnDay": "لا توجد مهام في هذا اليوم",
-  "boardColumnEmpty": "أفلت مهمة هنا"
+  "boardColumnEmpty": "أفلت مهمة هنا",
+  "morningBrief": "موجز الصباح",
+  "morningBriefSubtitle": "ملخص يومك في الأيام التي تختارها",
+  "morningBriefTime": "وقت الإشعار",
+  "morningBriefReady": "موجز اليوم جاهز",
+  "morningBriefDueToday": "مستحق اليوم",
+  "morningBriefFirstMeeting": "أول اجتماع",
+  "morningBriefAwaitingPayment": "بانتظار الدفع",
+  "morningBriefEmpty": "لا شيء مستحق اليوم",
+  "morningBriefDismiss": "إخفاء حتى الغد"
 }
