@@ -536,5 +536,9 @@
   "awaitingPayment": "بانتظار الدفع",
   "markPaid": "تحديد كمدفوع",
   "receivedInWallet": "في أي محفظة استلمت المبلغ؟",
-  "doneOfTotal": "المهام المنجزة: {} من {}"
+  "doneOfTotal": "المهام المنجزة: {} من {}",
+  "discardChangesQuestion": "هل تريد تجاهل التغييرات؟",
+  "keepEditing": "متابعة التعديل",
+  "discard": "تجاهل",
+  "saveFailed": "تعذر الحفظ. حاول مرة أخرى."
 }

@@ -308,10 +308,10 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('USD'));
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoActionSheet), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    expect(find.text('Select Currency'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoActionSheet), findsNothing);
+    expect(find.text('Select Currency'), findsNothing);
     expect(find.byType(AddIncomeScreen), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('nav-projects')));
     await tester.pumpAndSettle();
@@ -513,9 +513,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final (width, language, scale) in [
-    (375.0, 'ar', 1.3),
-    (1280.0, 'en', 1.0),
+  for (final (width, language, scale, dark) in [
+    (375.0, 'ar', 1.3, true),
+    (1280.0, 'en', 1.0, true),
+    (390.0, 'en', 1.0, false),
   ]) {
     testWidgets('secondary screens and editors fit $width/$language', (
       tester,
@@ -524,7 +525,7 @@ void main() {
         tester,
         width: width,
         language: language,
-        dark: true,
+        dark: dark,
         scale: scale,
       );
       final navigator = tester.state<NavigatorState>(

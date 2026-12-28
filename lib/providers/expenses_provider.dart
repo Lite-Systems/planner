@@ -146,8 +146,9 @@ class ExpensesProvider with ChangeNotifier {
       await DatabaseHelper.instance.insertExpense(expense);
       _expenses.insert(0, expense);
       notifyListeners();
-    } catch (e) {
-      log('ExpensesProvider addExpense error: $e');
+    } catch (e, st) {
+      log('ExpensesProvider addExpense error: $e', stackTrace: st);
+      rethrow;
     }
   }
 
@@ -159,8 +160,9 @@ class ExpensesProvider with ChangeNotifier {
         _expenses[index] = expense;
         notifyListeners();
       }
-    } catch (e) {
-      log('ExpensesProvider updateExpense error: $e');
+    } catch (e, st) {
+      log('ExpensesProvider updateExpense error: $e', stackTrace: st);
+      rethrow;
     }
   }
 
