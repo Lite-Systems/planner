@@ -50,6 +50,7 @@ class AppFormPage extends StatefulWidget {
     required this.isDirty,
     required this.onSave,
     this.onDelete,
+    this.deleteButtonKey,
     this.isSaving = false,
     this.scrollController,
   });
@@ -63,6 +64,7 @@ class AppFormPage extends StatefulWidget {
   final bool Function() isDirty;
   final Future<void> Function() onSave;
   final VoidCallback? onDelete;
+  final Key? deleteButtonKey;
   final bool isSaving;
   final ScrollController? scrollController;
 
@@ -124,6 +126,7 @@ class _AppFormPageState extends State<AppFormPage> {
             children: [
               if (widget.onDelete != null)
                 CupertinoButton(
+                  key: widget.deleteButtonKey,
                   padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   minimumSize: const Size(44, 44),
                   onPressed: widget.isSaving ? null : widget.onDelete,

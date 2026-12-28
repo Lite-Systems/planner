@@ -1,6 +1,11 @@
 {
   "appName": "Smart Planner",
   "settings": "الإعدادات",
+  "settingsGeneral": "عام",
+  "settingsMoney": "المال",
+  "settingsPrivacy": "الخصوصية",
+  "settingsReminders": "التذكيرات",
+  "settingsInvoices": "الفواتير",
   "language": "اللغة",
   "english": "الإنجليزية",
   "arabic": "العربية",

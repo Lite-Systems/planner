@@ -1,6 +1,8 @@
+import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
+import 'package:planner/core/widgets/category_editor_sheet.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
@@ -9,8 +11,19 @@ import 'package:planner/providers/income_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../expenses/expense_categories_screen.dart';
+
 class IncomeCategoriesScreen extends StatelessWidget {
   const IncomeCategoriesScreen({super.key});
+
+  static const _iconOptions = [
+    CupertinoIcons.tag,
+    CupertinoIcons.briefcase,
+    CupertinoIcons.chart_bar,
+    CupertinoIcons.gift,
+    CupertinoIcons.house,
+    CupertinoIcons.car,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +32,8 @@ class IncomeCategoriesScreen extends StatelessWidget {
         middle: Text('incomeCategories'.tr()),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
-          onPressed: () => _showDialog(context, null),
+          minimumSize: const Size(44, 44),
+          onPressed: () => _openEditor(context, null),
           child: const Icon(CupertinoIcons.add),
         ),
       ),
@@ -33,7 +47,7 @@ class IncomeCategoriesScreen extends StatelessWidget {
                     icon: CupertinoIcons.tag,
                     title: 'noCategories'.tr(),
                     ctaLabel: 'addCategory'.tr(),
-                    onCta: () => _showDialog(context, null),
+                    onCta: () => _openEditor(context, null),
                   ),
                 );
               }
@@ -44,35 +58,21 @@ class IncomeCategoriesScreen extends StatelessWidget {
                         margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                         decoration: AppCard.container(context),
                         child: CupertinoListTile(
+                          leading: _CategoryDot(category: cat),
                           title: Text(cat.name),
-                          trailing: CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            onPressed: () async {
-                              final deleted = await provider.deleteCategory(
-                                cat.id,
-                              );
-                              if (!deleted && context.mounted) {
-                                showCupertinoDialog(
-                                  useRootNavigator: false,
-                                  context: context,
-                                  builder: (_) => CupertinoAlertDialog(
-                                    title: Text('cannotDelete'.tr()),
-                                    content: Text('categoryInUse'.tr()),
-                                    actions: [
-                                      CupertinoDialogAction(
-                                        child: Text('ok'.tr()),
-                                        onPressed: () => Navigator.pop(context),
-                                      ),
-                                    ],
+                          trailing: cat.isDefault
+                              ? null
+                              : CupertinoButton(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(44, 44),
+                                  onPressed: () =>
+                                      _confirmDelete(context, cat, provider),
+                                  child: const Icon(
+                                    CupertinoIcons.delete,
+                                    color: CupertinoColors.systemRed,
                                   ),
-                                );
-                              }
-                            },
-                            child: const Icon(
-                              CupertinoIcons.delete,
-                              color: CupertinoColors.systemRed,
-                            ),
-                          ),
+                                ),
+                          onTap: () => _openEditor(context, cat),
                         ),
                       ),
                     )
@@ -80,53 +80,124 @@ class IncomeCategoriesScreen extends StatelessWidget {
               );
             },
           ),
-          maxWidth: 880,
+          maxWidth: 760,
         ),
       ),
     );
   }
 
-  void _showDialog(BuildContext context, IncomeCategory? existing) {
-    final controller = TextEditingController(text: existing?.name ?? '');
-    showCupertinoDialog(
+  Future<void> _openEditor(
+    BuildContext context,
+    IncomeCategory? existing,
+  ) async {
+    final iconCodes = _iconOptions.map((i) => i.codePoint).toList();
+    final result = await showCategoryEditorSheet(
+      context,
+      title: existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
+      initialName: existing?.name,
+      initialColor:
+          existing?.color ?? AppColors.categoryPalette.first.toARGB32(),
+      initialIcon: existing?.icon ?? CupertinoIcons.tag.codePoint,
+      iconCodes: iconCodes,
+      iconBuilder: (code, selected) => Icon(
+        ExpenseCategoriesScreen.iconForCode(code),
+        size: 20,
+        color: selected
+            ? AppColors.primaryText(context)
+            : AppColors.secondaryLabel(context),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    final provider = context.read<IncomeProvider>();
+    if (existing == null) {
+      await provider.addCategory(
+        IncomeCategory(
+          id: const Uuid().v4(),
+          name: result.name,
+          color: result.color,
+          icon: result.icon,
+        ),
+      );
+    } else {
+      await provider.updateCategory(
+        IncomeCategory(
+          id: existing.id,
+          name: result.name,
+          color: result.color,
+          icon: result.icon,
+          isDefault: existing.isDefault,
+        ),
+      );
+    }
+  }
+
+  void _confirmDelete(
+    BuildContext context,
+    IncomeCategory cat,
+    IncomeProvider provider,
+  ) {
+    showCupertinoDialog<void>(
       useRootNavigator: false,
       context: context,
-      builder: (_) => CupertinoAlertDialog(
-        title: Text(
-          existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
-        ),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: CupertinoTextField(
-            decoration: AppCard.container(context, radius: AppRadius.md),
-            controller: controller,
-          ),
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: Text('deleteCategory'.tr()),
+        content: Text(
+          'deleteCategoryConfirm'.tr(namedArgs: {'name': cat.name}),
         ),
         actions: [
           CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text('cancel'.tr()),
-            onPressed: () => Navigator.pop(context),
           ),
           CupertinoDialogAction(
-            child: Text('save'.tr()),
-            onPressed: () {
-              if (controller.text.trim().isEmpty) return;
-              final provider = Provider.of<IncomeProvider>(
-                context,
-                listen: false,
-              );
-              provider.addCategory(
-                IncomeCategory(
-                  id: existing?.id ?? const Uuid().v4(),
-                  name: controller.text.trim(),
-                  color: 0xFF10B981,
-                  icon: 0xe0af,
-                ),
-              );
-              Navigator.pop(context);
+            isDestructiveAction: true,
+            onPressed: () async {
+              final deleted = await provider.deleteCategory(cat.id);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              if (!deleted && context.mounted) {
+                showCupertinoDialog<void>(
+                  useRootNavigator: false,
+                  context: context,
+                  builder: (_) => CupertinoAlertDialog(
+                    title: Text('cannotDelete'.tr()),
+                    content: Text('categoryInUse'.tr()),
+                    actions: [
+                      CupertinoDialogAction(
+                        child: Text('ok'.tr()),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                );
+              }
             },
+            child: Text('delete'.tr()),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CategoryDot extends StatelessWidget {
+  const _CategoryDot({required this.category});
+
+  final IncomeCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Color(category.color);
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Icon(
+        ExpenseCategoriesScreen.iconForCode(category.icon),
+        size: 18,
+        color: color,
       ),
     );
   }

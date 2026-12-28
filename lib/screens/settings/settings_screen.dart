@@ -21,9 +21,7 @@ import '../../core/services/database_backup_service.dart';
 import '../../core/services/database_helper.dart';
 import '../../core/services/macos_widget_service.dart';
 import '../../core/services/notification_service.dart';
-import 'payment_methods_screen.dart';
 import 'widgets/on_time_reminders_tile.dart';
-import 'archive_screen.dart';
 import '../../providers/wallet_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../core/widgets/restart_widget.dart';
@@ -38,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
       child: SafeArea(
         child: AppLayout.constrain(
           const RepaintBoundary(child: _SettingsList()),
-          maxWidth: 880,
+          maxWidth: 760,
         ),
       ),
     );
@@ -109,31 +107,12 @@ class _SettingsList extends StatelessWidget {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16.0),
           children: [
-            if (context.watch<AccountProvider?>() != null)
-              AppListSection(
-                margin: const EdgeInsets.all(8),
-                children: [
-                  CupertinoListTile(
-                    leading: const Icon(CupertinoIcons.person_crop_circle),
-                    title: Text('accountSync'.tr()),
-                    subtitle: Text(
-                      context.watch<AccountProvider>().user?.email ??
-                          (context.watch<AccountProvider>().workingLocally
-                              ? 'accountWorkingLocally'.tr()
-                              : 'accountGuestInfo'.tr()),
-                    ),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: () => Navigator.of(context).push(
-                      NoAnimationPageRoute(
-                        builder: (_) => const AccountScreen(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            // Language Selection
             AppListSection(
-              margin: EdgeInsets.all(8),
+              header: Text(
+                'settingsGeneral'.tr(),
+                style: AppText.sectionTitle(context),
+              ),
+              margin: const EdgeInsets.all(8),
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -244,13 +223,24 @@ class _SettingsList extends StatelessWidget {
                     ],
                   ),
                 ),
+                CupertinoListTile(
+                  title: Text('darkMode'.tr()),
+                  trailing: CupertinoSwitch(
+                    activeTrackColor: AppColors.primary,
+                    value: settings.isDarkMode,
+                    onChanged: settings.setDarkMode,
+                  ),
+                ),
               ],
             ),
 
             const SizedBox(height: 16),
-            // Currency Selection
             AppListSection(
-              margin: EdgeInsets.all(8),
+              header: Text(
+                'settingsMoney'.tr(),
+                style: AppText.sectionTitle(context),
+              ),
+              margin: const EdgeInsets.all(8),
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -437,9 +427,12 @@ class _SettingsList extends StatelessWidget {
             ),
 
             const SizedBox(height: 16),
-            // App lock
             AppListSection(
-              margin: EdgeInsets.all(8),
+              header: Text(
+                'settingsPrivacy'.tr(),
+                style: AppText.sectionTitle(context),
+              ),
+              margin: const EdgeInsets.all(8),
               children: [
                 CupertinoListTile(
                   title: Text('lockApp'.tr()),
@@ -467,11 +460,10 @@ class _SettingsList extends StatelessWidget {
             ),
 
             const SizedBox(height: 16),
-            // Printing Settings
             AppListSection(
               header: Text(
-                'printingSettings'.tr(),
-                style: CupertinoTheme.of(context).textTheme.textStyle,
+                'settingsInvoices'.tr(),
+                style: AppText.sectionTitle(context),
               ),
               margin: const EdgeInsets.all(8),
               children: [
@@ -523,15 +515,15 @@ class _SettingsList extends StatelessWidget {
             AppListSection(
               header: Text(
                 'modules'.tr(),
-                style: CupertinoTheme.of(context).textTheme.textStyle,
+                style: AppText.sectionTitle(context),
               ),
               margin: const EdgeInsets.all(8),
               children: [
                 CupertinoListTile(
-                  leading: const FaIcon(
-                    FontAwesomeIcons.receipt,
-                    color: CupertinoColors.systemPink,
-                    size: 20,
+                  leading: Icon(
+                    CupertinoIcons.money_dollar_circle,
+                    color: AppColors.secondaryLabel(context),
+                    size: 22,
                   ),
                   title: Text('expensesModule'.tr()),
                   subtitle: Text('expensesModuleSubtitle'.tr()),
@@ -544,10 +536,10 @@ class _SettingsList extends StatelessWidget {
                   ),
                 ),
                 CupertinoListTile(
-                  leading: const FaIcon(
-                    FontAwesomeIcons.listCheck,
-                    color: CupertinoColors.systemIndigo,
-                    size: 20,
+                  leading: Icon(
+                    CupertinoIcons.checkmark_square,
+                    color: AppColors.secondaryLabel(context),
+                    size: 22,
                   ),
                   title: Text('todoModule'.tr()),
                   subtitle: Text('todoModuleSubtitle'.tr()),
@@ -562,15 +554,14 @@ class _SettingsList extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            // ── Morning brief ────────────────────────────────────────
             AppListSection(
+              header: Text(
+                'settingsReminders'.tr(),
+                style: AppText.sectionTitle(context),
+              ),
               margin: const EdgeInsets.all(8),
               children: [
                 CupertinoListTile(
-                  leading: const Icon(
-                    CupertinoIcons.sun_max_fill,
-                    color: CupertinoColors.systemOrange,
-                  ),
                   title: Text('morningBrief'.tr()),
                   subtitle: Text('morningBriefSubtitle'.tr()),
                   trailing: CupertinoSwitch(
@@ -630,33 +621,12 @@ class _SettingsList extends StatelessWidget {
                 children: [OnTimeRemindersTile()],
               ),
             ],
-            const SizedBox(height: 16),
-            // ── Dark Mode ─────────────────────────────────────────────
-            AppListSection(
-              margin: const EdgeInsets.all(8),
-              children: [
-                CupertinoListTile(
-                  leading: const Icon(
-                    CupertinoIcons.moon_fill,
-                    color: CupertinoColors.systemPurple,
-                  ),
-                  title: Text('darkMode'.tr()),
-                  trailing: CupertinoSwitch(
-                    activeTrackColor: AppColors.primary,
-                    value: settings.isDarkMode,
-                    onChanged: (value) {
-                      settings.setDarkMode(value);
-                    },
-                  ),
-                ),
-              ],
-            ),
             if (showDesktop) ...[
               const SizedBox(height: 16),
               AppListSection(
                 header: Text(
                   'desktopSettings'.tr(),
-                  style: CupertinoTheme.of(context).textTheme.textStyle,
+                  style: AppText.sectionTitle(context),
                 ),
                 margin: const EdgeInsets.all(8),
                 children: [
@@ -766,53 +736,10 @@ class _SettingsList extends StatelessWidget {
                 ],
               ),
             ],
-            const SizedBox(height: 8),
-            // Payment Methods
-            CupertinoListTile(
-              padding: EdgeInsets.all(0),
-              leading: const FaIcon(
-                FontAwesomeIcons.creditCard,
-                color: CupertinoColors.systemTeal,
-                size: 20,
-              ),
-              title: Text('paymentMethods'.tr()),
-              subtitle: Text('paymentMethodsSubtitle'.tr()),
-              trailing: const CupertinoListTileChevron(),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  NoAnimationPageRoute(
-                    builder: (_) => const PaymentMethodsScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            CupertinoListTile(
-              padding: EdgeInsets.zero,
-              leading: const FaIcon(
-                FontAwesomeIcons.boxArchive,
-                color: CupertinoColors.systemOrange,
-                size: 20,
-              ),
-              title: Text('taskArchive'.tr()),
-              subtitle: Text('taskArchiveSubtitle'.tr()),
-              trailing: const CupertinoListTileChevron(),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  NoAnimationPageRoute(
-                    builder: (_) => const TaskArchiveScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            // Database Backup
             AppListSection(
               header: Text(
                 'databaseBackup'.tr(),
-                style: CupertinoTheme.of(context).textTheme.textStyle,
+                style: AppText.sectionTitle(context),
               ),
               margin: const EdgeInsets.all(8),
               children: [

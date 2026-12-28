@@ -9,6 +9,7 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_layout.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/category_editor_sheet.dart';
 
 class ExpenseCategoriesScreen extends StatelessWidget {
   const ExpenseCategoriesScreen({super.key});
@@ -325,9 +326,11 @@ class ExpenseCategoriesScreen extends StatelessWidget {
 
   // ── Add / Edit Dialog ───────────────────────────────────────────────────────
 
-  void _showCategoryDialog(BuildContext context, ExpenseCategory? existing) {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final iconOptions = const [
+  Future<void> _showCategoryDialog(
+    BuildContext context,
+    ExpenseCategory? existing,
+  ) async {
+    const iconOptions = [
       CupertinoIcons.tag,
       CupertinoIcons.wrench,
       CupertinoIcons.briefcase,
@@ -342,172 +345,41 @@ class ExpenseCategoriesScreen extends StatelessWidget {
       CupertinoIcons.creditcard,
     ];
     final iconCodes = iconOptions.map((ic) => ic.codePoint).toList();
-    int selectedColor =
-        existing?.color ?? AppColors.categoryPalette[0].toARGB32();
-    int selectedIcon = existing?.icon ?? CupertinoIcons.tag.codePoint;
-
-    showCupertinoDialog(
-      useRootNavigator: false,
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => CupertinoAlertDialog(
-          title: Text(
-            existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 14),
-              // Name field
-              CupertinoTextField(
-                controller: nameCtrl,
-                placeholder: 'categoryName'.tr(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.elevatedBackground(ctx),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              const SizedBox(height: 14),
-              // Section label: Color
-              Text(
-                'pickColor'.tr(),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.secondaryLabel(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Color picker
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: AppColors.categoryPalette.map((c) {
-                  final isSelected = c.toARGB32() == selectedColor;
-                  return GestureDetector(
-                    onTap: () =>
-                        setDialogState(() => selectedColor = c.toARGB32()),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: isSelected
-                            ? Border.all(color: CupertinoColors.white, width: 3)
-                            : Border.all(
-                                color: CupertinoColors.white.withValues(
-                                  alpha: 0,
-                                ),
-                                width: 0,
-                              ),
-                      ),
-                      child: isSelected
-                          ? const Icon(
-                              CupertinoIcons.checkmark,
-                              size: 14,
-                              color: CupertinoColors.white,
-                            )
-                          : null,
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              // Section label: Icon
-              Text(
-                'pickIcon'.tr(),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.secondaryLabel(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Icon picker
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List.generate(iconOptions.length, (i) {
-                  final iconData = iconOptions[i];
-                  final iconCode = iconCodes[i];
-                  final isSelected = iconCode == selectedIcon;
-                  return GestureDetector(
-                    onTap: () => setDialogState(() => selectedIcon = iconCode),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Color(selectedColor).withValues(alpha: 0.15)
-                            : AppColors.elevatedBackground(ctx),
-                        borderRadius: BorderRadius.circular(10),
-                        border: isSelected
-                            ? Border.all(
-                                color: Color(selectedColor),
-                                width: 1.8,
-                              )
-                            : null,
-                      ),
-                      child: Icon(
-                        iconData,
-                        size: 20,
-                        color: isSelected
-                            ? Color(selectedColor)
-                            : AppColors.secondaryLabel(context),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          ),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel'.tr()),
-            ),
-            CupertinoDialogAction(
-              isDefaultAction: true,
-              onPressed: () async {
-                final name = nameCtrl.text.trim();
-                if (name.isEmpty) return;
-                final provider = Provider.of<ExpensesProvider>(
-                  ctx,
-                  listen: false,
-                );
-                if (existing == null) {
-                  await provider.addCategory(
-                    ExpenseCategory(
-                      id: const Uuid().v4(),
-                      name: name,
-                      color: selectedColor,
-                      icon: selectedIcon,
-                    ),
-                  );
-                } else {
-                  await provider.updateCategory(
-                    existing.copyWith(
-                      name: name,
-                      color: selectedColor,
-                      icon: selectedIcon,
-                    ),
-                  );
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: Text(existing == null ? 'create'.tr() : 'update'.tr()),
-            ),
-          ],
-        ),
+    final result = await showCategoryEditorSheet(
+      context,
+      title: existing == null ? 'addCategory'.tr() : 'editCategory'.tr(),
+      initialName: existing?.name,
+      initialColor:
+          existing?.color ?? AppColors.categoryPalette.first.toARGB32(),
+      initialIcon: existing?.icon ?? CupertinoIcons.tag.codePoint,
+      iconCodes: iconCodes,
+      iconBuilder: (code, selected) => Icon(
+        iconForCode(code),
+        size: 20,
+        color: selected
+            ? AppColors.primaryText(context)
+            : AppColors.secondaryLabel(context),
       ),
     );
+    if (result == null || !context.mounted) return;
+    final provider = context.read<ExpensesProvider>();
+    if (existing == null) {
+      await provider.addCategory(
+        ExpenseCategory(
+          id: const Uuid().v4(),
+          name: result.name,
+          color: result.color,
+          icon: result.icon,
+        ),
+      );
+    } else {
+      await provider.updateCategory(
+        existing.copyWith(
+          name: result.name,
+          color: result.color,
+          icon: result.icon,
+        ),
+      );
+    }
   }
 }

@@ -1,6 +1,11 @@
 {
   "appName": "Smart Planner",
   "settings": "Settings",
+  "settingsGeneral": "General",
+  "settingsMoney": "Money",
+  "settingsPrivacy": "Privacy",
+  "settingsReminders": "Reminders",
+  "settingsInvoices": "Invoices",
   "language": "Language",
   "english": "English",
   "arabic": "Arabic",

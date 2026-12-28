@@ -25,6 +25,7 @@ import 'package:planner/screens/projects/screens/add_task_screen.dart';
 import 'package:planner/screens/projects/widgets/project_card.dart';
 import 'package:planner/screens/projects/widgets/project_line.dart';
 import 'package:planner/screens/settings/payment_methods_screen.dart';
+import 'package:planner/screens/settings/wallet_editor_screen.dart';
 import 'package:planner/screens/shell/app_shell.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -277,6 +278,7 @@ void main() {
     await _pump(tester, width: 390);
     await _open(tester, 'nav-more');
     await _open(tester, 'more-wallets');
+    await _open(tester, 'wallet-row-bank');
     await _open(tester, 'delete-wallet-bank');
     await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Delete'));
     await tester.pumpAndSettle();
@@ -284,7 +286,7 @@ void main() {
     await tester.tap(find.byType(CupertinoDialogAction));
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoAlertDialog), findsNothing);
-    expect(find.byType(PaymentMethodsScreen), findsOneWidget);
+    expect(find.byType(WalletEditorScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

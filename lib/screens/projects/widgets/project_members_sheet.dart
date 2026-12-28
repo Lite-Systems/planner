@@ -1,8 +1,9 @@
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_form.dart';
+import 'package:planner/core/widgets/app_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/models/project_member.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:provider/provider.dart';
@@ -14,128 +15,150 @@ class ProjectMembersSheet extends StatelessWidget {
   final String projectId;
 
   static Future<void> show(BuildContext context, String projectId) {
-    return showCupertinoModalPopup(
-      useRootNavigator: false,
-      context: context,
-      builder: (_) => ProjectMembersSheet(projectId: projectId),
+    return showAppSheet(
+      context,
+      ProjectMembersSheet(projectId: projectId),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppLayout.sheet(
-      context,
-      Container(
-        height: MediaQuery.sizeOf(context).height * 0.7,
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.separator(context),
-                  borderRadius: BorderRadius.circular(2),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.65,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'members'.tr(),
+                    style: AppText.sectionTitle(context),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'members'.tr(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => _showMemberForm(context),
-                      child: Text('addMember'.tr()),
-                    ),
-                  ],
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  onPressed: () => _showMemberForm(context),
+                  child: Text('addMember'.tr()),
                 ),
-              ),
-              Expanded(
-                child: Consumer<ProjectProvider>(
-                  builder: (_, provider, _) {
-                    final members = provider.getMembers(projectId);
-                    if (members.isEmpty) {
-                      return Center(
-                        child: Text(
-                          'noMembers'.tr(),
-                          style: TextStyle(
-                            color: AppColors.secondaryLabel(context),
-                          ),
-                        ),
-                      );
-                    }
-                    return ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: members.length,
-                      separatorBuilder: (_, _) => Container(
-                        height: 0.5,
-                        color: AppColors.separator(context),
-                      ),
-                      itemBuilder: (_, i) {
-                        final m = members[i];
-                        return CupertinoListTile(
-                          leading: _Avatar(member: m),
-                          title: Text(m.name),
-                          subtitle: m.phone != null && m.phone!.isNotEmpty
-                              ? Text(m.phone!)
-                              : (m.email != null && m.email!.isNotEmpty
-                                    ? Text(m.email!)
-                                    : null),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CupertinoButton(
-                                padding: const EdgeInsets.all(8),
-                                onPressed: () =>
-                                    _showMemberForm(context, member: m),
-                                child: const Icon(
-                                  CupertinoIcons.pencil,
-                                  size: 18,
-                                ),
-                              ),
-                              CupertinoButton(
-                                padding: const EdgeInsets.all(8),
-                                onPressed: () => _confirmDelete(context, m),
-                                child: const Icon(
-                                  CupertinoIcons.delete,
-                                  size: 18,
-                                  color: CupertinoColors.destructiveRed,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+              ],
+            ),
+          ),
+          Expanded(
+            child: Consumer<ProjectProvider>(
+              builder: (_, provider, _) {
+                final members = provider.getMembers(projectId);
+                if (members.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'noMembers'.tr(),
+                      style: AppText.bodySecondary(context),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  itemCount: members.length,
+                  separatorBuilder: (_, _) => Container(
+                    height: 0.5,
+                    color: AppColors.separator(context),
+                  ),
+                  itemBuilder: (_, i) {
+                    final m = members[i];
+                    return CupertinoListTile(
+                      onTap: () => _showMemberForm(context, member: m),
+                      leading: _Avatar(member: m),
+                      title: Text(m.name),
+                      subtitle: m.phone != null && m.phone!.isNotEmpty
+                          ? Text(m.phone!)
+                          : (m.email != null && m.email!.isNotEmpty
+                                ? Text(m.email!)
+                                : null),
+                      trailing: const CupertinoListTileChevron(),
                     );
                   },
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    ProjectMember member,
-  ) async {
+  Future<void> _showMemberForm(
+    BuildContext context, {
+    ProjectMember? member,
+  }) => showAppSheet<void>(
+    context,
+    _MemberFormSheet(projectId: projectId, member: member),
+  );
+}
+
+class _MemberFormSheet extends StatefulWidget {
+  const _MemberFormSheet({required this.projectId, this.member});
+
+  final String projectId;
+  final ProjectMember? member;
+
+  @override
+  State<_MemberFormSheet> createState() => _MemberFormSheetState();
+}
+
+class _MemberFormSheetState extends State<_MemberFormSheet> {
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _email;
+  late int _color;
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.member;
+    _name = TextEditingController(text: m?.name ?? '');
+    _phone = TextEditingController(text: m?.phone ?? '');
+    _email = TextEditingController(text: m?.email ?? '');
+    _color = m?.color ?? AppColors.categoryPalette.first.toARGB32();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    final provider = context.read<ProjectProvider>();
+    final next = ProjectMember(
+      id: widget.member?.id ?? const Uuid().v4(),
+      projectId: widget.projectId,
+      name: name,
+      phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+      email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+      color: _color,
+    );
+    if (widget.member == null) {
+      await provider.addMember(next);
+    } else {
+      await provider.updateMember(next);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final member = widget.member;
+    if (member == null) return;
     final ok = await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,
@@ -146,130 +169,120 @@ class ProjectMembersSheet extends StatelessWidget {
         ),
         actions: [
           CupertinoDialogAction(
-            child: Text('cancel'.tr()),
             onPressed: () => Navigator.pop(ctx, false),
+            child: Text('cancel'.tr()),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
-            child: Text('delete'.tr()),
             onPressed: () => Navigator.pop(ctx, true),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
     );
-    if (ok == true && context.mounted) {
-      await context.read<ProjectProvider>().deleteMember(member.id, projectId);
-    }
+    if (ok != true || !mounted) return;
+    await context.read<ProjectProvider>().deleteMember(
+      member.id,
+      widget.projectId,
+    );
+    if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _showMemberForm(
-    BuildContext context, {
-    ProjectMember? member,
-  }) async {
-    final nameCtrl = TextEditingController(text: member?.name ?? '');
-    final phoneCtrl = TextEditingController(text: member?.phone ?? '');
-    final emailCtrl = TextEditingController(text: member?.email ?? '');
-    var color = member?.color ?? AppColors.categoryPalette.first.toARGB32();
-
-    await showCupertinoDialog(
-      useRootNavigator: false,
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => CupertinoAlertDialog(
-          title: Text(member == null ? 'addMember'.tr() : 'editMember'.tr()),
-          content: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              children: [
-                CupertinoTextField(
-                  decoration: AppCard.container(context, radius: AppRadius.md),
-                  controller: nameCtrl,
-                  placeholder: 'memberName'.tr(),
-                ),
-                const SizedBox(height: 8),
-                CupertinoTextField(
-                  decoration: AppCard.container(context, radius: AppRadius.md),
-                  controller: phoneCtrl,
-                  placeholder: 'memberPhone'.tr(),
-                  keyboardType: TextInputType.phone,
-                ),
-                const SizedBox(height: 8),
-                CupertinoTextField(
-                  decoration: AppCard.container(context, radius: AppRadius.md),
-                  controller: emailCtrl,
-                  placeholder: 'memberEmail'.tr(),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: AppColors.categoryPalette.map((c) {
-                    final argb = c.toARGB32();
-                    final selected = color == argb;
-                    return GestureDetector(
-                      onTap: () => setLocal(() => color = argb),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: selected
-                              ? Border.all(
-                                  color: CupertinoColors.white,
-                                  width: 2,
-                                )
-                              : null,
-                          boxShadow: selected
-                              ? [
-                                  BoxShadow(
-                                    color: c.withValues(alpha: 0.5),
-                                    blurRadius: 4,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: AppSpacing.xl,
+        right: AppSpacing.xl,
+        top: AppSpacing.xl,
+        bottom: AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.member == null ? 'addMember'.tr() : 'editMember'.tr(),
+            style: AppText.sectionTitle(context),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppField(
+            label: 'memberName'.tr(),
+            child: AppTextField(
+              controller: _name,
+              placeholder: 'memberName'.tr(),
             ),
           ),
-          actions: [
-            CupertinoDialogAction(
-              child: Text('cancel'.tr()),
-              onPressed: () => Navigator.pop(ctx),
+          AppField(
+            label: 'memberPhone'.tr(),
+            child: AppTextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              placeholder: 'memberPhone'.tr(),
             ),
-            CupertinoDialogAction(
-              child: Text('save'.tr()),
-              onPressed: () async {
-                final name = nameCtrl.text.trim();
-                if (name.isEmpty) return;
-                final provider = context.read<ProjectProvider>();
-                final next = ProjectMember(
-                  id: member?.id ?? const Uuid().v4(),
-                  projectId: projectId,
-                  name: name,
-                  phone: phoneCtrl.text.trim().isEmpty
-                      ? null
-                      : phoneCtrl.text.trim(),
-                  email: emailCtrl.text.trim().isEmpty
-                      ? null
-                      : emailCtrl.text.trim(),
-                  color: color,
-                );
-                if (member == null) {
-                  await provider.addMember(next);
-                } else {
-                  await provider.updateMember(next);
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
+          ),
+          AppField(
+            label: 'memberEmail'.tr(),
+            child: AppTextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              placeholder: 'memberEmail'.tr(),
+            ),
+          ),
+          Text('pickColor'.tr(), style: AppText.caption(context)),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final c in AppColors.categoryPalette)
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  onPressed: () => setState(() => _color = c.toARGB32()),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: c,
+                      shape: BoxShape.circle,
+                      border: _color == c.toARGB32()
+                          ? Border.all(
+                              color: AppColors.label.resolveFrom(context),
+                              width: 2,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (widget.member != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 44),
+              onPressed: _delete,
+              child: Text(
+                'delete'.tr(),
+                style: AppText.body(context).copyWith(
+                  color: CupertinoColors.destructiveRed.resolveFrom(context),
+                ),
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.lg),
+          CupertinoButton.filled(
+            color: AppColors.primary,
+            onPressed: _save,
+            child: Text(
+              'save'.tr(),
+              style: AppText.cardTitle(context).copyWith(
+                color: AppColors.onPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

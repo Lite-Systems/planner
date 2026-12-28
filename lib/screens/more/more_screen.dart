@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/utils/app_colors.dart';
+import '../../providers/account_provider.dart';
 import '../../core/utils/app_layout.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
@@ -79,7 +81,13 @@ class MoreScreen extends StatelessWidget {
                         children: [
                           Text(title.tr(), style: AppText.cardTitle(context)),
                           const SizedBox(height: 2),
-                          Text(subtitle.tr(), style: AppText.caption(context)),
+                          if (name == 'account')
+                            _AccountMoreSubtitle(fallback: subtitle)
+                          else
+                            Text(
+                              subtitle.tr(),
+                              style: AppText.caption(context),
+                            ),
                         ],
                       ),
                     ),
@@ -94,4 +102,24 @@ class MoreScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _AccountMoreSubtitle extends StatelessWidget {
+  const _AccountMoreSubtitle({required this.fallback});
+
+  final String fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.watch<AccountProvider?>();
+    if (account == null) {
+      return Text(fallback.tr(), style: AppText.caption(context));
+    }
+    final email = account.user?.email;
+    final line = email ??
+        (account.workingLocally
+            ? 'accountWorkingLocally'.tr()
+            : 'accountGuestInfo'.tr());
+    return Text(line, style: AppText.caption(context));
+  }
 }

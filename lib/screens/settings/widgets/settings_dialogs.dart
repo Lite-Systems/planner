@@ -1,0 +1,34 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/cupertino.dart';
+
+import '../../../core/utils/app_tokens.dart';
+
+/// Success or error notice used across Settings backup flows.
+Future<void> showSettingsNotice(
+  BuildContext context, {
+  required String titleKey,
+  required String messageKey,
+  Map<String, String>? namedArgs,
+  bool error = false,
+}) {
+  return showCupertinoDialog<void>(
+    useRootNavigator: false,
+    context: context,
+    builder: (context) => CupertinoAlertDialog(
+      title: Text(titleKey.tr(), style: AppText.cardTitle(context)),
+      content: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: Text(
+          messageKey.tr(namedArgs: namedArgs),
+          style: AppText.body(context),
+        ),
+      ),
+      actions: [
+        CupertinoDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(error ? 'ok'.tr() : 'ok'.tr()),
+        ),
+      ],
+    ),
+  );
+}
