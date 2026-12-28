@@ -7,6 +7,20 @@ class AppColors {
   static const Color primaryDark = Color(0xFFC06000);
   static const Color primaryColor = primary;
 
+  /// Text and icons on [primary]. White only reaches 2.8:1 on this orange.
+  static const Color onPrimary = Color(0xFF241206);
+
+  /// Orange for text and icons on regular surfaces, readable in both themes.
+  static const primaryTextColor = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFFA84200),
+    darkColor: Color(0xFFFFA45C),
+  );
+
+  // Navigation and page headers keep the same plum in both themes.
+  static const Color plum = Color(0xFF3A1C48);
+  static const Color onPlum = Color(0xFFF6ECFA);
+  static const Color onPlumMuted = Color(0xFFD3BFDC);
+
   // Accent
   static const Color accent = Color(0xFF6366F1);
   static const Color accentLight = Color(0xFF818CF8);
@@ -25,7 +39,7 @@ class AppColors {
   static const Color expenseSecondary = warning;
 
   // Gradients
-  static const List<Color> primaryGradient = [primary, Color(0xFFFFB347)];
+  static const List<Color> primaryGradient = [primary, primary];
   static const List<Color> earningsGradient = [
     Color(0xFF6366F1),
     Color(0xFF8B5CF6),
@@ -38,7 +52,7 @@ class AppColors {
     Color(0xFFF59E0B),
     Color(0xFFFBBF24),
   ];
-  static const List<Color> expenseGradient = [expensePrimary, expenseSecondary];
+  static const List<Color> expenseGradient = [expensePrimary, expensePrimary];
   static const List<Color> incomeGradient = [
     Color(0xFF10B981),
     Color(0xFF34D399),
@@ -49,15 +63,15 @@ class AppColors {
   ];
 
   // Surfaces (light)
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceAlt = Color(0xFFF5F7FB);
-  static const Color cardBorder = Color(0xFFE2E8F0);
+  static const Color surface = Color(0xFFF7F1FA);
+  static const Color surfaceAlt = Color(0xFFFFFFFF);
+  static const Color cardBorder = Color(0xFFE2D6E9);
 
   // Surfaces (dark)
-  static const Color surfaceDark = Color(0xFF0B0E14);
-  static const Color surfaceDarkAlt = Color(0xFF171E2E);
-  static const Color cardDark = Color(0xFF121724);
-  static const Color cardBorderDark = Color(0xFF232D42);
+  static const Color surfaceDark = Color(0xFF21122A);
+  static const Color surfaceDarkAlt = Color(0xFF3A2447);
+  static const Color cardDark = Color(0xFF2E1A39);
+  static const Color cardBorderDark = Color(0xFF4A3157);
 
   // Dynamic tokens also work in const Cupertino decorations and text styles.
   static const background = CupertinoDynamicColor.withBrightness(
@@ -69,7 +83,7 @@ class AppColors {
     darkColor: cardDark,
   );
   static const elevated = CupertinoDynamicColor.withBrightness(
-    color: Color(0xFFF1F5F9),
+    color: Color(0xFFEEE4F3),
     darkColor: surfaceDarkAlt,
   );
   static const outline = CupertinoDynamicColor.withBrightness(
@@ -77,12 +91,12 @@ class AppColors {
     darkColor: cardBorderDark,
   );
   static const label = CupertinoDynamicColor.withBrightness(
-    color: Color(0xFF172033),
-    darkColor: Color(0xFFF1F5F9),
+    color: Color(0xFF2C1636),
+    darkColor: Color(0xFFF6ECFA),
   );
   static const muted = CupertinoDynamicColor.withBrightness(
-    color: Color(0xFF64748B),
-    darkColor: Color(0xFF94A3B8),
+    color: Color(0xFF705D79),
+    darkColor: Color(0xFFBFA9C9),
   );
 
   // Category palette (for expense categories)
@@ -120,6 +134,9 @@ class AppColors {
 
   static Color secondaryLabel(BuildContext context) =>
       muted.resolveFrom(context);
+
+  static Color primaryText(BuildContext context) =>
+      primaryTextColor.resolveFrom(context);
 
   static Color cardShadow(BuildContext context) =>
       CupertinoColors.black.withValues(alpha: isDark(context) ? 0.35 : 0.06);

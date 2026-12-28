@@ -11,7 +11,6 @@ class MonthFilterBar extends StatelessWidget {
     required this.months,
     required this.selected,
     required this.onSelected,
-    this.gradient = AppColors.expenseGradient,
   });
 
   final List<DateTime> months;
@@ -19,7 +18,6 @@ class MonthFilterBar extends StatelessWidget {
   /// Null means every month.
   final DateTime? selected;
   final ValueChanged<DateTime?> onSelected;
-  final List<Color> gradient;
 
   /// Distinct months of [dates], latest first.
   static List<DateTime> monthsOf(Iterable<DateTime> dates) =>
@@ -55,11 +53,8 @@ class MonthFilterBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: isSelected
-                      ? LinearGradient(colors: gradient)
-                      : null,
                   color: isSelected
-                      ? null
+                      ? AppColors.label.resolveFrom(context)
                       : (isDark
                             ? AppColors.cardDark
                             : AppColors.elevatedBackground(context)),
@@ -79,8 +74,8 @@ class MonthFilterBar extends StatelessWidget {
                         ).format(month),
                   style: TextStyle(
                     color: isSelected
-                        ? CupertinoColors.white
-                        : CupertinoColors.label.resolveFrom(context),
+                        ? AppColors.backgroundColor(context)
+                        : AppColors.label.resolveFrom(context),
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                   ),

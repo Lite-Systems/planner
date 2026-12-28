@@ -7,7 +7,7 @@ Smart Planner is a comprehensive freelance, project, task, and finance managemen
 - **App name:** Smart Planner
 - **Package:** `planner` · **Version:** 1.3.0+12
 - **Bundle ID (iOS):** `com.litesystems.smartplanner`
-- **UI:** Responsive Cupertino with shared navy/orange styling, light/dark themes and top-bar module navigation (no sidebar)
+- **UI:** Responsive Cupertino with shared plum/orange styling and light/dark themes. Phones use a bottom bar and wider windows a side rail, both with Today, Projects, Add, Money and More
 - **Platforms:** Android, iOS, Web, macOS, Windows, Linux
 
 ## Optional accounts and sync
@@ -20,15 +20,20 @@ security rules, project configuration, and verification. Free hosting has quotas
 
 ## Features
 
-### Home Dashboard
-- Welcome header with responsive wallet, pending, income and net-balance cards
-- Task progress card (total / pending / in-progress with completion %)
-- Live USD exchange-rate widget (USD → EGP / SAR) with manual refresh and last-update timestamp
-- Compact wallet previews
-- Morning brief card: overdue tasks, today's meetings and due tasks, running timers and money awaiting payment; can be hidden until tomorrow
-- Active timers list with per-second elapsed-label updates
-- Income vs. expenses chart for the last 6 months, in the app currency (hidden while amounts are hidden)
-- Recent projects, recent income (3), and recent expenses (3) previews
+### Today
+- The day as a timeline: meetings at their start time, with a "now" marker that moves each minute
+- The now card shows the running timers with Pause and Done; with none running it offers the next overdue or due task with Start
+- Overdue tasks (today only, long lists start folded), work for any time that day, and what was finished that day
+- Undated tasks appear while they are in progress or after their timer was paused that day
+- Week strip with a dot under days that have open work; arrows and swipes move by a week, and "Today" returns
+- Details with timer, done, edit and project: a sheet on phones, beside the timeline on wide windows
+- An empty day offers to add a task due that day; "All tasks" opens the full list, board and calendar
+- Sticky notes at the end of the page
+
+### Money
+- Wallet, pending, income and net-balance totals above the income and expense tabs
+- US dollar rates (EGP and SAR) on one line, with refresh, source and last update
+- Income vs. expenses for the last 6 months, in the app currency (folded on phones, hidden while amounts are hidden)
 
 ### Projects
 - Project list with live search, status filter, and sorting
@@ -52,7 +57,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Built on the device from local data; works offline
 - On by default, Monday to Friday at 08:00; days and time are set in Settings and stay on that device
 - Local notification on Android, iOS and macOS, with counts only (no amounts) and generic text while app lock is on; days with nothing to report are skipped
-- Windows, Linux and web show the Home card only
+- The same work is on the Today page; Windows, Linux and web have no brief notification
 - On Android, on-time delivery of briefs and task/meeting reminders needs the "Alarms & reminders" permission (Settings → On-time reminders); without it Android can deliver up to an hour late
 - Text is prepared for the next 7 days and refreshed when data changes or the app opens, so briefs stop if the app stays closed for a week
 
@@ -115,7 +120,7 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 - Compact splash screen with settings preload and saved-locale restore; no artificial animation delay
 - Settings screen: language, dark mode, biometric lock, hide amounts, module toggles (expenses, todos), currencies, hourly cost, USD rates, print-content toggles, desktop options (compact density, remember last section, keyboard shortcuts), backup/restore/reset
 - Top-bar icons switch modules on phones and desktops and stay available in editors; disabled modules are omitted
-- Desktop keyboard shortcuts: `Ctrl/Cmd + N` (new item), `Ctrl/Cmd + 1..6` (switch visible module), `Esc` (back/close local popup)
+- Desktop keyboard shortcuts: `Ctrl/Cmd + N` (Add sheet), `Ctrl/Cmd + 1..4` (Today, Projects, Money, More), `Esc` (back/close local popup)
 - Update prompt via `upgrader`, version footer in Settings
 
 ## Localization
@@ -135,7 +140,7 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 | `sqflite`, `sqflite_common_ffi` | Local SQLite (+ desktop FFI) |
 | `path_provider`, `path` | DB / docs / temp paths |
 | `intl` | Date/number formatting (UI + PDF) |
-| `fl_chart` | Expense pie chart, dashboard cash-flow chart |
+| `fl_chart` | Expense pie chart, Money cash-flow chart |
 | `local_auth` | Biometric app lock |
 | `pdf`, `printing` | Invoice PDF generation/print |
 | `uuid` | Entity IDs |
@@ -163,7 +168,7 @@ lib/
   screens/
     splash/  shell/  home/
     projects/ (screens + widgets)  todos/
-    income/  expenses/  settings/
+    money/  income/  expenses/  more/  settings/
   examples/                  # pdf_service usage examples
 assets/
   fonts/ translations/ icons/ images/

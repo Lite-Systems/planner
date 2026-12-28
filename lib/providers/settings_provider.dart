@@ -35,7 +35,6 @@ class SettingsProvider with ChangeNotifier {
   bool _morningBriefEnabled = true;
   Set<int> _morningBriefDays = defaultMorningBriefDays;
   int _morningBriefMinutes = 8 * 60;
-  String _morningBriefDismissedOn = '';
   List<String> listCurency = CurrencyHelper.codes;
 
   bool get isBiometricEnabled => _isBiometricEnabled;
@@ -164,7 +163,6 @@ class SettingsProvider with ChangeNotifier {
         ? defaultMorningBriefDays
         : briefDays;
     _morningBriefMinutes = prefs.getInt('morningBriefMinutes') ?? 8 * 60;
-    _morningBriefDismissedOn = prefs.getString('morningBriefDismissedOn') ?? '';
     if (DatabaseHelper.instance.accountId != null) {
       final cloud = await DatabaseHelper.instance.accountPreferences();
       _currency = CurrencyHelper.normalize(
@@ -403,22 +401,6 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('morningBriefMinutes', value);
-  }
-
-  static String _dayKey(DateTime day) => '${day.year}-${day.month}-${day.day}';
-
-  /// Whether the dashboard shows the brief on the day of [now].
-  bool showsMorningBrief(DateTime now) =>
-      _morningBriefEnabled &&
-      _morningBriefDays.contains(now.weekday) &&
-      _morningBriefDismissedOn != _dayKey(now);
-
-  /// Hides the dashboard brief until the next day.
-  Future<void> dismissMorningBrief(DateTime now) async {
-    _morningBriefDismissedOn = _dayKey(now);
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('morningBriefDismissedOn', _morningBriefDismissedOn);
   }
 
   Future<void> setMacosWidgetEnabled(bool value) async {

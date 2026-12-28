@@ -27,7 +27,10 @@ class PaymentMethodsScreen extends StatelessWidget {
       ),
     );
     return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(middle: Text('paymentMethods'.tr())),
+      navigationBar: AppNavigationBar(
+        middle: Text('paymentMethods'.tr()),
+        trailing: const AppPrivacyButton(),
+      ),
       child: SafeArea(
         child: AppLayout.constrain(
           Stack(
@@ -84,9 +87,9 @@ class PaymentMethodsScreen extends StatelessWidget {
                                     context,
                                     method: method,
                                   ),
-                                  child: const FaIcon(
+                                  child: FaIcon(
                                     FontAwesomeIcons.pen,
-                                    color: AppColors.primary,
+                                    color: AppColors.primaryText(context),
                                     size: 18,
                                   ),
                                 ),
@@ -126,7 +129,7 @@ class PaymentMethodsScreen extends StatelessWidget {
                     child: const Center(
                       child: FaIcon(
                         FontAwesomeIcons.plus,
-                        color: CupertinoColors.white,
+                        color: AppColors.onPrimary,
                         size: 24,
                       ),
                     ),
@@ -563,6 +566,8 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
               ),
               const SizedBox(height: 24),
               CupertinoButton.filled(
+                color: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 onPressed: _saveMethod,
                 child: Text(
                   widget.method == null ? 'create'.tr() : 'update'.tr(),

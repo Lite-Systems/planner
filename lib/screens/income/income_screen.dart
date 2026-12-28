@@ -1,6 +1,5 @@
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
-import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:planner/core/widgets/month_filter_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
@@ -13,11 +12,13 @@ import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/screens/income/add_income_screen.dart';
-import 'package:planner/screens/income/income_categories_screen.dart';
 import 'package:provider/provider.dart';
 
 class IncomeScreen extends StatefulWidget {
-  const IncomeScreen({super.key});
+  const IncomeScreen({super.key, this.header});
+
+  /// Scrolls above the list, e.g. the Money totals.
+  final Widget? header;
 
   @override
   State<IncomeScreen> createState() => _IncomeScreenState();
@@ -115,7 +116,6 @@ class _IncomeScreenState extends State<IncomeScreen> {
           months: MonthFilterBar.monthsOf(provider.incomes.map((e) => e.date)),
           selected: _month,
           onSelected: (month) => setState(() => _month = month),
-          gradient: const [Color(0xFF059669), AppColors.success],
         ),
         if (categories.length > 1)
           SingleChildScrollView(
@@ -157,37 +157,24 @@ class _IncomeScreenState extends State<IncomeScreen> {
           (sum, e) => sum + settings.convert(e.amount, e.currency),
         );
         return CupertinoPageScaffold(
-          navigationBar: AppNavigationBar(
-            middle: Text('income'.tr()),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => Navigator.of(context).push(
-                    NoAnimationPageRoute(
-                      builder: (_) => const IncomeCategoriesScreen(),
-                    ),
-                  ),
-                  child: const Icon(CupertinoIcons.square_grid_2x2),
-                ),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => Navigator.of(context).push(
-                    NoAnimationPageRoute(
-                      builder: (_) => const AddIncomeScreen(),
-                    ),
-                  ),
-                  child: const Icon(CupertinoIcons.add),
-                ),
-              ],
-            ),
-          ),
           child: SafeArea(
             child: provider.incomes.isEmpty
-                ? Center(child: Text('noIncome'.tr()))
+                ? _EmptyIncome(
+                    header: widget.header,
+                    child: AppEmptyState(
+                      icon: CupertinoIcons.arrow_down_left,
+                      title: 'noIncome'.tr(),
+                      ctaLabel: 'addIncome'.tr(),
+                      onCta: () => Navigator.of(context).push(
+                        NoAnimationPageRoute(
+                          builder: (_) => const AddIncomeScreen(),
+                        ),
+                      ),
+                    ),
+                  )
                 : AppLayout.constrain(
                     _IncomeList(
+                      header: widget.header,
                       total: total,
                       incomes: incomes,
                       filters: _filters(provider),
@@ -209,8 +196,25 @@ class _IncomeScreenState extends State<IncomeScreen> {
   }
 }
 
+/// Keeps the header in reach while there is no income yet.
+class _EmptyIncome extends StatelessWidget {
+  const _EmptyIncome({required this.header, required this.child});
+
+  final Widget? header;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => header == null
+      ? Center(child: child)
+      : AppLayout.constrain(
+          ListView(children: [header!, child]),
+          maxWidth: AppLayout.maxContentWidth,
+        );
+}
+
 class _IncomeList extends StatelessWidget {
   const _IncomeList({
+    required this.header,
     required this.total,
     required this.incomes,
     required this.filters,
@@ -220,6 +224,7 @@ class _IncomeList extends StatelessWidget {
     required this.onDelete,
   });
 
+  final Widget? header;
   final double total;
   final List<Income> incomes;
   final Widget filters;
@@ -282,6 +287,7 @@ class _IncomeList extends StatelessWidget {
 
   Widget _top(BuildContext context) => Column(
     children: [
+      ?header,
       _header(context),
       filters,
       if (incomes.isEmpty)

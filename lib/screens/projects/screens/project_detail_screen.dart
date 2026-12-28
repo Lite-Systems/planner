@@ -322,14 +322,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           ? FontAwesomeIcons.chevronUp
                           : FontAwesomeIcons.sliders,
                       size: 13,
-                      color: AppColors.primary,
+                      color: AppColors.primaryText(context),
                     ),
                     if (!AppLayout.of(context).isCompact) ...[
                       const SizedBox(width: 6),
                       Text(
                         'filterTasks'.tr(),
                         style: AppText.caption(context).copyWith(
-                          color: AppColors.primary,
+                          color: AppColors.primaryText(context),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -348,7 +348,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         child: Text(
                           '$_activeFilterCount',
                           style: AppText.micro(context).copyWith(
-                            color: CupertinoColors.white,
+                            color: AppColors.onPrimary,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -791,21 +791,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                     horizontal: AppSpacing.md,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      begin: AlignmentDirectional.topStart,
-                                      end: AlignmentDirectional.bottomEnd,
-                                      colors: [
-                                        AppColors.primaryLight,
-                                        AppColors.primary,
-                                      ],
-                                    ),
+                                    color: AppColors.primary,
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.md,
-                                    ),
-                                    boxShadow: AppShadows.hero(
-                                      context,
-                                      AppColors.primary,
-                                      alpha: 0.25,
                                     ),
                                   ),
                                   child: Row(
@@ -814,7 +802,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                       const Icon(
                                         CupertinoIcons.add,
                                         size: 18,
-                                        color: CupertinoColors.white,
+                                        color: AppColors.onPrimary,
                                       ),
                                       const SizedBox(width: 6),
                                       Flexible(
@@ -823,7 +811,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: AppText.body(context).copyWith(
-                                            color: CupertinoColors.white,
+                                            color: AppColors.onPrimary,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 14,
                                           ),
@@ -961,7 +949,7 @@ class _ProjectSummaryHeader extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.micro(context).copyWith(fontSize: 11),
+              style: AppText.micro(context).copyWith(fontSize: 12),
             ),
             const SizedBox(height: 4),
             SizedBox(
@@ -1060,7 +1048,7 @@ class _ProjectSummaryHeader extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.caption(context).copyWith(
-                                  color: AppColors.primary,
+                                  color: AppColors.primaryText(context),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1110,7 +1098,7 @@ class _ProjectSummaryHeader extends StatelessWidget {
                   style: AppText.caption(context).copyWith(
                     color: progress >= 1
                         ? AppColors.success
-                        : AppColors.primary,
+                        : AppColors.primaryText(context),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1153,7 +1141,7 @@ class _ProjectSummaryHeader extends StatelessWidget {
         child: Center(
           child: FaIcon(
             IconUtils.getIconData(project.icon ?? 0xe19f),
-            color: CupertinoColors.white,
+            color: AppColors.onPrimary,
             size: 22,
           ),
         ),
@@ -1223,10 +1211,13 @@ class _NavActions extends StatelessWidget {
   final Widget toggle;
   final bool compact;
 
-  void _showSheet(BuildContext context) {
+  void _showSheet(BuildContext buttonContext) {
+    // The button sits in the plum header; open from the page so the sheet
+    // follows the app theme instead of the header's.
+    final context = Navigator.of(buttonContext).context;
     showCupertinoModalPopup<void>(
       useRootNavigator: false,
-      context: context,
+      context: buttonContext,
       builder: (sheetContext) => CupertinoActionSheet(
         title: Text('moreActions'.tr()),
         actions: [
@@ -1245,7 +1236,7 @@ class _NavActions extends StatelessWidget {
                     size: 16,
                     color: action.destructive
                         ? CupertinoColors.destructiveRed
-                        : (action.color ?? AppColors.primary),
+                        : (action.color ?? AppColors.primaryText(context)),
                   ),
                   const SizedBox(width: 10),
                   Flexible(child: Text(action.label)),

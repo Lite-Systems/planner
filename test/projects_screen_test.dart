@@ -14,9 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('collapsed project filters lay out on desktop', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => ProjectProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ProjectProvider()),
+          ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ],
         child: const CupertinoApp(
           home: MediaQuery(
             data: MediaQueryData(size: Size(1400, 900)),

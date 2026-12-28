@@ -143,7 +143,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
         title: pct >= 10 ? '${pct.toStringAsFixed(0)}%' : '',
         radius: isTouched ? 72 : 60,
         titleStyle: TextStyle(
-          fontSize: isTouched ? 14 : 11,
+          fontSize: isTouched ? 14 : 12,
           fontWeight: FontWeight.bold,
           color: CupertinoColors.white,
           shadows: const [Shadow(color: CupertinoColors.black, blurRadius: 4)],
@@ -251,7 +251,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
                   Text(
                     '${pct.toStringAsFixed(1)}%',
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: CupertinoColors.systemGrey,
                     ),
                   ),
@@ -273,7 +273,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
                 Text(
                   settings.hideAmounts ? '' : widget.currency,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: isDark
                         ? CupertinoColors.systemGrey2
                         : CupertinoColors.systemGrey,
@@ -293,7 +293,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
                 Text(
                   '${widget.expensesByCategory.length} categories',
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: CupertinoColors.systemGrey,
                   ),
                 ),
@@ -403,7 +403,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
                                 child: Text(
                                   '${pct.toStringAsFixed(1)}%',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: Color(cat.color),
                                   ),

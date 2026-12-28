@@ -32,163 +32,158 @@ class ProjectCard extends StatelessWidget {
     context.select<SettingsProvider, (bool, String)>(
       (s) => (s.hideAmounts, s.currency),
     );
+    context.select<ProjectProvider, int>(
+      (p) => p.projectRevision(project.id),
+    );
     final settings = context.read<SettingsProvider>();
+    final tasks = context.read<ProjectProvider>().activeTasks(project.id);
+    final total = tasks.length;
+    final done = tasks.where((t) => t.isDone).length;
+    final progress = total == 0 ? 0.0 : done / total;
+    var unpaid = 0.0;
+    for (final task in tasks) {
+      if (!task.isPaid) {
+        unpaid += settings.convert(task.cost, task.currency);
+      }
+    }
+    final now = DateTime.now();
+    final overdue =
+        project.endDate != null &&
+        !isArchived &&
+        progress < 1 &&
+        project.endDate!.isBefore(DateTime(now.year, now.month, now.day));
 
     return _HoverCard(
       selected: selected,
       onTap: onTap,
-      child: Consumer<ProjectProvider>(
-        builder: (context, provider, _) {
-          final tasks = provider
-              .getTasks(project.id)
-              .where((t) => !t.isArchived)
-              .toList();
-          final total = tasks.length;
-          final done = tasks.where((t) => t.isDone).length;
-          final progress = total == 0 ? 0.0 : done / total;
-          var unpaid = 0.0;
-          for (final task in tasks) {
-            if (!task.isPaid) {
-              unpaid += settings.convert(task.cost, task.currency);
-            }
-          }
-          final now = DateTime.now();
-          final overdue =
-              project.endDate != null &&
-              !isArchived &&
-              progress < 1 &&
-              project.endDate!.isBefore(DateTime(now.year, now.month, now.day));
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _cover(context),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          project.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(context).copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            height: 1.25,
-                          ),
-                        ),
-                        if (project.customer != null &&
-                            project.customer!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(
-                                CupertinoIcons.person_crop_circle,
-                                size: 13,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  project.customer!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.caption(context).copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (project.description.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            project.description,
-                            style: AppText.bodySecondary(context),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AppBadge(
-                    label: isArchived
-                        ? 'archived'.tr()
-                        : (total > 0 && progress >= 1
-                              ? 'done'.tr()
-                              : 'active'.tr()),
-                    color: isArchived
-                        ? AppColors.secondaryLabel(context)
-                        : (total > 0 && progress >= 1
-                              ? AppColors.success
-                              : AppColors.info),
-                    dot: true,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      total == 0
-                          ? 'noTasksYet'.tr()
-                          : '$done/$total ${'tasks'.tr()}',
-                      style: AppText.caption(context),
-                    ),
-                  ),
-                  if (total > 0)
-                    Text(
-                      '${(progress * 100).round()}%',
-                      style: AppText.caption(context).copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: progress >= 1
-                            ? AppColors.success
-                            : AppColors.primary,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              AppProgressBar(value: progress, height: 6),
-              if (project.endDate != null || unpaid > 0) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+              _cover(context),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (project.endDate != null)
-                      AppBadge(
-                        icon: overdue
-                            ? CupertinoIcons.exclamationmark_circle
-                            : CupertinoIcons.calendar,
-                        label:
-                            '${(overdue ? 'overdue' : 'dueOn').tr()} · ${DateFormat.yMMMd(context.locale.toString()).format(project.endDate!)}',
-                        color: overdue
-                            ? AppColors.danger
-                            : AppColors.secondaryLabel(context),
+                    Text(
+                      project.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(context).copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        height: 1.25,
                       ),
-                    if (unpaid > 0)
-                      AppBadge(
-                        icon: CupertinoIcons.clock,
-                        label:
-                            '${'unpaid'.tr()} · ${settings.formatMoney(unpaid)}',
-                        color: AppColors.warning,
+                    ),
+                    if (project.customer != null &&
+                        project.customer!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            CupertinoIcons.person_crop_circle,
+                            size: 13,
+                            color: AppColors.primaryText(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              project.customer!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.caption(context).copyWith(
+                                color: AppColors.primaryText(context),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ],
+                    if (project.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        project.description,
+                        style: AppText.bodySecondary(context),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              AppBadge(
+                label: isArchived
+                    ? 'archived'.tr()
+                    : (total > 0 && progress >= 1
+                          ? 'done'.tr()
+                          : 'active'.tr()),
+                color: isArchived
+                    ? AppColors.secondaryLabel(context)
+                    : (total > 0 && progress >= 1
+                          ? AppColors.success
+                          : AppColors.info),
+                dot: true,
+              ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  total == 0
+                      ? 'noTasksYet'.tr()
+                      : '$done/$total ${'tasks'.tr()}',
+                  style: AppText.caption(context),
+                ),
+              ),
+              if (total > 0)
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: AppText.caption(context).copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: progress >= 1
+                        ? AppColors.success
+                        : AppColors.primaryText(context),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          AppProgressBar(value: progress, height: 6),
+          if (project.endDate != null || unpaid > 0) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (project.endDate != null)
+                  AppBadge(
+                    icon: overdue
+                        ? CupertinoIcons.exclamationmark_circle
+                        : CupertinoIcons.calendar,
+                    label:
+                        '${(overdue ? 'overdue' : 'dueOn').tr()} · ${DateFormat.yMMMd(context.locale.toString()).format(project.endDate!)}',
+                    color: overdue
+                        ? AppColors.danger
+                        : AppColors.secondaryLabel(context),
+                  ),
+                if (unpaid > 0)
+                  AppBadge(
+                    icon: CupertinoIcons.clock,
+                    label:
+                        '${'unpaid'.tr()} · ${settings.formatMoney(unpaid)}',
+                    color: AppColors.warning,
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -199,17 +194,13 @@ class ProjectCard extends StatelessWidget {
         width: _coverSize,
         height: _coverSize,
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [AppColors.primaryLight, AppColors.primary],
-          ),
+          color: AppColors.primary,
           borderRadius: _coverRadius,
         ),
         child: Center(
           child: FaIcon(
             IconUtils.getIconData(project.icon ?? 0xe19f),
-            color: CupertinoColors.white,
+            color: AppColors.onPrimary,
             size: 24,
           ),
         ),
@@ -305,7 +296,6 @@ class _HoverCardState extends State<_HoverCard> {
                         : AppColors.separator(context)),
               width: selected ? 1.5 : 1,
             ),
-            boxShadow: AppShadows.card(context),
           ),
           child: widget.child,
         ),

@@ -23,7 +23,7 @@ class AppIconTile extends StatelessWidget {
   final double size;
   final double? iconSize;
 
-  /// Filled tiles use the solid color with a white glyph (brand accents);
+  /// Filled tiles use the solid color with a contrasting glyph (brand accents);
   /// the default is a soft tint that reads well in both themes.
   final bool filled;
 
@@ -33,19 +33,16 @@ class AppIconTile extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       color: filled ? color : color.withValues(alpha: 0.12),
-      gradient: filled
-          ? LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: [Color.lerp(color, CupertinoColors.white, 0.12)!, color],
-            )
-          : null,
       borderRadius: BorderRadius.circular(size * 0.3),
     ),
     child: Icon(
       icon,
       size: iconSize ?? size * 0.46,
-      color: filled ? CupertinoColors.white : color,
+      color: !filled
+          ? color
+          : (color == AppColors.primary
+                ? AppColors.onPrimary
+                : CupertinoColors.white),
     ),
   );
 }
@@ -69,7 +66,7 @@ class AppBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = AppColors.isDark(context)
         ? Color.lerp(color, CupertinoColors.white, 0.2)!
-        : Color.lerp(color, CupertinoColors.black, 0.12)!;
+        : Color.lerp(color, CupertinoColors.black, 0.42)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -97,7 +94,7 @@ class AppBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppText.micro(
                 context,
-              ).copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+              ).copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
             ),
           ),
         ],

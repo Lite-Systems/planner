@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
                 child: const Icon(
                   CupertinoIcons.square_grid_2x2,
-                  color: CupertinoColors.white,
+                  color: AppColors.onPrimary,
                   size: 22,
                 ),
               ),

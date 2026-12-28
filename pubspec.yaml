@@ -59,3 +59,5 @@ flutter:
       fonts:
         - asset: assets/fonts/Almarai-Regular.ttf 
           weight: 400
+        - asset: assets/fonts/Almarai-Bold.ttf
+          weight: 700

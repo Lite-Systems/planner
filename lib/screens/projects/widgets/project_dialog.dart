@@ -260,7 +260,7 @@ class _IconPicker extends StatelessWidget {
           child: Center(
             child: FaIcon(
               IconUtils.getIconData(selectedIcon),
-              color: CupertinoColors.white,
+              color: AppColors.onPrimary,
               size: 48,
             ),
           ),
@@ -289,7 +289,7 @@ class _IconPicker extends StatelessWidget {
                   child: FaIcon(
                     IconUtils.getIconData(iconCode),
                     color: selected
-                        ? CupertinoColors.white
+                        ? AppColors.onPrimary
                         : CupertinoColors.label.resolveFrom(context),
                     size: 20,
                   ),

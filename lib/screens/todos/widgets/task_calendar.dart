@@ -156,7 +156,7 @@ class _TaskCalendarState extends State<TaskCalendar> {
                   child: Text(
                     'today'.tr(),
                     style: AppText.bodySecondary(context).copyWith(
-                      color: AppColors.primary,
+                      color: AppColors.primaryText(context),
                       fontWeight: FontWeight.w700,
                     ),
                   ),
