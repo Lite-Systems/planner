@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/utils/app_layout.dart';
 import '../../core/utils/no_animation_route.dart';
+import '../../core/widgets/app_form.dart';
 import '../../core/widgets/kept_pages.dart';
 import '../../providers/settings_provider.dart';
 import '../home/home_screen.dart';
@@ -27,6 +28,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final List<AppFormDirty> _forms = [];
 
   /// Keeps the pages and their back handling when resizing swaps the rail
   /// for the bottom bar.
@@ -58,7 +60,16 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _goTo(AppSection section, {MoneyTab? moneyTab}) {
+  /// Changing page closes every open form, so one question covers them all.
+  Future<bool> _requestLeave() async {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null || !_forms.any((isDirty) => isDirty())) return true;
+    return showDiscardChangesDialog(navigator.context);
+  }
+
+  Future<void> _goTo(AppSection section, {MoneyTab? moneyTab}) async {
+    if (!await _requestLeave()) return;
+    if (!mounted) return;
     // Changing page closes details and editors, not the shell itself.
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     final next = (section: section, moneyTab: moneyTab ?? _location.moneyTab);
@@ -125,7 +136,8 @@ class _AppShellState extends State<AppShell> {
           builder: (context, constraints) => AppLayoutScope(
             layout: AppLayout(constraints.maxWidth),
             child: NavigatorPopHandler(
-              onPopWithResult: (_) => _navigatorKey.currentState!.pop(),
+              // Not pop(), which would skip a form's unsaved-changes question.
+              onPopWithResult: (_) => _navigatorKey.currentState!.maybePop(),
               child: Navigator(
                 key: _navigatorKey,
                 onGenerateRoute: (_) =>
@@ -140,6 +152,8 @@ class _AppShellState extends State<AppShell> {
     Widget shell = AppShellScope(
       location: _location,
       goTo: _goTo,
+      registerForm: _forms.add,
+      unregisterForm: _forms.remove,
       child: rail
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

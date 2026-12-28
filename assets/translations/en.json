@@ -536,5 +536,9 @@
   "awaitingPayment": "Awaiting payment",
   "markPaid": "Mark paid",
   "receivedInWallet": "Which wallet received it?",
-  "doneOfTotal": "{} of {} tasks done"
+  "doneOfTotal": "{} of {} tasks done",
+  "discardChangesQuestion": "Discard changes?",
+  "keepEditing": "Keep editing",
+  "discard": "Discard",
+  "saveFailed": "Could not save. Try again."
 }

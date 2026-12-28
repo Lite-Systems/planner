@@ -29,16 +29,23 @@ String savedNameOf(AppLocation location) => switch (location.section) {
   AppSection.more => 'settings',
 };
 
+/// Whether an open form has unsaved edits.
+typedef AppFormDirty = bool Function();
+
 class AppShellScope extends InheritedWidget {
   const AppShellScope({
     super.key,
     required this.location,
     required this.goTo,
+    required this.registerForm,
+    required this.unregisterForm,
     required super.child,
   });
 
   final AppLocation location;
-  final void Function(AppSection section, {MoneyTab? moneyTab}) goTo;
+  final Future<void> Function(AppSection section, {MoneyTab? moneyTab}) goTo;
+  final void Function(AppFormDirty isDirty) registerForm;
+  final void Function(AppFormDirty isDirty) unregisterForm;
 
   static AppShellScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppShellScope>();

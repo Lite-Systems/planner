@@ -1,5 +1,6 @@
-// Frame-time benchmark for Today, Projects and Money. Uses in-memory data only: it never opens the
-// planner database or the saved preferences.
+// Frame-time benchmark for Today, Projects and Money. Provider overrides keep
+// list data in memory, but BROWSE saves still go through SQLite — main()
+// points the database at a new temp folder so they never touch planner.db.
 //
 //   flutter run --profile -d macos -t tool/frame_bench.dart
 //
@@ -30,12 +31,19 @@ import 'package:planner/screens/projects/screens/projects_screen.dart';
 import 'package:planner/screens/shell/app_shell.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final _projects = _Projects();
 final _today = DateTime.now();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  final dbDir = await Directory.systemTemp.createTemp('planner_frame_bench_');
+  await databaseFactory.setDatabasesPath(dbDir.path);
+  // ignore: avoid_print
+  print('frame_bench database path: ${dbDir.path}');
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({
     'currency': 'USD',

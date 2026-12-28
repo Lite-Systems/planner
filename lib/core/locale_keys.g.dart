@@ -69,4 +69,8 @@ abstract class LocaleKeys {
   static const markPaid = 'markPaid';
   static const receivedInWallet = 'receivedInWallet';
   static const doneOfTotal = 'doneOfTotal';
+  static const discardChangesQuestion = 'discardChangesQuestion';
+  static const keepEditing = 'keepEditing';
+  static const discard = 'discard';
+  static const saveFailed = 'saveFailed';
 }
