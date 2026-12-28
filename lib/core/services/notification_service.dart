@@ -91,7 +91,40 @@ class NotificationService {
     ),
   );
 
-  /// Schedules a reminder to fire exactly at [when]. Callers compute the
+  /// Android 12+ gates exact alarms behind a setting; other platforms always
+  /// deliver on time.
+  static bool get needsExactPermission =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _notificationsPlugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  Future<bool> canScheduleExact() async {
+    if (!needsExactPermission) return true;
+    try {
+      return await _android?.canScheduleExactNotifications() ?? false;
+    } catch (error) {
+      _logFailure('exact alarm check', error);
+      return false;
+    }
+  }
+
+  /// Opens the system setting. Read [canScheduleExact] when the app resumes:
+  /// the user may come back without answering.
+  Future<void> requestExactPermission() => _runSafely(
+    'exact alarm request',
+    () async => _android?.requestExactAlarmsPermission(),
+  );
+
+  /// Exact alarms throw without the permission, so fall back to a delivery
+  /// window, which Android can stretch to an hour.
+  Future<AndroidScheduleMode> _scheduleMode() async => await canScheduleExact()
+      ? AndroidScheduleMode.exactAllowWhileIdle
+      : AndroidScheduleMode.inexactAllowWhileIdle;
+
+  /// Schedules a reminder to fire at [when]. Callers compute the
   /// moment (task reminders fire an hour after start; meeting reminders fire
   /// a user-selected delay **before** the meeting time).
   Future<void> scheduleTaskReminder({
@@ -109,7 +142,7 @@ class NotificationService {
       body: body,
       scheduledDate: tz.TZDateTime.from(when, tz.local),
       notificationDetails: _details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await _scheduleMode(),
     );
   });
 
@@ -128,7 +161,7 @@ class NotificationService {
       body: body,
       scheduledDate: tz.TZDateTime.from(when, tz.local),
       notificationDetails: _details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await _scheduleMode(),
     );
   });
 

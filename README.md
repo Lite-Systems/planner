@@ -53,6 +53,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - On by default, Monday to Friday at 08:00; days and time are set in Settings and stay on that device
 - Local notification on Android, iOS and macOS, with counts only (no amounts) and generic text while app lock is on; days with nothing to report are skipped
 - Windows, Linux and web show the Home card only
+- On Android, on-time delivery of briefs and task/meeting reminders needs the "Alarms & reminders" permission (Settings → On-time reminders); without it Android can deliver up to an hour late
 - Text is prepared for the next 7 days and refreshed when data changes or the app opens, so briefs stop if the app stays closed for a week
 
 ### Voice Task Creation

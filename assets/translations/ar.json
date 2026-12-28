@@ -527,5 +527,8 @@
   "morningBriefFirstMeeting": "أول اجتماع",
   "morningBriefAwaitingPayment": "بانتظار الدفع",
   "morningBriefEmpty": "لا شيء مستحق اليوم",
-  "morningBriefDismiss": "إخفاء حتى الغد"
+  "morningBriefDismiss": "إخفاء حتى الغد",
+  "onTimeReminders": "تذكيرات في موعدها",
+  "onTimeRemindersOff": "اضغط لمنع التأخير حتى ساعة",
+  "onTimeRemindersOn": "تصل التذكيرات والموجز في موعدها"
 }

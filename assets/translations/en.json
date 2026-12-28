@@ -528,5 +528,8 @@
   "morningBriefFirstMeeting": "First meeting",
   "morningBriefAwaitingPayment": "Awaiting payment",
   "morningBriefEmpty": "Nothing due today",
-  "morningBriefDismiss": "Hide until tomorrow"
+  "morningBriefDismiss": "Hide until tomorrow",
+  "onTimeReminders": "On-time reminders",
+  "onTimeRemindersOff": "Tap to stop delays of up to an hour",
+  "onTimeRemindersOn": "Reminders and briefs arrive on time"
 }

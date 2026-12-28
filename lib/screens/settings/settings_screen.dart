@@ -22,6 +22,7 @@ import '../../core/services/database_helper.dart';
 import '../../core/services/macos_widget_service.dart';
 import '../../core/services/notification_service.dart';
 import 'payment_methods_screen.dart';
+import 'widgets/on_time_reminders_tile.dart';
 import 'archive_screen.dart';
 import '../../providers/wallet_provider.dart';
 import '../../providers/project_provider.dart';
@@ -622,6 +623,13 @@ class _SettingsList extends StatelessWidget {
                 ],
               ],
             ),
+            if (NotificationService.needsExactPermission) ...[
+              const SizedBox(height: 16),
+              const AppListSection(
+                margin: EdgeInsets.all(8),
+                children: [OnTimeRemindersTile()],
+              ),
+            ],
             const SizedBox(height: 16),
             // ── Dark Mode ─────────────────────────────────────────────
             AppListSection(
