@@ -258,9 +258,12 @@ class ProjectProvider with ChangeNotifier {
         taskToUpdate = _stopTimer(taskToUpdate, now);
       }
       // The finish time dates the task in the weekly report, so completing it
-      // again must replace an earlier pause or completion.
-      final completing = existing != null && !existing.isDone;
-      if (completing || taskToUpdate.timerEndAt == null) {
+      // again must replace an earlier pause or completion. Work that was
+      // already done keeps its date: paying for it is not finishing it.
+      final completing = existing == null
+          ? taskToUpdate.timerEndAt == null
+          : !existing.isDone;
+      if (completing) {
         taskToUpdate = taskToUpdate.copyWith(
           timerEndAt: now,
           timerStartAt: taskToUpdate.timerStartAt ?? taskToUpdate.startDate,

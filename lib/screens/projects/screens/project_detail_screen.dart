@@ -112,6 +112,16 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     }
   }
 
+  /// The project as last saved; [widget.project] keeps the details it had when
+  /// the page opened.
+  Project _currentProject() => context
+      .read<ProjectProvider>()
+      .projects
+      .firstWhere(
+        (p) => p.id == widget.project.id,
+        orElse: () => widget.project,
+      );
+
   Future<void> _generatePdf(List<ProjectTask> tasks) async {
     final pdfService = PdfService();
     final settingsProvider = Provider.of<SettingsProvider>(
@@ -119,7 +129,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       listen: false,
     );
     await pdfService.printProjectInvoice(
-      widget.project,
+      _currentProject(),
       tasks,
       context.locale,
       currency: settingsProvider.currency,
@@ -142,7 +152,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       listen: false,
     );
     await pdfService.shareProjectInvoice(
-      widget.project,
+      _currentProject(),
       tasks,
       context.locale,
       currency: settingsProvider.currency,
@@ -539,10 +549,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     return Consumer<ProjectProvider>(
       builder: (context, provider, _) {
-        final project = provider.projects.firstWhere(
-          (p) => p.id == widget.project.id,
-          orElse: () => widget.project,
-        );
+        final project = _currentProject();
         return CupertinoPageScaffold(
           navigationBar: AppNavigationBar(
             trailing: _NavActions(

@@ -95,6 +95,17 @@ void main() {
     expect(reloads, 1);
   });
 
+  test('paying for old work does not make it look finished today', () async {
+    // Saved as done, so no finish time was ever recorded.
+    await provider.addTask(
+      task().copyWith(status: 'done', isCompleted: true),
+    );
+    await provider.markTaskPaid('t', 'p', 'w1');
+    expect(stored().isPaid, isTrue);
+    expect(stored().timerEndAt, isNull);
+    expect((await db.getTasks('p')).single.timerEndAt, isNull);
+  });
+
   test('manual income edits survive unrelated task edits', () async {
     await provider.addTask(task(paid: true));
     final income = (await db.getIncomeByTaskId('t'))!;

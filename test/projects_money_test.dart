@@ -224,6 +224,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('an invoice uses the project as last edited', (tester) async {
+    const printing = MethodChannel('net.nfet.printing');
+    final names = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(printing, (
+      call,
+    ) async {
+      if (call.method == 'printPdf') {
+        names.add((call.arguments as Map)['name']);
+      }
+      return 1;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        printing,
+        null,
+      ),
+    );
+    final projects = await _pump(tester, width: 390);
+    await _open(tester, 'nav-projects');
+    await _open(tester, 'project-late');
+    projects.rename('late', 'Renamed store');
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed store'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('print-invoice')));
+    // The PDF is rendered on a real isolate.
+    for (var i = 0; i < 100 && names.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(names, ['Invoice_Renamed store']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('hidden amounts stay hidden in Awaiting payment', (tester) async {
     await _pump(tester, width: 390, hide: true);
     await _open(tester, 'nav-money');
@@ -376,6 +412,12 @@ DateTime _day(int offset) {
 
 class _Projects extends ProjectProvider {
   final saved = <ProjectTask>[];
+
+  void rename(String id, String name) {
+    final index = projects.indexWhere((p) => p.id == id);
+    projects[index] = Project.fromMap({...projects[index].toMap(), 'name': name});
+    notifyListeners();
+  }
 
   @override
   final List<Project> projects = [
