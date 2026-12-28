@@ -271,6 +271,7 @@ class AppTextField extends StatelessWidget {
     this.focusNode,
     this.keyboardType,
     this.maxLines = 1,
+    this.placeholder,
     this.suffix,
     this.semanticLabel,
     this.onChanged,
@@ -281,6 +282,7 @@ class AppTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final int maxLines;
+  final String? placeholder;
   final Widget? suffix;
   final String? semanticLabel;
   final ValueChanged<String>? onChanged;
@@ -293,6 +295,7 @@ class AppTextField extends StatelessWidget {
       focusNode: focusNode,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      placeholder: placeholder,
       padding: const EdgeInsets.all(AppSpacing.md),
       style: AppText.body(context),
       decoration: AppCard.container(
@@ -338,6 +341,7 @@ class AppPickerField extends StatelessWidget {
     this.onClear,
     this.error = false,
     this.icon = CupertinoIcons.chevron_down,
+    this.clearButtonKey,
   });
 
   final String? value;
@@ -346,6 +350,7 @@ class AppPickerField extends StatelessWidget {
   final VoidCallback? onClear;
   final bool error;
   final IconData icon;
+  final Key? clearButtonKey;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +387,7 @@ class AppPickerField extends StatelessWidget {
               ),
               if (onClear != null && hasValue)
                 CupertinoButton(
+                  key: clearButtonKey,
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(44, 44),
                   onPressed: onClear,

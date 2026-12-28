@@ -540,5 +540,13 @@
   "discardChangesQuestion": "هل تريد تجاهل التغييرات؟",
   "keepEditing": "متابعة التعديل",
   "discard": "تجاهل",
-  "saveFailed": "تعذر الحفظ. حاول مرة أخرى."
+  "saveFailed": "تعذر الحفظ. حاول مرة أخرى.",
+  "taskDue": "الاستحقاق",
+  "taskFoldStartReminder": "تاريخ البدء والتذكير",
+  "taskFoldCostTime": "التكلفة والوقت",
+  "taskFoldPeople": "الأشخاص",
+  "taskFoldPayment": "الدفع",
+  "tapMicToSpeak": "اضغط على الميكروفون للتحدث",
+  "costCalculatedHint": "محسوبة من السعر والوقت؛ تغيير السعر أو الوقت يحدّث هذه القيمة.",
+  "retry": "إعادة المحاولة"
 }

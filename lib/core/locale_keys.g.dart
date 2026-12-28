@@ -73,4 +73,12 @@ abstract class LocaleKeys {
   static const keepEditing = 'keepEditing';
   static const discard = 'discard';
   static const saveFailed = 'saveFailed';
+  static const taskDue = 'taskDue';
+  static const taskFoldStartReminder = 'taskFoldStartReminder';
+  static const taskFoldCostTime = 'taskFoldCostTime';
+  static const taskFoldPeople = 'taskFoldPeople';
+  static const taskFoldPayment = 'taskFoldPayment';
+  static const tapMicToSpeak = 'tapMicToSpeak';
+  static const costCalculatedHint = 'costCalculatedHint';
+  static const retry = 'retry';
 }
