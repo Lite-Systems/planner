@@ -171,7 +171,7 @@ DateTime weekStartOf(DateTime day) =>
 DateTime addDays(DateTime day, int days) =>
     DateTime(day.year, day.month, day.day + days);
 
-/// Which of the seven days from [weekStart] have open work due, one bit each.
+/// Which of the seven days from [weekStart] show open work, one bit each.
 int openWorkInWeek(
   Iterable<ProjectTask> tasks,
   DateTime weekStart, {
@@ -186,10 +186,11 @@ int openWorkInWeek(
     DateTime? onCalendar;
     if (due != null) {
       onCalendar = DateUtils.dateOnly(due);
-    } else if (task.status == 'inProgress') {
+    } else if (task.status == 'inProgress' ||
+        DateUtils.isSameDay(task.timerEndAt, today)) {
+      // As in [buildDayPlan]: undated work only ever shows on today, so an
+      // older pause must not mark a day that opens empty.
       onCalendar = today;
-    } else if (task.timerEndAt != null) {
-      onCalendar = DateUtils.dateOnly(task.timerEndAt!);
     }
     if (onCalendar == null ||
         onCalendar.isBefore(starts.first) ||

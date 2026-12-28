@@ -157,9 +157,9 @@ void main() {
       if (width >= 900) {
         expect(total('wallet').top, total('balance').top);
       } else {
-        expect(total('balance').top, greaterThan(total('wallet').top));
+        expect(total('wallet').top, greaterThan(total('balance').top));
       }
-      expect(total('pending').width, total('income').width);
+      expect(total('balance').width, total('income').width);
       Finder shown(String text) => find.descendant(
         of: find.byType(MoneySummary),
         matching: find.text(text),

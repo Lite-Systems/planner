@@ -1,8 +1,8 @@
+import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_list_section.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planner/core/services/pdf_service.dart';
 import 'package:planner/core/utils/invoice_totals.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
@@ -67,7 +67,12 @@ class TaskArchiveScreen extends StatelessWidget {
           builder: (context, projects, settings, _) {
             final archived = projects.archivedTasks();
             if (archived.isEmpty) {
-              return Center(child: Text('noArchivedTasks'.tr()));
+              return Center(
+                child: AppEmptyState(
+                  icon: CupertinoIcons.archivebox,
+                  title: 'noArchivedTasks'.tr(),
+                ),
+              );
             }
 
             final grouped = <String, List<ProjectTask>>{};
@@ -156,17 +161,13 @@ class _ProjectArchiveSection extends StatelessWidget {
             },
           ),
         CupertinoListTile(
-          leading: const FaIcon(FontAwesomeIcons.print, size: 18),
+          leading: const Icon(CupertinoIcons.printer, size: 20),
           title: Text('printArchive'.tr()),
           trailing: const CupertinoListTileChevron(),
           onTap: () => onPrint(project, tasks),
         ),
         CupertinoListTile(
-          leading: const FaIcon(
-            FontAwesomeIcons.whatsapp,
-            size: 18,
-            color: CupertinoColors.activeGreen,
-          ),
+          leading: const Icon(CupertinoIcons.share, size: 20),
           title: Text('shareArchive'.tr()),
           trailing: const CupertinoListTileChevron(),
           onTap: () => onShare(project, tasks),

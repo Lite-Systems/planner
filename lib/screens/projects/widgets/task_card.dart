@@ -109,7 +109,7 @@ class _TaskCardState extends State<TaskCard> {
                                 : FontAwesomeIcons.circle,
                             color: selected
                                 ? AppColors.primary
-                                : CupertinoColors.systemGrey,
+                                : AppColors.secondaryLabel(context),
                             size: 20,
                           ),
                         ),
@@ -323,7 +323,7 @@ class TaskDueBadge extends StatelessWidget {
           : CupertinoIcons.calendar,
       // Not a middle dot: next to Arabic digits it reads as a zero.
       label: overdue ? '${'overdue'.tr()}: $date' : date,
-      color: overdue ? AppColors.danger : CupertinoColors.systemGrey,
+      color: overdue ? AppColors.danger : AppColors.secondaryLabel(context),
     );
   }
 }
@@ -454,9 +454,9 @@ class _TaskAssigneeChips extends StatelessWidget {
           if (overflow > 0)
             Text(
               '+$overflow',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: CupertinoColors.systemGrey,
+                color: AppColors.secondaryLabel(context),
               ),
             ),
         ],
@@ -501,7 +501,7 @@ class TaskTimerChip extends StatelessWidget {
             size: 12,
             color: task.isTimerRunning
                 ? AppColors.primary
-                : CupertinoColors.systemGrey,
+                : AppColors.secondaryLabel(context),
           ),
           const SizedBox(width: 4),
           Text(

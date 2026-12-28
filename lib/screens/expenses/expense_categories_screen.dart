@@ -1,13 +1,14 @@
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/expense_category.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_layout.dart';
+import '../../../core/utils/app_tokens.dart';
+import '../../../core/widgets/app_empty_state.dart';
 
 class ExpenseCategoriesScreen extends StatelessWidget {
   const ExpenseCategoriesScreen({super.key});
@@ -39,7 +40,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: () => _showCategoryDialog(context, null),
-          child: const Icon(CupertinoIcons.add_circled_solid),
+          child: const Icon(CupertinoIcons.add),
         ),
       ),
       child: SafeArea(
@@ -49,10 +50,13 @@ class ExpenseCategoriesScreen extends StatelessWidget {
             if (categories.isEmpty) {
               return _buildEmptyState(context);
             }
-            return _CategoryList(
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               itemCount: categories.length,
-              itemBuilder: (context, i) =>
-                  _buildCategoryItem(context, categories[i], provider, i),
+              itemBuilder: (context, i) => AppLayout.constrain(
+                _buildCategoryItem(context, categories[i], provider),
+                maxWidth: 848,
+              ),
             );
           },
         ),
@@ -62,42 +66,14 @@ class ExpenseCategoriesScreen extends StatelessWidget {
 
   // ── Empty State ─────────────────────────────────────────────────────────────
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.expensePrimary.withValues(alpha: 0.12),
-                  AppColors.expenseSecondary.withValues(alpha: 0.05),
-                ],
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              CupertinoIcons.tag,
-              size: 36,
-              color: AppColors.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'noCategories'.tr(),
-            style: const TextStyle(
-              color: CupertinoColors.systemGrey,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(BuildContext context) => Center(
+    child: AppEmptyState(
+      icon: CupertinoIcons.tag,
+      title: 'noCategories'.tr(),
+      ctaLabel: 'addCategory'.tr(),
+      onCta: () => _showCategoryDialog(context, null),
+    ),
+  );
 
   // ── Category List Item ──────────────────────────────────────────────────────
 
@@ -105,7 +81,6 @@ class ExpenseCategoriesScreen extends StatelessWidget {
     BuildContext context,
     ExpenseCategory cat,
     ExpensesProvider provider,
-    int index,
   ) {
     final catColor = Color(cat.color);
 
@@ -125,20 +100,20 @@ class ExpenseCategoriesScreen extends StatelessWidget {
           color: CupertinoColors.destructiveRed,
           borderRadius: BorderRadius.circular(16),
         ),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: const Column(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 20),
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            const Icon(
               CupertinoIcons.delete_solid,
               color: CupertinoColors.white,
               size: 22,
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
-              'Delete',
-              style: TextStyle(
+              'delete'.tr(),
+              style: const TextStyle(
                 color: CupertinoColors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -152,23 +127,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
         onLongPress: () => _showActionSheet(context, cat, provider),
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.separator(context), width: 0.5),
-            boxShadow: [
-              BoxShadow(
-                color: catColor.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: CupertinoColors.black.withValues(alpha: 0.03),
-                blurRadius: 6,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
+          decoration: AppCard.container(context, radius: AppRadius.lg),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -178,19 +137,8 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        catColor.withValues(alpha: 0.2),
-                        catColor.withValues(alpha: 0.08),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: catColor.withValues(alpha: 0.2),
-                      width: 1,
-                    ),
+                    color: catColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(iconForCode(cat.icon), color: catColor, size: 22),
                 ),
@@ -220,9 +168,9 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                           ),
                           child: Text(
                             'defaultCategory'.tr(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: CupertinoColors.systemGrey,
+                              color: AppColors.secondaryLabel(context),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -231,27 +179,10 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Color swatch
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: catColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: catColor.withValues(alpha: 0.4),
-                        blurRadius: 4,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
                 // Action button
                 CupertinoButton(
                   padding: EdgeInsets.zero,
-                  minimumSize: const Size(32, 32),
+                  minimumSize: const Size(44, 44),
                   onPressed: () => _showActionSheet(context, cat, provider),
                   child: Container(
                     width: 32,
@@ -260,10 +191,10 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                       color: AppColors.elevatedBackground(context),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.ellipsis,
                       size: 16,
-                      color: CupertinoColors.systemGrey,
+                      color: AppColors.secondaryLabel(context),
                     ),
                   ),
                 ),
@@ -290,9 +221,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
           cat.name,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        message: cat.isDefault
-            ? Text('defaultCategory'.tr())
-            : const Text('Choose an action'),
+        message: cat.isDefault ? Text('defaultCategory'.tr()) : null,
         actions: [
           CupertinoActionSheetAction(
             onPressed: () {
@@ -447,10 +376,10 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               // Section label: Color
               Text(
                 'pickColor'.tr(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: CupertinoColors.systemGrey,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -478,15 +407,6 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                                 ),
                                 width: 0,
                               ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: c.withValues(alpha: 0.55),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
                       ),
                       child: isSelected
                           ? const Icon(
@@ -503,10 +423,10 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               // Section label: Icon
               Text(
                 'pickIcon'.tr(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: CupertinoColors.systemGrey,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -535,23 +455,13 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                                 width: 1.8,
                               )
                             : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: Color(
-                                    selectedColor,
-                                  ).withValues(alpha: 0.25),
-                                  blurRadius: 8,
-                                ),
-                              ]
-                            : null,
                       ),
                       child: Icon(
                         iconData,
                         size: 20,
                         color: isSelected
                             ? Color(selectedColor)
-                            : CupertinoColors.systemGrey,
+                            : AppColors.secondaryLabel(context),
                       ),
                     ),
                   );
@@ -598,48 +508,6 @@ class ExpenseCategoriesScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Category list that plays its entrance animation only on the first frame
-/// (and never on desktop), so scrolling an item back into view does not replay
-/// the fade/slide.
-class _CategoryList extends StatefulWidget {
-  const _CategoryList({required this.itemCount, required this.itemBuilder});
-
-  final int itemCount;
-  final Widget Function(BuildContext context, int index) itemBuilder;
-
-  @override
-  State<_CategoryList> createState() => _CategoryListState();
-}
-
-class _CategoryListState extends State<_CategoryList> {
-  bool _entranceDone = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_entranceDone) setState(() => _entranceDone = true);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final desktop = AppLayout.of(context).isDesktop;
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      itemCount: widget.itemCount,
-      itemBuilder: (context, i) {
-        final item = widget.itemBuilder(context, i);
-        if (desktop || _entranceDone || i >= 8) return item;
-        return item
-            .animate(delay: Duration(milliseconds: i * 45))
-            .fadeIn(duration: 280.ms)
-            .slideX(begin: 0.05, end: 0);
-      },
     );
   }
 }

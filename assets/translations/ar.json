@@ -526,5 +526,15 @@
   "dayHasWork": "به مهام مفتوحة",
   "showAllCount": "عرض الكل ({})",
   "selectTaskForDetails": "اختر مهمة لعرض تفاصيلها",
-  "openProject": "فتح المشروع"
+  "openProject": "فتح المشروع",
+  "confirm": "تأكيد",
+  "cardNumber": "رقم البطاقة",
+  "selectCurrencyLabel": "اختر العملة",
+  "noEndDate": "بدون تاريخ انتهاء",
+  "sortByEndDate": "ترتيب حسب تاريخ الانتهاء",
+  "sortByName": "ترتيب حسب الاسم",
+  "awaitingPayment": "بانتظار الدفع",
+  "markPaid": "تحديد كمدفوع",
+  "receivedInWallet": "في أي محفظة استلمت المبلغ؟",
+  "doneOfTotal": "المهام المنجزة: {} من {}"
 }

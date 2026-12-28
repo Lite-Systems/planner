@@ -110,13 +110,15 @@ class AppProgressBar extends StatelessWidget {
     required this.value,
     this.height = 6,
     this.color,
-    this.gradient,
+    this.track,
   });
 
   final double value;
   final double height;
   final Color? color;
-  final List<Color>? gradient;
+
+  /// The unfilled part, for bars that sit on a coloured surface.
+  final Color? track;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +127,7 @@ class AppProgressBar extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.elevatedBackground(context),
+        color: track ?? AppColors.elevatedBackground(context),
         borderRadius: BorderRadius.circular(height),
       ),
       child: TweenAnimationBuilder<double>(
@@ -138,10 +140,7 @@ class AppProgressBar extends StatelessWidget {
             widthFactor: animated,
             child: Container(
               decoration: BoxDecoration(
-                color: gradient == null ? fill : null,
-                gradient: gradient == null
-                    ? null
-                    : LinearGradient(colors: gradient!),
+                color: fill,
                 borderRadius: BorderRadius.circular(height),
               ),
             ),

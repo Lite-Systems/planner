@@ -346,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ) {
     Widget meeting(int index, {required bool first, required bool last}) {
       final task = plan.meetings[index];
-      return TimelineStop(
+      return HourStop(
         key: ValueKey('meeting-${task.id}'),
         time: task.startDate,
         first: first,
@@ -373,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return SliverList.builder(
           itemCount: count + 1,
           itemBuilder: (_, i) => i == marker
-              ? TimelineStop(
+              ? HourStop(
                   key: const ValueKey('now-marker'),
                   time: time,
                   isNow: true,

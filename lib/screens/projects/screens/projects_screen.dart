@@ -13,6 +13,7 @@ import '../../../providers/project_provider.dart';
 import '../../../models/project.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/project_card.dart';
+import '../widgets/project_line.dart';
 import 'project_detail_screen.dart';
 
 class ProjectsScreen extends StatefulWidget {
@@ -30,7 +31,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   String? _selectedId;
   String _searchQuery = '';
   String _statusFilter = 'all';
-  String _sortOrder = 'name';
+  bool _byDate = true;
 
   @override
   void initState() {
@@ -47,7 +48,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   List<Project> _filteredProjects(List<Project> projects) {
     final query = _searchQuery.trim().toLowerCase();
-    final filtered = projects.where((project) {
+    return projects.where((project) {
       final matchesSearch =
           query.isEmpty ||
           project.name.toLowerCase().contains(query) ||
@@ -57,32 +58,16 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           _statusFilter == 'all' || project.status == _statusFilter;
       return matchesSearch && matchesStatus;
     }).toList();
-
-    filtered.sort((a, b) {
-      if (_sortOrder == 'date') {
-        final aDate = a.endDate;
-        final bDate = b.endDate;
-        if (aDate == null && bDate == null) return 0;
-        if (aDate == null) return 1;
-        if (bDate == null) return -1;
-        return aDate.compareTo(bDate);
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return filtered;
   }
 
   bool get _hasFilters =>
-      _searchQuery.trim().isNotEmpty ||
-      _statusFilter != 'all' ||
-      _sortOrder != 'name';
+      _searchQuery.trim().isNotEmpty || _statusFilter != 'all';
 
   void _clearFilters() {
     _searchController.clear();
     setState(() {
       _searchQuery = '';
       _statusFilter = 'all';
-      _sortOrder = 'name';
     });
   }
 
@@ -99,11 +84,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
-  Widget _list(ProjectProvider provider, {required bool split}) {
-    final projects = _filteredProjects(provider.projects);
+  Widget _list(List<Project> all, List<Project> shown, {required bool split}) {
     final Widget list;
-    if (projects.isEmpty) {
-      list = _hasFilters && provider.projects.isNotEmpty
+    if (shown.isEmpty) {
+      list = _hasFilters && all.isNotEmpty
           ? AppEmptyState(
               icon: CupertinoIcons.search,
               title: 'noData'.tr(),
@@ -118,29 +102,23 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               onCta: () => ProjectDialog.show(context),
             );
     } else {
+      final entries = projectLine(shown, byDate: _byDate);
       list = ListView.builder(
         controller: _scrollController,
         primary: false,
-        padding: const EdgeInsets.only(top: 4, bottom: 24),
-        itemCount: projects.length,
-        itemBuilder: (context, index) {
-          final project = projects[index];
-          return AppLayout.constrain(
-            ProjectCard(
-              project: project,
-              selected: widget.embedded && _selectedId == project.id,
-              onTap: () => _openProject(project),
-            ),
-            maxWidth: split ? double.infinity : 760,
-          );
-        },
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: entries.length,
+        itemBuilder: (context, index) => AppLayout.constrain(
+          _entry(context, entries[index]),
+          maxWidth: split ? double.infinity : 728,
+        ),
       );
     }
     return Column(
       children: [
         if (split) _header(context),
         AppLayout.constrain(
-          _filterBar(context, provider),
+          _filterBar(context, all),
           maxWidth: split ? double.infinity : 760,
         ),
         Expanded(child: list),
@@ -148,14 +126,46 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
+  Widget _entry(BuildContext context, ProjectLineEntry entry) {
+    final project = entry.project;
+    if (project == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 10),
+        child: Semantics(
+          header: true,
+          child: Text(
+            entry.heading!.tr(),
+            style: AppText.cardTitle(
+              context,
+            ).copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+    final card = ProjectCard(
+      project: project,
+      showDate: !entry.onLine,
+      selected: widget.embedded && _selectedId == project.id,
+      onTap: () => _openProject(project),
+    );
+    if (!entry.onLine) {
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: card);
+    }
+    return ProjectStop(
+      project: project,
+      first: entry.first,
+      last: entry.last,
+      child: card,
+    );
+  }
+
   /// Always-visible search, status chips (with counts) and sort toggle.
-  /// Replaces the old collapsed filter panel, which hid the most common
-  /// action (search) behind an extra tap on phones.
-  Widget _filterBar(BuildContext context, ProjectProvider provider) {
+  Widget _filterBar(BuildContext context, List<Project> projects) {
     int count(String status) => status == 'all'
-        ? provider.projects.length
-        : provider.projects.where((p) => p.status == status).length;
-    final byDate = _sortOrder == 'date';
+        ? projects.length
+        : projects.where((p) => p.status == status).length;
+    // Says what a tap changes to; the icon shows the current order.
+    final sortLabel = (_byDate ? 'sortByName' : 'sortByEndDate').tr();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Column(
@@ -175,48 +185,19 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               ),
               const SizedBox(width: 8),
               Tooltip(
-                message: 'sortBy'.tr(),
+                message: sortLabel,
                 child: CupertinoButton(
+                  key: const ValueKey('project-sort'),
                   padding: EdgeInsets.zero,
-                  minimumSize: const Size(40, 36),
-                  onPressed: () =>
-                      setState(() => _sortOrder = byDate ? 'name' : 'date'),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: byDate
-                          ? AppColors.primary.withValues(alpha: 0.12)
-                          : AppColors.cardBackground(context),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: byDate
-                            ? AppColors.primary.withValues(alpha: 0.4)
-                            : AppColors.separator(context),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          byDate
-                              ? CupertinoIcons.calendar
-                              : CupertinoIcons.textformat_abc,
-                          size: 16,
-                          color: byDate
-                              ? AppColors.primaryText(context)
-                              : AppColors.secondaryLabel(context),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          CupertinoIcons.arrow_up_arrow_down,
-                          size: 12,
-                          color: byDate
-                              ? AppColors.primaryText(context)
-                              : AppColors.secondaryLabel(context),
-                        ),
-                      ],
-                    ),
+                  minimumSize: const Size(44, 44),
+                  onPressed: () => setState(() => _byDate = !_byDate),
+                  child: Icon(
+                    _byDate
+                        ? CupertinoIcons.calendar
+                        : CupertinoIcons.textformat_abc,
+                    size: 22,
+                    color: AppColors.primaryText(context),
+                    semanticLabel: sortLabel,
                   ),
                 ),
               ),
@@ -272,18 +253,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       navigationBar: split ? null : _header(context),
       child: SafeArea(
         top: !split,
-        child: Consumer<ProjectProvider>(
-          builder: (context, provider, child) {
+        child: Builder(
+          builder: (context) {
+            // Task changes leave this list alone; each card follows its own.
+            final all = context.select<ProjectProvider, List<Project>>(
+              (p) => [...p.projects],
+            );
+            final shown = _filteredProjects(all);
             if (split) {
-              Project? selected;
-              if (_selectedId != null) {
-                for (final project in _filteredProjects(provider.projects)) {
-                  if (project.id == _selectedId) {
-                    selected = project;
-                    break;
-                  }
-                }
-              }
+              final selected = shown
+                  .where((project) => project.id == _selectedId)
+                  .firstOrNull;
               return Row(
                 children: [
                   SizedBox(
@@ -297,7 +277,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           ),
                         ),
                       ),
-                      child: _list(provider, split: true),
+                      child: _list(all, shown, split: true),
                     ),
                   ),
                   Expanded(
@@ -324,7 +304,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 ],
               );
             }
-            return _list(provider, split: false);
+            return _list(all, shown, split: false);
           },
         ),
       ),

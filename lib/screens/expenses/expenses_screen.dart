@@ -1,11 +1,14 @@
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Icons;
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_layout.dart';
 import '../../core/utils/app_tokens.dart';
+import '../../core/utils/no_animation_route.dart';
+import '../../core/widgets/app_chips.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/month_filter_bar.dart';
 import '../../models/expense.dart';
 import '../../models/expense_category.dart';
@@ -30,20 +33,6 @@ class ExpensesScreen extends StatefulWidget {
 class _ExpensesScreenState extends State<ExpensesScreen> {
   String _selectedCategoryId = 'all';
   DateTime? _selectedMonth;
-  bool _entranceDone = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Entrance animations play once on first layout, then the screen renders
-    // statically. Replaying slide/fade on every data change or scroll remount
-    // is a big source of desktop jank.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_entranceDone) {
-        setState(() => _entranceDone = true);
-      }
-    });
-  }
 
   // ── Safe helpers ────────────────────────────────────────────────────────────
 
@@ -82,7 +71,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           (w) => w.paymentMethods.map((m) => '${m.id}:${m.name}').join('|'),
         );
         final walletProvider = context.read<WalletProvider>();
-        final desktop = AppLayout.of(context).isDesktop;
         final allExpenses = expProvider.expenses;
         final availableMonths = MonthFilterBar.monthsOf(
           allExpenses.map((e) => e.date),
@@ -134,22 +122,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 slivers: [
                   if (widget.header case final header?)
                     SliverToBoxAdapter(child: header),
-                  // ── Total Card ─────────────────────────────────────────────
+                  // ── Total ──────────────────────────────────────────────────
                   SliverToBoxAdapter(
-                    child: (desktop || _entranceDone)
-                        ? _buildTotalCard(
-                            monthTotal,
-                            monthFiltered.length,
-                            settings,
-                          )
-                        : _buildTotalCard(
-                                monthTotal,
-                                monthFiltered.length,
-                                settings,
-                              )
-                              .animate()
-                              .fadeIn(duration: 400.ms)
-                              .slideY(begin: -0.08, end: 0),
+                    child: _buildTotal(
+                      monthTotal,
+                      monthFiltered.length,
+                      settings,
+                    ),
                   ),
 
                   // ── Month Filter ───────────────────────────────────────────
@@ -168,19 +147,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   // ── Chart ──────────────────────────────────────────────────
                   if (monthExpensesByCategory.isNotEmpty)
                     SliverToBoxAdapter(
-                      child: (desktop || _entranceDone)
-                          ? _buildChartSection(
-                              monthExpensesByCategory,
-                              expProvider.categories,
-                              monthTotal,
-                              settings,
-                            )
-                          : _buildChartSection(
-                              monthExpensesByCategory,
-                              expProvider.categories,
-                              monthTotal,
-                              settings,
-                            ).animate().fadeIn(delay: 80.ms, duration: 400.ms),
+                      child: _buildChartSection(
+                        monthExpensesByCategory,
+                        expProvider.categories,
+                        monthTotal,
+                        settings,
+                      ),
                     ),
 
                   // ── Category Filter ─────────────────────────────────────────
@@ -225,7 +197,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                   filtered[i],
                                   expProvider,
                                   walletProvider,
-                                  i,
                                 );
                               }, childCount: filtered.length),
                             )
@@ -236,7 +207,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                   filtered[i],
                                   expProvider,
                                   walletProvider,
-                                  i,
                                 );
                               }, childCount: filtered.length),
                             ),
@@ -254,70 +224,53 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  // ── Total Card ──────────────────────────────────────────────────────────────
+  // ── Total ───────────────────────────────────────────────────────────────────
 
-  Widget _buildTotalCard(
+  Widget _buildTotal(
     double totalAmount,
     int recordCount,
     SettingsProvider settings,
-  ) => Container(
-    margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    padding: const EdgeInsets.all(20),
-    decoration: AppCard.container(
-      context,
-      border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 8,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  CupertinoIcons.arrow_up_right,
-                  color: AppColors.primaryText(context),
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Text('totalExpenses'.tr(), style: AppText.cardTitle(context)),
-              ],
+            Text('totalExpenses'.tr(), style: AppText.bodySecondary(context)),
+            const SizedBox(height: 2),
+            Text(
+              settings.formatMoney(totalAmount, settings.expensesCurrency),
+              textDirection: ui.TextDirection.ltr,
+              style: AppText.amount(
+                context,
+                AppColors.label.resolveFrom(context),
+              ).copyWith(fontSize: 22),
             ),
-            CupertinoButton(
-              key: const ValueKey('add-expense'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: AppColors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              onPressed: () => _navigateTo(context, const AddExpenseScreen()),
-              child: Text(
-                'addExpense'.tr(),
-                style: AppText.caption(
-                  context,
-                ).copyWith(color: AppColors.primaryText(context)),
-              ),
+            Text(
+              '$recordCount ${'expenseRecords'.tr()}',
+              style: AppText.bodySecondary(context),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        FittedBox(
-          fit: BoxFit.scaleDown,
+        CupertinoButton(
+          key: const ValueKey('add-expense'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          minimumSize: const Size(44, 44),
+          color: AppColors.elevatedBackground(context),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onPressed: () => _navigateTo(context, const AddExpenseScreen()),
           child: Text(
-            settings.formatMoney(totalAmount, settings.expensesCurrency),
-            style: AppText.amount(
-              context,
-              AppColors.primaryText(context),
-            ).copyWith(fontSize: 30),
+            'addExpense'.tr(),
+            style: AppText.body(context).copyWith(
+              color: AppColors.primaryText(context),
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '$recordCount ${'expenseRecords'.tr()}',
-          style: AppText.caption(context),
         ),
       ],
     ),
@@ -337,59 +290,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with gradient accent
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.07),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    CupertinoIcons.chart_pie_fill,
-                    color: AppColors.onPrimary,
-                    size: 15,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'expenseBreakdown'.tr(),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.expensePrimary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${expensesByCategory.length} cat.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryText(context),
-                    ),
-                  ),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Text(
+              'expenseBreakdown'.tr(),
+              style: AppText.cardTitle(
+                context,
+              ).copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           // Chart body
@@ -401,7 +308,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 categories: categories,
                 total: total,
                 currency: settings.expensesCurrency,
-                animate: !AppLayout.of(context).isDesktop,
               ),
             ),
           ),
@@ -422,125 +328,38 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
     if (categories.isEmpty) return const SizedBox.shrink();
 
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
         children: [
-          _buildFilterChip('allExpenses'.tr(), 'all', null),
-          ...categories.map(
-            (cat) => _buildFilterChip(cat.name, cat.id, Color(cat.color)),
-          ),
+          for (final (id, name) in [
+            ('all', 'allExpenses'.tr()),
+            ...categories.map((c) => (c.id, c.name)),
+          ])
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: AppFilterChip(
+                key: ValueKey('expense-category-$id'),
+                label: name,
+                selected: _selectedCategoryId == id,
+                onTap: () => setState(() => _selectedCategoryId = id),
+              ),
+            ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String label, String id, Color? color) {
-    final isSelected = _selectedCategoryId == id;
-    final chipColor = color ?? AppColors.primaryText(context);
-    return GestureDetector(
-      onTap: () => setState(() => _selectedCategoryId = id),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? chipColor : chipColor.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? chipColor : chipColor.withValues(alpha: 0.25),
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: isSelected
-                ? (color == null
-                      ? AppColors.backgroundColor(context)
-                      : CupertinoColors.white)
-                : chipColor,
-          ),
-        ),
       ),
     );
   }
 
   // ── Empty State ─────────────────────────────────────────────────────────────
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 40),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.receipt_long_outlined,
-              size: 40,
-              color: AppColors.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'noExpenses'.tr(),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'addFirstExpense'.tr(),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: CupertinoColors.systemGrey,
-              fontSize: 13,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 28),
-          GestureDetector(
-            onTap: () => _navigateTo(context, const AddExpenseScreen()),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    CupertinoIcons.add,
-                    color: AppColors.onPrimary,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'addExpense'.tr(),
-                    style: const TextStyle(
-                      color: AppColors.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(BuildContext context) => AppEmptyState(
+    icon: CupertinoIcons.arrow_up_right,
+    title: 'noExpenses'.tr(),
+    subtitle: 'addFirstExpense'.tr(),
+    ctaLabel: 'addExpense'.tr(),
+    onCta: () => _navigateTo(context, const AddExpenseScreen()),
+  );
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -549,29 +368,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     Expense expense,
     ExpensesProvider expProvider,
     WalletProvider walletProvider,
-    int i,
-  ) {
-    final card = ExpenseCard(
-      expense: expense,
-      category: expProvider.getCategoryById(expense.categoryId),
-      paymentMethod: _paymentMethodFor(expense, walletProvider.paymentMethods),
-      onTap: () => _navigateTo(context, AddExpenseScreen(expense: expense)),
-      onDelete: () => _confirmDelete(context, expense, expProvider),
-    );
-    if (AppLayout.of(context).isDesktop || _entranceDone || i >= 8) {
-      return card;
-    }
-    return card
-        .animate()
-        .fadeIn(
-          delay: Duration(milliseconds: i * 40),
-          duration: const Duration(milliseconds: 280),
-        )
-        .slideX(begin: 0.04, end: 0);
-  }
+  ) => ExpenseCard(
+    expense: expense,
+    category: expProvider.getCategoryById(expense.categoryId),
+    paymentMethod: _paymentMethodFor(expense, walletProvider.paymentMethods),
+    onTap: () => _navigateTo(context, AddExpenseScreen(expense: expense)),
+    onDelete: () => _confirmDelete(context, expense, expProvider),
+  );
 
   void _navigateTo(BuildContext context, Widget screen) {
-    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => screen));
+    Navigator.of(context).push(NoAnimationPageRoute(builder: (_) => screen));
   }
 
   void _confirmDelete(

@@ -1,4 +1,5 @@
 import 'package:planner/core/utils/app_colors.dart';
+import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
@@ -29,114 +30,113 @@ class PaymentMethodsScreen extends StatelessWidget {
     return CupertinoPageScaffold(
       navigationBar: AppNavigationBar(
         middle: Text('paymentMethods'.tr()),
-        trailing: const AppPrivacyButton(),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CupertinoButton(
+              key: const ValueKey('add-wallet'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 44),
+              onPressed: () => _showPaymentMethodDialog(context),
+              child: Icon(
+                CupertinoIcons.add,
+                size: 24,
+                semanticLabel: 'addPaymentMethod'.tr(),
+              ),
+            ),
+            const AppPrivacyButton(),
+          ],
+        ),
       ),
       child: SafeArea(
         child: AppLayout.constrain(
-          Stack(
-            children: [
-              Consumer<WalletProvider>(
-                builder: (context, provider, child) {
-                  if (provider.paymentMethods.isEmpty) {
-                    return Center(child: Text('noPaymentMethods'.tr()));
-                  }
-                  final settings = Provider.of<SettingsProvider>(
-                    context,
-                    listen: false,
+          Consumer<WalletProvider>(
+            builder: (context, provider, child) {
+              if (provider.paymentMethods.isEmpty) {
+                return Center(
+                  child: AppEmptyState(
+                    icon: CupertinoIcons.creditcard,
+                    title: 'noPaymentMethods'.tr(),
+                    ctaLabel: 'addPaymentMethod'.tr(),
+                    onCta: () => _showPaymentMethodDialog(context),
+                  ),
+                );
+              }
+              final settings = Provider.of<SettingsProvider>(
+                context,
+                listen: false,
+              );
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                itemCount: provider.paymentMethods.length,
+                itemBuilder: (context, index) {
+                  final method = provider.paymentMethods[index];
+                  final balance = provider.balanceFor(
+                    method,
+                    settings: settings,
                   );
-                  return ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 80),
-                    itemCount: provider.paymentMethods.length,
-                    itemBuilder: (context, index) {
-                      final method = provider.paymentMethods[index];
-                      final balance = provider.balanceFor(
-                        method,
-                        settings: settings,
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        child: Container(
-                          decoration: AppCard.container(context),
-                          child: CupertinoListTile(
-                            padding: const EdgeInsets.all(12),
-                            backgroundColor: CupertinoColors.transparent,
-                            leading: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: Color(method.color),
-                                shape: BoxShape.circle,
-                              ),
-                              child: FaIcon(
-                                IconUtils.getIconData(method.icon),
-                                color: CupertinoColors.white,
-                                size: 20,
-                              ),
-                            ),
-                            title: Text(method.name),
-                            subtitle: Text(settings.formatMoney(balance)),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () => _showPaymentMethodDialog(
-                                    context,
-                                    method: method,
-                                  ),
-                                  child: FaIcon(
-                                    FontAwesomeIcons.pen,
-                                    color: AppColors.primaryText(context),
-                                    size: 18,
-                                  ),
-                                ),
-                                CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () {
-                                    _confirmDelete(context, method, provider);
-                                  },
-                                  child: const FaIcon(
-                                    FontAwesomeIcons.trashCan,
-                                    color: CupertinoColors.systemRed,
-                                    size: 18,
-                                  ),
-                                ),
-                              ],
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: Container(
+                      decoration: AppCard.container(context),
+                      child: CupertinoListTile(
+                        padding: const EdgeInsets.all(12),
+                        backgroundColor: CupertinoColors.transparent,
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Color(method.color),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: FaIcon(
+                              IconUtils.getIconData(method.icon),
+                              color: CupertinoColors.white,
+                              size: 18,
                             ),
                           ),
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
-              Positioned(
-                right: 16,
-                bottom: 16,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => _showPaymentMethodDialog(context),
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: FaIcon(
-                        FontAwesomeIcons.plus,
-                        color: AppColors.onPrimary,
-                        size: 24,
+                        title: Text(method.name),
+                        subtitle: Text(settings.formatMoney(balance)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: () => _showPaymentMethodDialog(
+                                context,
+                                method: method,
+                              ),
+                              child: FaIcon(
+                                FontAwesomeIcons.pen,
+                                color: AppColors.primaryText(context),
+                                size: 18,
+                              ),
+                            ),
+                            CupertinoButton(
+                              key: ValueKey('delete-wallet-${method.id}'),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                _confirmDelete(context, method, provider);
+                              },
+                              child: const FaIcon(
+                                FontAwesomeIcons.trashCan,
+                                color: CupertinoColors.systemRed,
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                  );
+                },
+              );
+            },
           ),
           maxWidth: 880,
         ),
@@ -152,7 +152,7 @@ class PaymentMethodsScreen extends StatelessWidget {
     showCupertinoDialog(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoAlertDialog(
+      builder: (dialogContext) => CupertinoAlertDialog(
         title: Text(
           'deletePaymentMethod'.tr(),
           style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
@@ -168,26 +168,25 @@ class PaymentMethodsScreen extends StatelessWidget {
         ),
         actions: [
           CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text('cancel'.tr()),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () async {
               final deleted = await provider.deletePaymentMethod(method.id);
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              if (!deleted) {
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              if (!deleted && context.mounted) {
                 showCupertinoDialog(
                   useRootNavigator: false,
                   context: context,
-                  builder: (_) => CupertinoAlertDialog(
+                  builder: (noticeContext) => CupertinoAlertDialog(
                     title: Text('cannotDelete'.tr()),
                     content: Text('paymentMethodInUse'.tr()),
                     actions: [
                       CupertinoDialogAction(
                         child: Text('ok'.tr()),
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Navigator.pop(noticeContext),
                       ),
                     ],
                   ),
@@ -399,9 +398,9 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
                   children: [
                     Text(
                       'cardNumber'.tr(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: CupertinoColors.secondaryLabel,
+                        color: AppColors.secondaryLabel(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -426,7 +425,7 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
                     'methodName'.tr(),
                     style: TextStyle(
                       fontSize: 13,
-                      color: CupertinoColors.secondaryLabel,
+                      color: AppColors.secondaryLabel(context),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -463,9 +462,9 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
               const SizedBox(height: 16),
               Text(
                 'startingBalance'.tr(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: CupertinoColors.secondaryLabel,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               const SizedBox(height: 4),
@@ -486,7 +485,7 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
                 'pickColor'.tr(),
                 style: TextStyle(
                   fontSize: 13,
-                  color: CupertinoColors.secondaryLabel,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -530,7 +529,7 @@ class _PaymentMethodDialogState extends State<PaymentMethodDialog> {
                 'pickIcon'.tr(),
                 style: TextStyle(
                   fontSize: 13,
-                  color: CupertinoColors.secondaryLabel,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               const SizedBox(height: 8),

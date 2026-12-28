@@ -463,7 +463,7 @@ class _GroupHeader extends StatelessWidget {
       TaskGroup.overdue => ('overdue', AppColors.danger),
       TaskGroup.today => ('today', AppColors.primary),
       TaskGroup.upcoming => ('upcoming', AppColors.info),
-      TaskGroup.noDueDate => ('noDueDate', CupertinoColors.systemGrey),
+      TaskGroup.noDueDate => ('noDueDate', AppColors.secondaryLabel(context)),
       TaskGroup.done => ('done', AppColors.success),
     };
     return Semantics(

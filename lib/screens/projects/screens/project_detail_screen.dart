@@ -1,13 +1,9 @@
 import 'package:planner/core/widgets/app_navigation_bar.dart';
-import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Tooltip;
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_layout.dart';
-import 'package:planner/core/widgets/app_ui.dart';
-import 'dart:io';
 import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/utils/icon_utils.dart';
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
@@ -26,6 +22,7 @@ import '../../../core/services/pdf_service.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../models/project_task.dart';
 import '../widgets/project_dialog.dart';
+import '../widgets/project_header.dart';
 import '../widgets/project_members_sheet.dart';
 import '../widgets/voice_task_sheet.dart';
 
@@ -323,6 +320,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           : FontAwesomeIcons.sliders,
                       size: 13,
                       color: AppColors.primaryText(context),
+                      // Wide windows show the word instead.
+                      semanticLabel: AppLayout.of(context).isCompact
+                          ? 'filterTasks'.tr()
+                          : null,
                     ),
                     if (!AppLayout.of(context).isCompact) ...[
                       const SizedBox(width: 6),
@@ -383,79 +384,66 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       borderRadius: BorderRadius.circular(AppRadius.md),
       border: Border.all(color: AppColors.separator(context)),
     ),
-    child: ConstrainedBox(
-      // Keep the task list usable in short windows and with large mobile text.
-      constraints: BoxConstraints(
-        maxHeight:
-            (MediaQuery.sizeOf(context).height -
-                MediaQuery.viewInsetsOf(context).bottom) *
-            0.35,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _filterGroup(
-              title: 'taskType'.tr(),
-              group: 'type',
-              selected: _selectedType,
-              options: {
-                for (final value in [
-                  'all',
-                  'newFeature',
-                  'bug',
-                  'enhancement',
-                  'meeting',
-                ])
-                  value: value.tr(),
-              },
-              onSelected: (value) => setState(() => _selectedType = value),
-            ),
-            _filterGroup(
-              title: 'taskStatus'.tr(),
-              group: 'status',
-              selected: _selectedStatus,
-              options: {
-                for (final value in ['all', 'toDo', 'inProgress', 'done'])
-                  value: value.tr(),
-              },
-              onSelected: (value) => setState(() => _selectedStatus = value),
-            ),
-            _filterGroup(
-              title: 'sectionPayment'.tr(),
-              group: 'payment',
-              selected: _selectedPayment,
-              options: {
-                for (final value in ['all', 'paid', 'unpaid'])
-                  value: value.tr(),
-              },
-              onSelected: (value) => setState(() => _selectedPayment = value),
-            ),
-            if (members.isNotEmpty)
-              _filterGroup(
-                title: 'allMembers'.tr(),
-                group: 'member',
-                selected: _selectedMemberId,
-                options: {
-                  'all': 'allMembers'.tr(),
-                  for (final member in members) member.id: member.name,
-                },
-                onSelected: (value) =>
-                    setState(() => _selectedMemberId = value),
-              ),
-            if (_hasFilters)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: CupertinoButton(
-                  key: const ValueKey('project-task-clear-filters'),
-                  onPressed: _clearFilters,
-                  child: Text('clearFilters'.tr()),
-                ),
-              ),
-          ],
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _filterGroup(
+          title: 'taskType'.tr(),
+          group: 'type',
+          selected: _selectedType,
+          options: {
+            for (final value in [
+              'all',
+              'newFeature',
+              'bug',
+              'enhancement',
+              'meeting',
+            ])
+              value: value.tr(),
+          },
+          onSelected: (value) => setState(() => _selectedType = value),
         ),
-      ),
+        _filterGroup(
+          title: 'taskStatus'.tr(),
+          group: 'status',
+          selected: _selectedStatus,
+          options: {
+            for (final value in ['all', 'toDo', 'inProgress', 'done'])
+              value: value.tr(),
+          },
+          onSelected: (value) => setState(() => _selectedStatus = value),
+        ),
+        _filterGroup(
+          title: 'sectionPayment'.tr(),
+          group: 'payment',
+          selected: _selectedPayment,
+          options: {
+            for (final value in ['all', 'paid', 'unpaid']) value: value.tr(),
+          },
+          onSelected: (value) => setState(() => _selectedPayment = value),
+        ),
+        if (members.isNotEmpty)
+          _filterGroup(
+            title: 'allMembers'.tr(),
+            group: 'member',
+            selected: _selectedMemberId,
+            options: {
+              'all': 'allMembers'.tr(),
+              for (final member in members) member.id: member.name,
+            },
+            onSelected: (value) => setState(() => _selectedMemberId = value),
+          ),
+        if (_hasFilters)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: CupertinoButton(
+              key: const ValueKey('project-task-clear-filters'),
+              onPressed: _clearFilters,
+              child: Text('clearFilters'.tr()),
+            ),
+          ),
+      ],
     ),
   );
 
@@ -557,7 +545,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
         );
         return CupertinoPageScaffold(
           navigationBar: AppNavigationBar(
-            middle: Text(project.name),
             trailing: _NavActions(
               compact: AppLayout.of(context).isCompact,
               actions: _isSelectionMode
@@ -633,260 +620,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             ),
           ),
           child: SafeArea(
-            child: Stack(
+            child: Column(
               children: [
-                Column(
-                  children: [
-                    _ProjectSummaryHeader(
-                      project: project,
-                      provider: provider,
-                      onShare: (origin) => _sharePdf(
-                        provider.activeTasks(widget.project.id),
-                        sharePositionOrigin: origin,
-                      ),
-                      onPrint: () =>
-                          _generatePdf(provider.activeTasks(widget.project.id)),
-                    ),
-                    _buildFilters(provider.getMembers(widget.project.id)),
-                    Expanded(
-                      child: Consumer<ProjectProvider>(
-                        builder: (_, provider, child) {
-                          var tasks = provider.activeTasks(widget.project.id);
-
-                          // Apply Filters
-                          final query = _searchController.text
-                              .trim()
-                              .toLowerCase();
-                          if (query.isNotEmpty) {
-                            tasks = tasks
-                                .where(
-                                  (t) => t.name.toLowerCase().contains(query),
-                                )
-                                .toList();
-                          }
-                          if (_selectedStatus != 'all') {
-                            tasks = tasks.where((t) {
-                              final status = t.isDone
-                                  ? 'done'
-                                  : (t.status == 'todo' ? 'toDo' : t.status);
-                              return status == _selectedStatus;
-                            }).toList();
-                          }
-                          if (_selectedType != 'all') {
-                            tasks = tasks
-                                .where((t) => t.type == _selectedType)
-                                .toList();
-                          }
-
-                          if (_selectedPayment != 'all') {
-                            final paid = _selectedPayment == 'paid';
-                            tasks = tasks
-                                .where((t) => t.isPaid == paid)
-                                .toList();
-                          }
-
-                          if (_selectedMemberId != 'all') {
-                            tasks = tasks
-                                .where(
-                                  (t) =>
-                                      t.assigneeIds.contains(_selectedMemberId),
-                                )
-                                .toList();
-                          }
-
-                          if (tasks.isEmpty) {
-                            // Scroll-safe: short windows, big text and an
-                            // open filter panel leave little room here.
-                            return SingleChildScrollView(
-                              child: AppEmptyState(
-                                icon: _hasFilters
-                                    ? CupertinoIcons.search
-                                    : CupertinoIcons.list_bullet,
-                                title:
-                                    (_hasFilters ? 'noMatchingTasks' : 'noData')
-                                        .tr(),
-                                subtitle: _hasFilters
-                                    ? null
-                                    : 'emptyTasksSubtitle'.tr(),
-                                ctaLabel: _hasFilters
-                                    ? 'clearFilters'.tr()
-                                    : null,
-                                onCta: _hasFilters ? _clearFilters : null,
-                              ),
-                            );
-                          }
-
-                          return ListView.builder(
-                            controller: _scrollController,
-                            primary: false,
-                            itemCount: tasks.length,
-                            itemBuilder: (_, index) {
-                              final task = tasks[index];
-                              return TaskCard(
-                                task: task,
-                                isSelectionMode: _isSelectionMode,
-                                selectedTaskIds: _selectedTaskIds,
-                                onTap: () {
-                                  if (_isSelectionMode) {
-                                    setState(() {
-                                      if (_selectedTaskIds.contains(task.id)) {
-                                        _selectedTaskIds.remove(task.id);
-                                      } else {
-                                        _selectedTaskIds.add(task.id);
-                                      }
-                                    });
-                                  } else {
-                                    Navigator.push(
-                                      context,
-                                      NoAnimationPageRoute(
-                                        builder: (_) => AddTaskScreen(
-                                          projectId: widget.project.id,
-                                          task: task,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.backgroundColor(context),
-                        border: Border(
-                          top: BorderSide(color: AppColors.separator(context)),
-                        ),
-                      ),
-                      child: AppLayout.constrain(
-                        maxWidth: 640,
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: CupertinoButton(
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(44, 46),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    NoAnimationPageRoute(
-                                      builder: (_) => AddTaskScreen(
-                                        projectId: widget.project.id,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  height: 46,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        CupertinoIcons.add,
-                                        size: 18,
-                                        color: AppColors.onPrimary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          'addTask'.tr(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppText.body(context).copyWith(
-                                            color: AppColors.onPrimary,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              flex: 2,
-                              child: CupertinoButton(
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(44, 46),
-                                onPressed: () {
-                                  showCupertinoModalPopup(
-                                    useRootNavigator: false,
-                                    context: context,
-                                    builder: (_) => VoiceTaskSheet(
-                                      projectId: widget.project.id,
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  height: 46,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accent.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.accent.withValues(
-                                        alpha: 0.35,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        CupertinoIcons.mic_fill,
-                                        color: AppColors.accent,
-                                        size: 17,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          'voiceCreate'.tr(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppText.body(context).copyWith(
-                                            color: AppColors.accent,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                Expanded(child: _taskList(project, provider)),
+                _addBar(context),
               ],
             ),
           ),
@@ -895,6 +632,137 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     );
   }
 
+  List<ProjectTask> _filtered(List<ProjectTask> tasks) {
+    final query = _searchController.text.trim().toLowerCase();
+    return tasks.where((t) {
+      final status = t.isDone
+          ? 'done'
+          : (t.status == 'todo' ? 'toDo' : t.status);
+      return (query.isEmpty || t.name.toLowerCase().contains(query)) &&
+          (_selectedStatus == 'all' || status == _selectedStatus) &&
+          (_selectedType == 'all' || t.type == _selectedType) &&
+          (_selectedPayment == 'all' ||
+              t.isPaid == (_selectedPayment == 'paid')) &&
+          (_selectedMemberId == 'all' ||
+              t.assigneeIds.contains(_selectedMemberId));
+    }).toList();
+  }
+
+  /// The header and filters scroll with the tasks, so short windows and large
+  /// text still leave room for the list.
+  Widget _taskList(Project project, ProjectProvider provider) {
+    final all = provider.activeTasks(project.id);
+    final tasks = _filtered(all);
+    return ListView.builder(
+      // Another project starts from its own top.
+      key: ValueKey(project.id),
+      controller: _scrollController,
+      primary: false,
+      padding: const EdgeInsets.only(bottom: 16),
+      semanticChildCount: tasks.length,
+      itemCount: tasks.isEmpty ? 2 : tasks.length + 1,
+      itemBuilder: (_, index) {
+        if (index == 0) {
+          return Column(
+            children: [
+              ProjectHeader(
+                project: project,
+                tasks: all,
+                onShare: (origin) => _sharePdf(
+                  provider.activeTasks(project.id),
+                  sharePositionOrigin: origin,
+                ),
+                onPrint: () => _generatePdf(provider.activeTasks(project.id)),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppLayout.constrain(
+                _buildFilters(provider.getMembers(project.id)),
+                maxWidth: 880,
+              ),
+            ],
+          );
+        }
+        if (tasks.isEmpty) {
+          return AppEmptyState(
+            icon: _hasFilters
+                ? CupertinoIcons.search
+                : CupertinoIcons.list_bullet,
+            title: (_hasFilters ? 'noMatchingTasks' : 'noTasksYet').tr(),
+            subtitle: _hasFilters ? null : 'emptyTasksSubtitle'.tr(),
+            ctaLabel: _hasFilters ? 'clearFilters'.tr() : null,
+            onCta: _hasFilters ? _clearFilters : null,
+          );
+        }
+        final task = tasks[index - 1];
+        return AppLayout.constrain(
+          TaskCard(
+            task: task,
+            isSelectionMode: _isSelectionMode,
+            selectedTaskIds: _selectedTaskIds,
+            onTap: () => _onTaskTap(task),
+          ),
+          maxWidth: 880,
+        );
+      },
+    );
+  }
+
+  void _onTaskTap(ProjectTask task) {
+    if (_isSelectionMode) {
+      setState(() {
+        if (!_selectedTaskIds.remove(task.id)) _selectedTaskIds.add(task.id);
+      });
+      return;
+    }
+    _openEditor(task);
+  }
+
+  void _openEditor([ProjectTask? task]) => Navigator.push(
+    context,
+    NoAnimationPageRoute(
+      builder: (_) => AddTaskScreen(projectId: widget.project.id, task: task),
+    ),
+  );
+
+  Widget _addBar(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    decoration: BoxDecoration(
+      color: AppColors.backgroundColor(context),
+      border: Border(top: BorderSide(color: AppColors.separator(context))),
+    ),
+    child: AppLayout.constrain(
+      Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: _BarButton(
+              buttonKey: const ValueKey('project-add-task'),
+              icon: CupertinoIcons.add,
+              label: 'addTask'.tr(),
+              filled: true,
+              onTap: _openEditor,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: 2,
+            child: _BarButton(
+              buttonKey: const ValueKey('project-voice-task'),
+              icon: CupertinoIcons.mic,
+              label: 'voiceCreate'.tr(),
+              onTap: () => showCupertinoModalPopup<void>(
+                useRootNavigator: false,
+                context: context,
+                builder: (_) => VoiceTaskSheet(projectId: widget.project.id),
+              ),
+            ),
+          ),
+        ],
+      ),
+      maxWidth: 640,
+    ),
+  );
+
   Rect? _shareOrigin(BuildContext context) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
@@ -902,280 +770,48 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 }
 
-class _ProjectSummaryHeader extends StatelessWidget {
-  const _ProjectSummaryHeader({
-    required this.project,
-    required this.provider,
-    required this.onShare,
-    required this.onPrint,
+class _BarButton extends StatelessWidget {
+  const _BarButton({
+    required this.buttonKey,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.filled = false,
   });
 
-  final Project project;
-  final ProjectProvider provider;
-  final ValueChanged<Rect?> onShare;
-  final VoidCallback onPrint;
+  final Key buttonKey;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    context.select<SettingsProvider, (bool, String)>(
-      (s) => (s.hideAmounts, s.currency),
-    );
-    final settings = context.read<SettingsProvider>();
-    final tasks = provider.getTasks(project.id);
-    final active = tasks.where((t) => !t.isArchived).toList();
-    final done = active.where((t) => t.isDone).length;
-    final total = active.length;
-    final progress = total == 0 ? 0.0 : done / total;
-    final isArchived = project.status == 'archived';
-    var cost = 0.0;
-    var paid = 0.0;
-    for (final task in active) {
-      final value = settings.convert(task.cost, task.currency);
-      cost += value;
-      if (task.isPaid) paid += value;
-    }
-
-    Widget stat(String label, double value, Color color) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.elevatedBackground(context),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
+    final color = filled
+        ? AppColors.onPrimary
+        : AppColors.label.resolveFrom(context);
+    return CupertinoButton(
+      key: buttonKey,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      minimumSize: const Size(44, 46),
+      color: filled ? AppColors.primary : AppColors.elevatedBackground(context),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onPressed: onTap,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.micro(context).copyWith(fontSize: 12),
-            ),
-            const SizedBox(height: 4),
-            SizedBox(
-              width: double.infinity,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  settings.formatMoney(value),
-                  textDirection: ui.TextDirection.ltr,
-                  style: AppText.amount(context, color).copyWith(fontSize: 14),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    Widget iconAction(
-      FaIconData icon,
-      String tooltip,
-      Color color,
-      void Function(BuildContext) onTap,
-    ) => Builder(
-      builder: (buttonContext) => Tooltip(
-        message: tooltip,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(36, 36),
-          onPressed: total == 0 ? null : () => onTap(buttonContext),
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: total == 0 ? 0.05 : 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: FaIcon(
-                icon,
-                size: 15,
-                color: total == 0 ? color.withValues(alpha: 0.4) : color,
-              ),
+              textAlign: TextAlign.center,
+              style: AppText.body(
+                context,
+              ).copyWith(color: color, fontWeight: FontWeight.w700),
             ),
           ),
-        ),
-      ),
-    );
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.xs,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: AppCard.elevated(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                _cover(context),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        project.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.cardTitle(
-                          context,
-                        ).copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          AppBadge(
-                            label: project.status.tr(),
-                            color: isArchived
-                                ? AppColors.secondaryLabel(context)
-                                : AppColors.info,
-                            dot: true,
-                          ),
-                          if (project.customer != null &&
-                              project.customer!.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                project.customer!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.caption(context).copyWith(
-                                  color: AppColors.primaryText(context),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                iconAction(
-                  FontAwesomeIcons.whatsapp,
-                  'shareInvoice'.tr(),
-                  CupertinoColors.activeGreen,
-                  (ctx) {
-                    final box = ctx.findRenderObject() as RenderBox?;
-                    onShare(
-                      box == null || !box.hasSize
-                          ? null
-                          : box.localToGlobal(Offset.zero) & box.size,
-                    );
-                  },
-                ),
-                const SizedBox(width: 6),
-                iconAction(
-                  FontAwesomeIcons.print,
-                  'printInvoice'.tr(),
-                  AppColors.secondaryLabel(context),
-                  (_) => onPrint(),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    total == 0
-                        ? 'noTasksYet'.tr()
-                        : '$done/$total ${'tasks'.tr()}',
-                    style: AppText.caption(context),
-                  ),
-                ),
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: AppText.caption(context).copyWith(
-                    color: progress >= 1
-                        ? AppColors.success
-                        : AppColors.primaryText(context),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            AppProgressBar(value: progress, height: 6),
-            if (cost > 0) ...[
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  stat(
-                    'totalCost'.tr(),
-                    cost,
-                    AppColors.label.resolveFrom(context),
-                  ),
-                  const SizedBox(width: 8),
-                  stat('paid'.tr(), paid, AppColors.success),
-                  const SizedBox(width: 8),
-                  stat('remainingCost'.tr(), cost - paid, AppColors.warning),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _cover(BuildContext context) {
-    const size = 44.0;
-    if (project.usesIconCover) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-        ),
-        child: Center(
-          child: FaIcon(
-            IconUtils.getIconData(project.icon ?? 0xe19f),
-            color: AppColors.onPrimary,
-            size: 22,
-          ),
-        ),
-      );
-    }
-    if (project.imagePath != null) {
-      return ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-        child: Image.file(
-          File(project.imagePath!),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, e, s) => _placeholder(context, size),
-        ),
-      );
-    }
-    return _placeholder(context, size);
-  }
-
-  Widget _placeholder(BuildContext context, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AppColors.elevatedBackground(context),
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-      ),
-      child: const Center(
-        child: FaIcon(
-          FontAwesomeIcons.briefcase,
-          size: 20,
-          color: CupertinoColors.systemGrey,
-        ),
+        ],
       ),
     );
   }
@@ -1264,7 +900,11 @@ class _NavActions extends StatelessWidget {
             padding: EdgeInsets.zero,
             minimumSize: const Size(40, 44),
             onPressed: () => _showSheet(context),
-            child: const Icon(CupertinoIcons.ellipsis_circle, size: 24),
+            child: Icon(
+              CupertinoIcons.ellipsis_circle,
+              size: 24,
+              semanticLabel: 'moreActions'.tr(),
+            ),
           ),
         ],
       );

@@ -59,4 +59,14 @@ abstract class LocaleKeys {
   static const showAllCount = 'showAllCount';
   static const selectTaskForDetails = 'selectTaskForDetails';
   static const openProject = 'openProject';
+  static const confirm = 'confirm';
+  static const cardNumber = 'cardNumber';
+  static const selectCurrencyLabel = 'selectCurrencyLabel';
+  static const noEndDate = 'noEndDate';
+  static const sortByEndDate = 'sortByEndDate';
+  static const sortByName = 'sortByName';
+  static const awaitingPayment = 'awaitingPayment';
+  static const markPaid = 'markPaid';
+  static const receivedInWallet = 'receivedInWallet';
+  static const doneOfTotal = 'doneOfTotal';
 }

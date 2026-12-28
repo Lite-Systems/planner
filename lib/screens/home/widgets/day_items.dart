@@ -6,6 +6,7 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../core/utils/task_grouping.dart';
 import '../../../core/widgets/task_elapsed.dart';
+import '../../../core/widgets/timeline_stop.dart';
 import '../../../models/project_task.dart';
 import '../../../providers/project_provider.dart';
 
@@ -17,10 +18,9 @@ String projectNameOf(BuildContext context, String projectId) =>
       (p) => p.projects.where((x) => x.id == projectId).firstOrNull?.name ?? '',
     );
 
-/// One stop on the day's line: the hour, a dot, then [child]. Large text moves
-/// the hour above the child, where it has room.
-class TimelineStop extends StatelessWidget {
-  const TimelineStop({
+/// The hour beside a stop on the day's line.
+class HourStop extends StatelessWidget {
+  const HourStop({
     super.key,
     required this.time,
     required this.child,
@@ -37,76 +37,22 @@ class TimelineStop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final hour = Text(
-      DateFormat('HH:mm', 'en').format(time),
-      textDirection: TextDirection.ltr,
-      semanticsLabel: isNow
-          ? '${'now'.tr()} ${DateFormat('HH:mm', 'en').format(time)}'
-          : null,
-      style: AppText.body(context).copyWith(
-        fontWeight: FontWeight.w700,
-        color: isNow ? AppColors.primaryText(context) : null,
-        fontFeatures: const [FontFeature.tabularFigures()],
+    final text = DateFormat('HH:mm', 'en').format(time);
+    return TimelineStop(
+      highlight: isNow,
+      first: first,
+      last: last,
+      label: Text(
+        text,
+        textDirection: TextDirection.ltr,
+        semanticsLabel: isNow ? '${'now'.tr()} $text' : null,
+        style: AppText.body(context).copyWith(
+          fontWeight: FontWeight.w700,
+          color: isNow ? AppColors.primaryText(context) : null,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
-    );
-    const axis = 28.0;
-    final gutter = largeText ? 0.0 : 48.0;
-    final dot = isNow ? 19.0 : 13.0;
-    const dotCentre = 23.0;
-    return Stack(
-      children: [
-        PositionedDirectional(
-          start: gutter + axis / 2 - 1.5,
-          top: first ? dotCentre : 0,
-          bottom: last ? null : 0,
-          height: last ? dotCentre : null,
-          width: 3,
-          child: ColoredBox(color: AppColors.separator(context)),
-        ),
-        PositionedDirectional(
-          start: gutter + (axis - dot) / 2,
-          top: dotCentre - dot / 2,
-          width: dot,
-          height: dot,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isNow
-                  ? AppColors.primary
-                  : AppColors.backgroundColor(context),
-              border: isNow
-                  ? null
-                  : Border.all(
-                      width: 3,
-                      color: AppColors.secondaryLabel(context),
-                    ),
-            ),
-          ),
-        ),
-        if (!largeText) PositionedDirectional(top: 13, child: hour),
-        Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: gutter + axis + 6,
-            bottom: 14,
-          ),
-          child: largeText
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 6),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: hour,
-                      ),
-                    ),
-                    child,
-                  ],
-                )
-              : child,
-        ),
-      ],
+      child: child,
     );
   }
 }

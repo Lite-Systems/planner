@@ -200,4 +200,22 @@ void main() {
     ], DateTime(2026, 10, 19), now: _now);
     expect(bits, 1 | 1 << 2 | 1 << 6);
   });
+
+  test('a dot never marks a day that opens without open work', () {
+    final tasks = [
+      _task('paused monday', stopped: DateTime(2026, 10, 19, 15)),
+      _task('paused today', stopped: DateTime(2026, 10, 21, 9)),
+      _task('due friday', end: DateTime(2026, 10, 23)),
+    ];
+    final monday = DateTime(2026, 10, 19);
+    final bits = openWorkInWeek(tasks, monday, now: _now);
+    for (var i = 0; i < 7; i++) {
+      final plan = buildDayPlan(
+        tasks: tasks,
+        day: addDays(monday, i),
+        now: _now,
+      );
+      expect(bits & 1 << i != 0, !plan.isEmpty, reason: 'day $i');
+    }
+  });
 }

@@ -17,15 +17,6 @@ class ProjectProvider with ChangeNotifier {
   /// widgets never re-scan the task list on every build.
   _TaskStats _stats = _TaskStats.empty;
 
-  /// Bumped when a project's tasks change so list cards can `select` per id.
-  final Map<String, int> _projectRevisions = {};
-
-  int projectRevision(String projectId) => _projectRevisions[projectId] ?? 0;
-
-  void _touchProject(String projectId) {
-    _projectRevisions[projectId] = (_projectRevisions[projectId] ?? 0) + 1;
-  }
-
   /// Optional callback fired when a task's isPaid status changes.
   /// Wired to IncomeProvider in HomeScreen after providers are available.
   TaskPaidCallback? onTaskPaidChanged;
@@ -75,7 +66,6 @@ class ProjectProvider with ChangeNotifier {
     }
     // One aggregate refresh and one notification for the whole batch.
     await _refreshStats();
-    _touchProject(projectId);
     notifyListeners();
     return list.length;
   }
@@ -144,10 +134,6 @@ class ProjectProvider with ChangeNotifier {
         _members.putIfAbsent(project.id, () => []);
       }
       await _refreshStats();
-      _projectRevisions.clear();
-      for (final project in _projects) {
-        _projectRevisions[project.id] = 1;
-      }
     } catch (e) {
       debugPrint('ProjectProvider loadData error: $e');
     }
@@ -232,7 +218,6 @@ class ProjectProvider with ChangeNotifier {
           );
         }
       }
-      _touchProject(projectId);
     }
     notifyListeners();
   }
@@ -245,7 +230,6 @@ class ProjectProvider with ChangeNotifier {
         entry.value[index] = entry.value[index].copyWith(
           assigneeIds: List<String>.from(memberIds),
         );
-        _touchProject(entry.key);
         notifyListeners();
         return;
       }
@@ -258,7 +242,6 @@ class ProjectProvider with ChangeNotifier {
     _tasks.putIfAbsent(task.projectId, () => []).add(task);
     await _syncTaskReminder(task);
     await _refreshStats();
-    _touchProject(task.projectId);
     notifyListeners();
   }
 
@@ -302,10 +285,6 @@ class ProjectProvider with ChangeNotifier {
       }
     }
     await _refreshStats();
-    _touchProject(taskToUpdate.projectId);
-    if (existing != null && existing.projectId != taskToUpdate.projectId) {
-      _touchProject(existing.projectId);
-    }
     notifyListeners();
     await _syncTaskReminder(taskToUpdate);
     if (paymentChanged || incomeChanged) {
@@ -325,6 +304,18 @@ class ProjectProvider with ChangeNotifier {
     );
   }
 
+  /// Records that [walletId] received the payment. Saving the paid task creates
+  /// its income; a task that is already paid stays as it is.
+  Future<void> markTaskPaid(
+    String taskId,
+    String projectId,
+    String walletId,
+  ) async {
+    final task = getTasks(projectId).where((t) => t.id == taskId).firstOrNull;
+    if (task == null || task.isPaid) return;
+    await updateTask(task.copyWith(isPaid: true, paymentMethodId: walletId));
+  }
+
   Future<void> deleteTask(String id, String projectId) async {
     await DatabaseHelper.instance.deleteTask(id);
     await onFinancialDataChanged?.call();
@@ -332,7 +323,6 @@ class ProjectProvider with ChangeNotifier {
     if (_tasks.containsKey(projectId)) {
       _tasks[projectId]!.removeWhere((t) => t.id == id);
       await _refreshStats();
-      _touchProject(projectId);
       notifyListeners();
     }
   }

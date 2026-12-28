@@ -1,8 +1,9 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import '../expense_categories_screen.dart';
 import 'package:planner/core/utils/app_colors.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../models/expense_category.dart';
@@ -12,7 +13,6 @@ class ExpenseSummaryChart extends StatefulWidget {
   final List<ExpenseCategory> categories;
   final double total;
   final String currency;
-  final bool animate;
 
   const ExpenseSummaryChart({
     super.key,
@@ -20,36 +20,14 @@ class ExpenseSummaryChart extends StatefulWidget {
     required this.categories,
     required this.total,
     this.currency = 'USD',
-    this.animate = true,
   });
 
   @override
   State<ExpenseSummaryChart> createState() => _ExpenseSummaryChartState();
 }
 
-class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
-    with SingleTickerProviderStateMixin {
+class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
   int _touchedIndex = -1;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.06).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
 
   List<MapEntry<String, double>> get _sortedEntries {
     final entries = widget.expensesByCategory.entries.toList();
@@ -75,46 +53,37 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
     return Column(
       children: [
         // ── Donut Chart + Center Label ────────────────────────────────────
-        _maybeAnimate(
-          SizedBox(
-            height: 220,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: PieChart(
-                    PieChartData(
-                      pieTouchData: PieTouchData(
-                        touchCallback: (event, response) {
-                          final none =
-                              !event.isInterestedForInteractions ||
-                              response == null ||
-                              response.touchedSection == null;
-                          final index = none
-                              ? -1
-                              : response.touchedSection!.touchedSectionIndex;
-                          if (index == _touchedIndex) return;
-                          setState(() => _touchedIndex = index);
-                          if (widget.animate && index >= 0) {
-                            if (!_pulseController.isAnimating) {
-                              _pulseController.repeat(reverse: true);
-                            }
-                          } else {
-                            _pulseController.stop();
-                          }
-                        },
-                      ),
-                      sections: _buildSections(sortedEntries),
-                      centerSpaceRadius: 72,
-                      sectionsSpace: 3,
-                      startDegreeOffset: -90,
+        SizedBox(
+          height: 236,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: PieChart(
+                  PieChartData(
+                    pieTouchData: PieTouchData(
+                      touchCallback: (event, response) {
+                        final none =
+                            !event.isInterestedForInteractions ||
+                            response == null ||
+                            response.touchedSection == null;
+                        final index = none
+                            ? -1
+                            : response.touchedSection!.touchedSectionIndex;
+                        if (index == _touchedIndex) return;
+                        setState(() => _touchedIndex = index);
+                      },
                     ),
+                    sections: _buildSections(sortedEntries),
+                    centerSpaceRadius: 68,
+                    sectionsSpace: 3,
+                    startDegreeOffset: -90,
                   ),
                 ),
-                _buildCenterLabel(sortedEntries, isDark),
-              ],
-            ),
+              ),
+              _buildCenterLabel(sortedEntries, isDark),
+            ],
           ),
         ),
 
@@ -141,7 +110,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
         color: Color(cat.color),
         value: entry.value,
         title: pct >= 10 ? '${pct.toStringAsFixed(0)}%' : '',
-        radius: isTouched ? 72 : 60,
+        radius: isTouched ? 50 : 44,
         titleStyle: TextStyle(
           fontSize: isTouched ? 14 : 12,
           fontWeight: FontWeight.bold,
@@ -161,26 +130,20 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
   }
 
   Widget _buildBadge(int color) {
-    return AnimatedBuilder(
-      animation: _pulseAnimation,
-      builder: (_, _) => Transform.scale(
-        scale: _pulseAnimation.value,
-        child: Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: Color(color),
-            shape: BoxShape.circle,
-            border: Border.all(color: CupertinoColors.white, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Color(color).withValues(alpha: 0.6),
-                blurRadius: 8,
-                spreadRadius: 2,
-              ),
-            ],
+    return Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(
+        color: Color(color),
+        shape: BoxShape.circle,
+        border: Border.all(color: CupertinoColors.white, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Color(color).withValues(alpha: 0.6),
+            blurRadius: 8,
+            spreadRadius: 2,
           ),
-        ),
+        ],
       ),
     );
   }
@@ -250,9 +213,9 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
                 if (pct != null)
                   Text(
                     '${pct.toStringAsFixed(1)}%',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: CupertinoColors.systemGrey,
+                      color: AppColors.secondaryLabel(context),
                     ),
                   ),
               ],
@@ -262,40 +225,20 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Total',
-                  style: const TextStyle(
+                  'total'.tr(),
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CupertinoColors.systemGrey,
+                    color: AppColors.secondaryLabel(context),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  settings.hideAmounts ? '' : widget.currency,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? CupertinoColors.systemGrey2
-                        : CupertinoColors.systemGrey,
-                  ),
-                ),
+                const SizedBox(height: 2),
                 Text(
                   settings.formatMoney(widget.total, widget.currency),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? CupertinoColors.white
-                        : const Color(0xFF1E293B),
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                Text(
-                  '${widget.expensesByCategory.length} categories',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: CupertinoColors.systemGrey,
-                  ),
+                  style: AppText.amount(
+                    context,
+                    AppColors.label.resolveFrom(context),
+                  ).copyWith(fontSize: 18),
                 ),
               ],
             ),
@@ -452,20 +395,8 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart>
             ),
           ),
         );
-        if (!widget.animate) return row;
-        return row
-            .animate(delay: Duration(milliseconds: i * 60))
-            .fadeIn(duration: 300.ms)
-            .slideX(begin: 0.06, end: 0);
+        return row;
       }),
     );
-  }
-
-  Widget _maybeAnimate(Widget child) {
-    if (!widget.animate) return child;
-    return child
-        .animate()
-        .fadeIn(duration: 500.ms)
-        .scale(begin: const Offset(0.85, 0.85), end: const Offset(1, 1));
   }
 }
