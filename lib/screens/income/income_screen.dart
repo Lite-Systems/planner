@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/month_filter_bar.dart';
@@ -233,48 +235,27 @@ class _IncomeList extends StatelessWidget {
   final ValueChanged<Income> onEdit;
   final ValueChanged<Income> onDelete;
 
-  Widget _header(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      padding: const EdgeInsets.all(20),
-      decoration: AppCard.container(
-        context,
-        border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                CupertinoIcons.arrow_down_left,
-                color: AppColors.success,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'totalIncome'.tr(),
-                  style: AppText.cardTitle(context),
-                ),
-              ),
-            ],
+  Widget _header(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('totalIncome'.tr(), style: AppText.bodySecondary(context)),
+        const SizedBox(height: 2),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            context.read<SettingsProvider>().formatMoney(total),
+            textDirection: ui.TextDirection.ltr,
+            style: AppText.amount(
+              context,
+              AppColors.label.resolveFrom(context),
+            ).copyWith(fontSize: 22),
           ),
-          const SizedBox(height: 16),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              context.read<SettingsProvider>().formatMoney(total),
-              style: AppText.amount(
-                context,
-                AppColors.success,
-              ).copyWith(fontSize: 30),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 
   Widget _tile(Income income) {
     return _IncomeTile(
@@ -412,7 +393,7 @@ class _IncomeTile extends StatelessWidget {
             ),
             CupertinoButton(
               padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
-              minimumSize: const Size(0, 0),
+              minimumSize: const Size(44, 44),
               onPressed: onDelete,
               child: Icon(
                 CupertinoIcons.delete,

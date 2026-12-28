@@ -335,7 +335,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 fontWeight: FontWeight.bold,
                                 color: _isListening
                                     ? const Color(0xFFEC4899)
-                                    : CupertinoColors.systemGrey,
+                                    : AppColors.secondaryLabel(context),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -349,9 +349,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 child: Text(
                                   'speechTip'.tr(),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: CupertinoColors.systemGrey,
+                                    color: AppColors.secondaryLabel(context),
                                     fontStyle: FontStyle.italic,
                                   ),
                                 ),
@@ -378,23 +378,23 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           ),
                           child: Text(
                             '"$_wordsSpoken"',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontStyle: FontStyle.italic,
-                              color: CupertinoColors.systemGrey,
+                              color: AppColors.secondaryLabel(context),
                             ),
                           ),
-                        ).animate().fadeIn(duration: 300.ms),
+                        ),
 
                       const SizedBox(height: 20),
 
                       // ── Parsed Result Preview Card ────────────────────────────
                       Text(
                         'voiceParsingPreview'.tr().toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: CupertinoColors.systemGrey,
+                          color: AppColors.secondaryLabel(context),
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -418,10 +418,10 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                             // Main Task Name Input
                             Text(
                               'taskNamePlaceholder'.tr(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: CupertinoColors.systemGrey,
+                                color: AppColors.secondaryLabel(context),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -445,12 +445,12 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                             const SizedBox(height: 16),
 
                             // Subtasks list header
-                            const Row(
+                            Row(
                               children: [
                                 Icon(
                                   CupertinoIcons.list_bullet,
                                   size: 14,
-                                  color: CupertinoColors.systemGrey,
+                                  color: AppColors.secondaryLabel(context),
                                 ),
                                 SizedBox(width: 6),
                                 Text(
@@ -458,7 +458,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: CupertinoColors.systemGrey,
+                                    color: AppColors.secondaryLabel(context),
                                   ),
                                 ),
                               ],
@@ -486,61 +486,54 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 itemCount: _subtasks.length,
                                 itemBuilder: (context, idx) {
                                   return Container(
-                                        margin: const EdgeInsets.only(
-                                          bottom: 6,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? AppColors.surfaceDarkAlt
-                                              : AppColors.elevatedBackground(
-                                                  context,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? AppColors.surfaceDarkAlt
+                                          : AppColors.elevatedBackground(
+                                              context,
+                                            ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          CupertinoIcons.circle,
+                                          size: 14,
+                                          color: AppColors.secondaryLabel(
+                                            context,
                                           ),
                                         ),
-                                        child: Row(
-                                          children: [
-                                            const Icon(
-                                              CupertinoIcons.circle,
-                                              size: 14,
-                                              color: CupertinoColors.systemGrey,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            _subtasks[idx],
+                                            style: const TextStyle(
+                                              fontSize: 13,
                                             ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                _subtasks[idx],
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                            ),
-                                            CupertinoButton(
-                                              padding: EdgeInsets.zero,
-                                              minimumSize: const Size(24, 24),
-                                              onPressed: () {
-                                                setState(() {
-                                                  _subtasks.removeAt(idx);
-                                                });
-                                              },
-                                              child: const Icon(
-                                                CupertinoIcons
-                                                    .xmark_circle_fill,
-                                                size: 16,
-                                                color:
-                                                    CupertinoColors.systemGrey3,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                      )
-                                      .animate()
-                                      .fadeIn(duration: 200.ms)
-                                      .slideY(begin: 0.1, end: 0);
+                                        CupertinoButton(
+                                          padding: EdgeInsets.zero,
+                                          minimumSize: const Size(24, 24),
+                                          onPressed: () {
+                                            setState(() {
+                                              _subtasks.removeAt(idx);
+                                            });
+                                          },
+                                          child: const Icon(
+                                            CupertinoIcons.xmark_circle_fill,
+                                            size: 16,
+                                            color: CupertinoColors.systemGrey3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
                                 },
                               ),
 

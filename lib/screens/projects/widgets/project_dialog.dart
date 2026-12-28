@@ -223,15 +223,15 @@ class _ImagePickerBox extends StatelessWidget {
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const FaIcon(
+                  FaIcon(
                     FontAwesomeIcons.image,
                     size: 50,
-                    color: CupertinoColors.systemGrey,
+                    color: AppColors.secondaryLabel(context),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'tapToAddImage'.tr(),
-                    style: const TextStyle(color: CupertinoColors.systemGrey),
+                    style: TextStyle(color: AppColors.secondaryLabel(context)),
                   ),
                 ],
               ),

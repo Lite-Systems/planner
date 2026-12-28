@@ -81,6 +81,19 @@ void main() {
             : tester
                   .widget<ListView>(find.byType(ListView))
                   .semanticChildCount!;
+        // An open filter panel can push the first task below the screen.
+        Future<String> onlyTask() async {
+          await tester.dragUntilVisible(
+            find.byType(TaskCard),
+            find.byType(ListView),
+            const Offset(0, -150),
+          );
+          final id = tester.widget<TaskCard>(find.byType(TaskCard)).task.id;
+          await tester.drag(find.byType(ListView), const Offset(0, 3000));
+          await tester.pumpAndSettle();
+          return id;
+        }
+
         Future<void> choose(String key) async {
           final finder = find.byKey(ValueKey(key));
           await tester.ensureVisible(finder);
@@ -106,10 +119,7 @@ void main() {
         await choose('project-task-filters');
         await choose('task-type-bug');
         expect(taskCount(), 1);
-        expect(
-          tester.widget<TaskCard>(find.byType(TaskCard)).task.id,
-          'progress',
-        );
+        expect(await onlyTask(), 'progress');
         await choose('task-status-done');
         expect(taskCount(), 0);
         await choose('project-task-clear-filters');
@@ -127,7 +137,7 @@ void main() {
         expect(taskCount(), 2); // Includes legacy completed + toDo records.
         await choose('task-payment-paid');
         expect(taskCount(), 1);
-        expect(tester.widget<TaskCard>(find.byType(TaskCard)).task.id, 'done');
+        expect(await onlyTask(), 'done');
         await choose('task-member-alice');
         expect(taskCount(), 0); // Member/payment/status are AND, not OR.
         await choose('project-task-clear-filters');

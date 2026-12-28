@@ -620,9 +620,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         const SizedBox(height: AppSpacing.sm),
         Text(
           '${'timerStart'.tr()}: ${DateFormat('yyyy-MM-dd HH:mm', 'en').format(widget.task!.timerStartAt!)}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: CupertinoColors.systemGrey,
+            color: AppColors.secondaryLabel(context),
           ),
         ),
         if (widget.task?.timerEndAt != null)
@@ -630,9 +630,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               '${'timerEnd'.tr()}: ${DateFormat('yyyy-MM-dd HH:mm', 'en').format(widget.task!.timerEndAt!)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: CupertinoColors.systemGrey,
+                color: AppColors.secondaryLabel(context),
               ),
             ),
           ),
@@ -645,9 +645,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             children: [
               Text(
                 '${'expectedCost'.tr()}: ',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: CupertinoColors.systemGrey,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
               Text(
@@ -686,7 +686,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Text(
               suffix,
-              style: const TextStyle(color: CupertinoColors.systemGrey),
+              style: TextStyle(color: AppColors.secondaryLabel(context)),
             ),
           ),
   );
@@ -716,10 +716,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          const FaIcon(
+          FaIcon(
             FontAwesomeIcons.chevronDown,
             size: 12,
-            color: CupertinoColors.systemGrey,
+            color: AppColors.secondaryLabel(context),
           ),
         ],
       ),
@@ -819,7 +819,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 child: Icon(
                   CupertinoIcons.clear_circled_solid,
                   size: 18,
-                  color: CupertinoColors.systemGrey,
+                  color: AppColors.secondaryLabel(context),
                   semanticLabel: 'clearEndDate'.tr(),
                 ),
               ),
@@ -983,9 +983,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'meetingReminderHint'.tr(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: CupertinoColors.systemGrey,
+                  color: AppColors.secondaryLabel(context),
                 ),
               ),
             ],
@@ -1046,9 +1046,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           if (members.isEmpty) {
             return Text(
               'addMembersFirst'.tr(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: CupertinoColors.systemGrey,
+                color: AppColors.secondaryLabel(context),
               ),
             );
           }
@@ -1283,8 +1283,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           child: Center(
             child: Text(
               'noTasksYet'.tr(),
-              style: const TextStyle(
-                color: CupertinoColors.systemGrey,
+              style: TextStyle(
+                color: AppColors.secondaryLabel(context),
                 fontSize: 14,
               ),
             ),
@@ -1330,7 +1330,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                               : FontAwesomeIcons.circle,
                           color: todo['isDone']
                               ? CupertinoColors.activeGreen
-                              : CupertinoColors.systemGrey,
+                              : AppColors.secondaryLabel(context),
                           size: 20,
                         ),
                       ),
@@ -1343,7 +1343,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                                 ? TextDecoration.lineThrough
                                 : null,
                             color: todo['isDone']
-                                ? CupertinoColors.systemGrey
+                                ? AppColors.secondaryLabel(context)
                                 : null,
                           ),
                         ),
@@ -1365,9 +1365,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                         index: index,
                         child: Container(
                           padding: EdgeInsets.only(left: AppSpacing.sm),
-                          child: const FaIcon(
+                          child: FaIcon(
                             FontAwesomeIcons.gripLines,
-                            color: CupertinoColors.systemGrey,
+                            color: AppColors.secondaryLabel(context),
                             size: 18,
                           ),
                         ),

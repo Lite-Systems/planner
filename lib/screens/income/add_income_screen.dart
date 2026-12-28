@@ -1,5 +1,6 @@
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
@@ -85,6 +86,11 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Widget _label(String key) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(key.tr(), style: AppText.bodySecondary(context)),
+  );
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
@@ -105,13 +111,15 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              _label('titlePlaceholder'),
               CupertinoTextField(
                 decoration: AppCard.container(context, radius: AppRadius.md),
                 controller: _titleController,
                 placeholder: 'titlePlaceholder'.tr(),
                 padding: const EdgeInsets.all(12),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              _label('amountPlaceholder'),
               Row(
                 children: [
                   Expanded(
@@ -130,6 +138,10 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
                   ),
                   const SizedBox(width: 8),
                   CupertinoButton(
+                    color: AppColors.elevatedBackground(context),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    minimumSize: const Size(44, 48),
                     onPressed: () {
                       showCupertinoModalPopup(
                         useRootNavigator: false,
@@ -153,47 +165,49 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
                         ),
                       );
                     },
-                    child: Text(_currency),
+                    child: Text(
+                      _currency,
+                      style: AppText.body(
+                        context,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               Consumer<IncomeProvider>(
-                builder: (_, provider, _) {
-                  return Wrap(
-                    spacing: 8,
-                    children: provider.categories.map((cat) {
-                      final selected = _selectedCategoryId == cat.id;
-                      return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedCategoryId = cat.id),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                builder: (_, provider, _) => provider.categories.isEmpty
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _label('selectCategory'),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final cat in provider.categories)
+                                AppFilterChip(
+                                  label: cat.name,
+                                  selected: _selectedCategoryId == cat.id,
+                                  onTap: () => setState(
+                                    () => _selectedCategoryId = cat.id,
+                                  ),
+                                ),
+                            ],
                           ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Color(cat.color)
-                                : AppColors.elevatedBackground(context),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            cat.name,
-                            style: TextStyle(
-                              color: selected ? CupertinoColors.white : null,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
+                          const SizedBox(height: 16),
+                        ],
+                      ),
               ),
-              const SizedBox(height: 16),
+              _label('selectPaymentMethodLabel'),
               Consumer<WalletProvider>(
                 builder: (_, wallet, _) {
                   return CupertinoButton(
+                    color: AppColors.cardBackground(context),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    padding: const EdgeInsets.all(12),
+                    minimumSize: const Size(44, 48),
                     onPressed: () {
                       showCupertinoModalPopup(
                         useRootNavigator: false,
@@ -222,18 +236,28 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
                         ),
                       );
                     },
-                    child: Text(
-                      wallet.paymentMethods
-                          .where((m) => m.id == _selectedPaymentMethodId)
-                          .map((m) => m.name)
-                          .firstWhere(
-                            (_) => true,
-                            orElse: () => 'selectPaymentMethod'.tr(),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            wallet.paymentMethods
+                                    .where(
+                                      (m) => m.id == _selectedPaymentMethodId,
+                                    )
+                                    .firstOrNull
+                                    ?.name ??
+                                'selectPaymentMethod'.tr(),
+                            style: AppText.body(context),
                           ),
+                        ),
+                        const CupertinoListTileChevron(),
+                      ],
                     ),
                   );
                 },
               ),
+              const SizedBox(height: 16),
+              _label('noteOptional'),
               CupertinoTextField(
                 decoration: AppCard.container(context, radius: AppRadius.md),
                 controller: _noteController,

@@ -1,4 +1,4 @@
-// Frame-time benchmark for Home. Uses in-memory data only: it never opens the
+// Frame-time benchmark for Today, Projects and Money. Uses in-memory data only: it never opens the
 // planner database or the saved preferences.
 //
 //   flutter run --profile -d macos -t tool/frame_bench.dart
@@ -171,6 +171,47 @@ Future<void> _run() async {
         await _pause(50);
       }
     });
+    void go(AppSection section) =>
+        AppShellScope.maybeOf(_find((w) => w is HomeScreen))!.goTo(section);
+    go(AppSection.projects);
+    await _measure('scroll-projects#$round', () async {
+      final list = _find((w) => w is ProjectsScreen);
+      ScrollPosition? position;
+      void visit(Element e) {
+        final widget = e.widget;
+        if (position == null && widget is ListView) {
+          position = widget.controller?.position;
+        }
+        e.visitChildren(visit);
+      }
+
+      list.visitChildren(visit);
+      for (final to in [position!.maxScrollExtent, 0.0]) {
+        await position!.animateTo(
+          to,
+          duration: const Duration(milliseconds: 1500),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+    await _measure('one-task-on-projects#$round', () async {
+      for (var i = 0; i < 20; i++) {
+        final task = _projects.getTasks('p1')[2];
+        await _projects.updateTask(
+          task.copyWith(status: i.isEven ? 'done' : 'toDo'),
+        );
+        await _pause(50);
+      }
+    });
+    await _measure('open-money#$round', () async {
+      for (var i = 0; i < 6; i++) {
+        go(AppSection.money);
+        await _pause(180);
+        go(AppSection.projects);
+        await _pause(180);
+      }
+    });
+    go(AppSection.home);
   }
 }
 

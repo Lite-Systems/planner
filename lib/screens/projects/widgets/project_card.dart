@@ -1,303 +1,167 @@
-import 'dart:io';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/utils/icon_utils.dart';
-import 'package:planner/models/project.dart';
-import 'package:planner/core/widgets/app_ui.dart';
-import 'package:planner/providers/project_provider.dart';
-import 'package:planner/providers/settings_provider.dart';
 
+import '../../../core/utils/app_colors.dart';
+import '../../../core/utils/app_tokens.dart';
+import '../../../core/utils/money_context.dart';
+import '../../../core/utils/project_summary.dart';
+import '../../../core/widgets/app_ui.dart';
+import '../../../models/project.dart';
+import '../../../providers/project_provider.dart';
+import 'project_cover.dart';
+
+/// Whether an unfinished, active project has passed its end date.
+bool isProjectOverdue(Project project, ProjectSummary summary, DateTime now) =>
+    project.endDate != null &&
+    project.status != 'archived' &&
+    summary.progress < 1 &&
+    project.endDate!.isBefore(DateTime(now.year, now.month, now.day));
+
+/// A project with its progress and unpaid amount. It listens to its own totals
+/// only, so a change in one project leaves the other cards alone.
 class ProjectCard extends StatelessWidget {
-  final Project project;
-  final VoidCallback onTap;
-  final bool selected;
-
   const ProjectCard({
     super.key,
     required this.project,
     required this.onTap,
     this.selected = false,
+    this.showDate = true,
   });
 
-  static const _coverSize = 52.0;
-  static const _coverRadius = BorderRadius.all(Radius.circular(14));
-
-  @override
-  Widget build(BuildContext context) {
-    final isArchived = project.status == 'archived';
-    context.select<SettingsProvider, (bool, String)>(
-      (s) => (s.hideAmounts, s.currency),
-    );
-    context.select<ProjectProvider, int>(
-      (p) => p.projectRevision(project.id),
-    );
-    final settings = context.read<SettingsProvider>();
-    final tasks = context.read<ProjectProvider>().activeTasks(project.id);
-    final total = tasks.length;
-    final done = tasks.where((t) => t.isDone).length;
-    final progress = total == 0 ? 0.0 : done / total;
-    var unpaid = 0.0;
-    for (final task in tasks) {
-      if (!task.isPaid) {
-        unpaid += settings.convert(task.cost, task.currency);
-      }
-    }
-    final now = DateTime.now();
-    final overdue =
-        project.endDate != null &&
-        !isArchived &&
-        progress < 1 &&
-        project.endDate!.isBefore(DateTime(now.year, now.month, now.day));
-
-    return _HoverCard(
-      selected: selected,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _cover(context),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      project.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.body(context).copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (project.customer != null &&
-                        project.customer!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            CupertinoIcons.person_crop_circle,
-                            size: 13,
-                            color: AppColors.primaryText(context),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              project.customer!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.caption(context).copyWith(
-                                color: AppColors.primaryText(context),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (project.description.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        project.description,
-                        style: AppText.bodySecondary(context),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              AppBadge(
-                label: isArchived
-                    ? 'archived'.tr()
-                    : (total > 0 && progress >= 1
-                          ? 'done'.tr()
-                          : 'active'.tr()),
-                color: isArchived
-                    ? AppColors.secondaryLabel(context)
-                    : (total > 0 && progress >= 1
-                          ? AppColors.success
-                          : AppColors.info),
-                dot: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  total == 0
-                      ? 'noTasksYet'.tr()
-                      : '$done/$total ${'tasks'.tr()}',
-                  style: AppText.caption(context),
-                ),
-              ),
-              if (total > 0)
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: AppText.caption(context).copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: progress >= 1
-                        ? AppColors.success
-                        : AppColors.primaryText(context),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          AppProgressBar(value: progress, height: 6),
-          if (project.endDate != null || unpaid > 0) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                if (project.endDate != null)
-                  AppBadge(
-                    icon: overdue
-                        ? CupertinoIcons.exclamationmark_circle
-                        : CupertinoIcons.calendar,
-                    label:
-                        '${(overdue ? 'overdue' : 'dueOn').tr()} · ${DateFormat.yMMMd(context.locale.toString()).format(project.endDate!)}',
-                    color: overdue
-                        ? AppColors.danger
-                        : AppColors.secondaryLabel(context),
-                  ),
-                if (unpaid > 0)
-                  AppBadge(
-                    icon: CupertinoIcons.clock,
-                    label:
-                        '${'unpaid'.tr()} · ${settings.formatMoney(unpaid)}',
-                    color: AppColors.warning,
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _cover(BuildContext context) {
-    if (project.usesIconCover) {
-      return Container(
-        width: _coverSize,
-        height: _coverSize,
-        decoration: const BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: _coverRadius,
-        ),
-        child: Center(
-          child: FaIcon(
-            IconUtils.getIconData(project.icon ?? 0xe19f),
-            color: AppColors.onPrimary,
-            size: 24,
-          ),
-        ),
-      );
-    }
-
-    if (project.imagePath != null) {
-      final px = (_coverSize * MediaQuery.devicePixelRatioOf(context)).round();
-      return ClipRRect(
-        borderRadius: _coverRadius,
-        child: Image.file(
-          File(project.imagePath!),
-          width: _coverSize,
-          height: _coverSize,
-          cacheWidth: px,
-          cacheHeight: px,
-          filterQuality: FilterQuality.medium,
-          gaplessPlayback: true,
-          fit: BoxFit.cover,
-          errorBuilder: (_, e, s) => _placeholder(context),
-        ),
-      );
-    }
-
-    return _placeholder(context);
-  }
-
-  Widget _placeholder(BuildContext context) {
-    return Container(
-      width: _coverSize,
-      height: _coverSize,
-      decoration: BoxDecoration(
-        color: AppColors.elevatedBackground(context),
-        borderRadius: _coverRadius,
-      ),
-      child: const Center(
-        child: FaIcon(
-          FontAwesomeIcons.briefcase,
-          size: 24,
-          color: CupertinoColors.systemGrey,
-        ),
-      ),
-    );
-  }
-}
-
-/// Card surface with a desktop hover lift and a selected (split view) state.
-class _HoverCard extends StatefulWidget {
-  const _HoverCard({
-    required this.child,
-    required this.onTap,
-    required this.selected,
-  });
-
-  final Widget child;
+  final Project project;
   final VoidCallback onTap;
   final bool selected;
 
-  @override
-  State<_HoverCard> createState() => _HoverCardState();
-}
-
-class _HoverCardState extends State<_HoverCard> {
-  bool _hovered = false;
+  /// Off where the date already stands beside the card.
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.selected;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
+    final settings = context.watchMoney();
+    final summary = context.select<ProjectProvider, ProjectSummary>(
+      (p) => summarizeTasks(p.getTasks(project.id), settings.convert),
+    );
+    final archived = project.status == 'archived';
+    final finished = summary.total > 0 && summary.progress >= 1;
+    final overdue = isProjectOverdue(project, summary, DateTime.now());
+    final customer = project.customer?.trim() ?? '';
+    final date = project.endDate == null
+        ? null
+        : DateFormat.yMMMd(context.locale.toString()).format(project.endDate!);
+
+    return CupertinoButton(
+      key: ValueKey('project-${project.id}'),
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(44, 44),
+      onPressed: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground(context),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            width: 1.5,
             color: selected
-                ? Color.alphaBlend(
-                    AppColors.primary.withValues(alpha: 0.06),
-                    AppColors.cardBackground(context),
-                  )
+                ? AppColors.primaryText(context)
                 : AppColors.cardBackground(context),
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(
-              color: selected
-                  ? AppColors.primary
-                  : (_hovered
-                        ? AppColors.primary.withValues(alpha: 0.35)
-                        : AppColors.separator(context)),
-              width: selected ? 1.5 : 1,
-            ),
           ),
-          child: widget.child,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProjectCover(project: project, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        project.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.cardTitle(
+                          context,
+                        ).copyWith(fontWeight: FontWeight.w700, height: 1.3),
+                      ),
+                      for (final text in [customer, project.description.trim()])
+                        if (text.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.bodySecondary(context),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (summary.total == 0)
+              Text('noTasksYet'.tr(), style: AppText.bodySecondary(context))
+            else ...[
+              AppProgressBar(value: summary.progress),
+              const SizedBox(height: 8),
+              Text(
+                'doneOfTotal'.tr(args: ['${summary.done}', '${summary.total}']),
+                style: AppText.bodySecondary(context),
+              ),
+            ],
+            if (archived ||
+                finished ||
+                overdue ||
+                summary.unpaid > 0 ||
+                (showDate && date != null)) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (archived)
+                    AppBadge(
+                      label: 'archived'.tr(),
+                      color: AppColors.secondaryLabel(context),
+                    )
+                  else if (finished)
+                    AppBadge(
+                      icon: CupertinoIcons.checkmark,
+                      label: 'done'.tr(),
+                      color: AppColors.success,
+                    ),
+                  if (overdue)
+                    AppBadge(
+                      icon: CupertinoIcons.exclamationmark_circle,
+                      label: showDate
+                          ? '${'overdue'.tr()}: $date'
+                          : 'overdue'.tr(),
+                      color: AppColors.danger,
+                    )
+                  else if (showDate && date != null)
+                    AppBadge(
+                      icon: CupertinoIcons.calendar,
+                      label: '${'dueOn'.tr()}: $date',
+                      color: AppColors.secondaryLabel(context),
+                    ),
+                  if (summary.unpaid > 0)
+                    AppBadge(
+                      icon: CupertinoIcons.clock,
+                      label:
+                          '${'unpaid'.tr()}: '
+                          '\u2066${settings.formatMoney(summary.unpaid)}\u2069',
+                      color: AppColors.warning,
+                    ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );

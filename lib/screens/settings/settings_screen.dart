@@ -280,8 +280,7 @@ class _SettingsList extends StatelessWidget {
                                     ? (settings.isDarkMode
                                           ? CupertinoColors.white
                                           : CupertinoColors.black)
-                                    : CupertinoColors.secondaryLabel
-                                          .resolveFrom(context),
+                                    : AppColors.secondaryLabel(context),
                                 fontWeight: settings.currency == code
                                     ? FontWeight.bold
                                     : FontWeight.normal,
@@ -333,7 +332,9 @@ class _SettingsList extends StatelessWidget {
                                       .textStyle
                                       .copyWith(
                                         fontSize: 12,
-                                        color: CupertinoColors.systemGrey,
+                                        color: AppColors.secondaryLabel(
+                                          context,
+                                        ),
                                       ),
                                 ),
                               ],
@@ -354,8 +355,7 @@ class _SettingsList extends StatelessWidget {
                                         ? (settings.isDarkMode
                                               ? CupertinoColors.white
                                               : CupertinoColors.black)
-                                        : CupertinoColors.secondaryLabel
-                                              .resolveFrom(context),
+                                        : AppColors.secondaryLabel(context),
                                     fontWeight:
                                         settings.expensesCurrency == code
                                         ? FontWeight.bold

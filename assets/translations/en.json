@@ -527,5 +527,14 @@
   "dayHasWork": "has open tasks",
   "showAllCount": "Show all {}",
   "selectTaskForDetails": "Choose a task to see its details",
-  "openProject": "Open project"
+  "openProject": "Open project",
+  "confirm": "Confirm",
+  "cardNumber": "Card number",
+  "noEndDate": "No end date",
+  "sortByEndDate": "Sort by end date",
+  "sortByName": "Sort by name",
+  "awaitingPayment": "Awaiting payment",
+  "markPaid": "Mark paid",
+  "receivedInWallet": "Which wallet received it?",
+  "doneOfTotal": "{} of {} tasks done"
 }

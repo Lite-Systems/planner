@@ -31,15 +31,16 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Sticky notes at the end of the page
 
 ### Money
-- Wallet, pending, income and net-balance totals above the income and expense tabs
+- Net balance, income, expenses and wallet totals above the income and expense tabs; the wallet total opens the wallets
+- **Awaiting payment**: finished, priced, unpaid tasks, oldest first. **Mark paid** asks which wallet received the money and creates one income record
 - US dollar rates (EGP and SAR) on one line, with refresh, source and last update
 - Income vs. expenses for the last 6 months, in the app currency (folded on phones, hidden while amounts are hidden)
 
 ### Projects
-- Project list with live search, status filter, and sorting
+- Projects on a line ordered by end date, then projects without an end date, then archived ones; sorting by name shows a plain list. Live search and status filter
 - Add/edit projects: name, description, customer, end date, status, cover image (gallery/camera) or icon cover
-- Project detail screen: cover header, progress, totals (cost / paid / remaining), members avatars, task list
-- Project cards with cover, progress bar, task counts, and amounts
+- Project detail screen: one header with the full name, client, end date, progress and invoice actions; totals (cost / paid / unpaid) that wrap on narrow screens; searchable task list
+- Project cards with cover, progress bar, done and total tasks, overdue mark and unpaid amount
 - Per-project invoice: **print, share, save, and preview as PDF**
 
 ### Tasks

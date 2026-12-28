@@ -229,9 +229,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             context.locale.toString(),
                           ).format(_date),
                         ),
-                        const Icon(
+                        Icon(
                           CupertinoIcons.calendar,
-                          color: CupertinoColors.systemGrey,
+                          color: AppColors.secondaryLabel(context),
                         ),
                       ],
                     ),
@@ -320,10 +320,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: CupertinoColors.systemGrey,
+              color: AppColors.secondaryLabel(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -399,7 +399,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       child: CupertinoListTile(
         leading: Icon(
           _selectedPaymentMethodId != null ? Icons.credit_card : Icons.payment,
-          color: CupertinoColors.systemGrey,
+          color: AppColors.secondaryLabel(context),
         ),
         title: Text(
           _selectedPaymentMethodId != null
@@ -413,7 +413,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           style: TextStyle(
             color: _selectedPaymentMethodId != null
                 ? null
-                : CupertinoColors.systemGrey,
+                : AppColors.secondaryLabel(context),
           ),
         ),
         trailing: const CupertinoListTileChevron(),

@@ -77,6 +77,24 @@ void main() {
     expect(reloads, 1);
   });
 
+  test('marking a task paid creates exactly one income', () async {
+    await provider.addTask(task());
+    var reloads = 0;
+    provider.onFinancialDataChanged = () async => reloads++;
+
+    await provider.markTaskPaid('t', 'p', 'w1');
+    await provider.markTaskPaid('t', 'p', 'w2');
+    await provider.markTaskPaid('missing', 'p', 'w1');
+
+    final income = (await db.getIncomes()).single;
+    expect(income.taskId, 't');
+    expect(income.amount, 200);
+    expect(income.currency, 'USD');
+    expect(income.paymentMethodId, 'w1');
+    expect(stored().isPaid, isTrue);
+    expect(reloads, 1);
+  });
+
   test('manual income edits survive unrelated task edits', () async {
     await provider.addTask(task(paid: true));
     final income = (await db.getIncomeByTaskId('t'))!;
@@ -94,16 +112,19 @@ void main() {
     expect(after.paymentMethodId, 'cash');
   });
 
-  test('completing a task stops its timer and keeps the elapsed time', () async {
-    await provider.addTask(task(running: true, hourlyRate: 10));
-    await provider.updateTask(
-      stored().copyWith(status: 'done', isCompleted: true),
-    );
-    expect(stored().isTimerRunning, isFalse);
-    expect(stored().timeSpentInSeconds, closeTo(3725 + 3600, 5));
-    expect(stored().cost, closeTo(20.35, 0.05));
-    expect((await db.getTasks('p')).single.isTimerRunning, isFalse);
-  });
+  test(
+    'completing a task stops its timer and keeps the elapsed time',
+    () async {
+      await provider.addTask(task(running: true, hourlyRate: 10));
+      await provider.updateTask(
+        stored().copyWith(status: 'done', isCompleted: true),
+      );
+      expect(stored().isTimerRunning, isFalse);
+      expect(stored().timeSpentInSeconds, closeTo(3725 + 3600, 5));
+      expect(stored().cost, closeTo(20.35, 0.05));
+      expect((await db.getTasks('p')).single.isTimerRunning, isFalse);
+    },
+  );
 
   test('stopping a timer never reprices a paid task', () async {
     await provider.addTask(task(running: true, hourlyRate: 10, paid: true));
@@ -113,17 +134,20 @@ void main() {
     expect((await db.getIncomeByTaskId('t'))!.amount, 200);
   });
 
-  test('completion replaces an old pause time but later edits do not', () async {
-    final paused = DateTime(2026, 1, 5);
-    await provider.addTask(task(timerEndAt: paused));
-    await provider.updateTask(
-      stored().copyWith(status: 'done', isCompleted: true),
-    );
-    final finished = stored().timerEndAt!;
-    expect(finished.isAfter(paused), isTrue);
-    await provider.updateTask(stored().copyWith(details: 'Edited'));
-    expect(stored().timerEndAt, finished);
-  });
+  test(
+    'completion replaces an old pause time but later edits do not',
+    () async {
+      final paused = DateTime(2026, 1, 5);
+      await provider.addTask(task(timerEndAt: paused));
+      await provider.updateTask(
+        stored().copyWith(status: 'done', isCompleted: true),
+      );
+      final finished = stored().timerEndAt!;
+      expect(finished.isAfter(paused), isTrue);
+      await provider.updateTask(stored().copyWith(details: 'Edited'));
+      expect(stored().timerEndAt, finished);
+    },
+  );
 
   test('recorded seconds survive unless hours or minutes change', () {
     expect(task().recordedSecondsFor(1, 2), 3725);

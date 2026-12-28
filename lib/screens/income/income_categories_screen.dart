@@ -1,4 +1,5 @@
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -26,6 +27,16 @@ class IncomeCategoriesScreen extends StatelessWidget {
         child: AppLayout.constrain(
           Consumer<IncomeProvider>(
             builder: (_, provider, _) {
+              if (provider.categories.isEmpty) {
+                return Center(
+                  child: AppEmptyState(
+                    icon: CupertinoIcons.tag,
+                    title: 'noCategories'.tr(),
+                    ctaLabel: 'addCategory'.tr(),
+                    onCta: () => _showDialog(context, null),
+                  ),
+                );
+              }
               return ListView(
                 children: provider.categories
                     .map(
