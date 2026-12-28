@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:planner/core/utils/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/database_helper.dart';
@@ -443,6 +444,8 @@ class _ConflictScreenState extends State<_ConflictScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: CupertinoButton.filled(
+                        color: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
                         onPressed:
                             account.working ||
                                 account.switching ||
@@ -645,6 +648,8 @@ class _EmailAccountFormState extends State<_EmailAccountForm> {
           ],
           const SizedBox(height: 20),
           CupertinoButton.filled(
+            color: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
             onPressed: account.working ? null : _submit,
             child: Text((_register ? 'accountRegister' : 'accountSignIn').tr()),
           ),

@@ -77,10 +77,10 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           CupertinoIcons.lock_shield,
                           size: 44,
-                          color: AppColors.primary,
+                          color: AppColors.primaryText(context),
                         ),
                         const SizedBox(height: 24),
                         Text(
@@ -99,6 +99,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           const CupertinoActivityIndicator(radius: 12)
                         else
                           CupertinoButton.filled(
+                            color: AppColors.primary,
+                            foregroundColor: AppColors.onPrimary,
                             onPressed: _checkAuth,
                             child: Text('unlock'.tr()),
                           ),

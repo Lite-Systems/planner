@@ -206,11 +206,14 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                         onPressed: () => Navigator.pop(context),
                         child: Text('cancel'.tr()),
                       ),
-                      Text(
-                        'voiceSheetTitle'.tr(),
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
+                      Flexible(
+                        child: Text(
+                          'voiceSheetTitle'.tr(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       ValueListenableBuilder<TextEditingValue>(
@@ -347,7 +350,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                   'speechTip'.tr(),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: CupertinoColors.systemGrey,
                                     fontStyle: FontStyle.italic,
                                   ),
@@ -389,7 +392,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                       Text(
                         'voiceParsingPreview'.tr().toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: CupertinoColors.systemGrey,
                           letterSpacing: 0.6,

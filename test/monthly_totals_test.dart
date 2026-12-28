@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/monthly_totals.dart';
 import 'package:planner/models/expense.dart';
 import 'package:planner/models/income.dart';
-import 'package:planner/screens/home/widgets/cash_flow_chart.dart';
+import 'package:planner/screens/money/widgets/cash_flow_chart.dart';
 
 Income _income(DateTime date, double amount, [String currency = 'EGP']) =>
     Income(

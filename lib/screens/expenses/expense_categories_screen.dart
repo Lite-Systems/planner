@@ -79,10 +79,10 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               ),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.tag,
               size: 36,
-              color: AppColors.expensePrimary,
+              color: AppColors.primaryText(context),
             ),
           ),
           const SizedBox(height: 16),
@@ -140,7 +140,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               'Delete',
               style: TextStyle(
                 color: CupertinoColors.white,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -221,7 +221,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
                           child: Text(
                             'defaultCategory'.tr(),
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: CupertinoColors.systemGrey,
                               fontWeight: FontWeight.w600,
                             ),
@@ -302,15 +302,15 @@ class ExpenseCategoriesScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
+                Icon(
                   CupertinoIcons.pencil,
                   size: 18,
-                  color: AppColors.primary,
+                  color: AppColors.primaryText(context),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'editCategory'.tr(),
-                  style: const TextStyle(color: AppColors.primary),
+                  style: TextStyle(color: AppColors.primaryText(context)),
                 ),
               ],
             ),
@@ -448,7 +448,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               Text(
                 'pickColor'.tr(),
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: CupertinoColors.systemGrey,
                 ),
@@ -504,7 +504,7 @@ class ExpenseCategoriesScreen extends StatelessWidget {
               Text(
                 'pickIcon'.tr(),
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: CupertinoColors.systemGrey,
                 ),

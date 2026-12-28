@@ -22,6 +22,7 @@ class AddTaskScreen extends StatefulWidget {
     this.task,
     required this.projectId,
     this.initialType,
+    this.initialDueDate,
   });
   final ProjectTask? task;
   final String projectId;
@@ -30,6 +31,9 @@ class AddTaskScreen extends StatefulWidget {
   /// "Add Meeting" button opens this screen with type `'meeting'` so the
   /// meeting scheduling section shows immediately.
   final String? initialType;
+
+  /// Preset for new tasks added to a chosen day on Today.
+  final DateTime? initialDueDate;
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -128,6 +132,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       }
     } else {
       hourlyRateController.text = settingsProvider.hourCost.toString();
+      endDate = widget.initialDueDate;
       final preset = widget.initialType;
       if (preset != null && typeMap.containsKey(preset)) {
         type = preset;
@@ -647,8 +652,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               ),
               Text(
                 '${_expectedCost.toStringAsFixed(2)} $_currency',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: AppColors.primaryText(context),
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -764,7 +769,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               padding: EdgeInsets.zero,
               child: Text(
                 DateFormat('yyyy-MM-dd', 'en').format(startDate),
-                style: const TextStyle(color: AppColors.primary),
+                style: TextStyle(color: AppColors.primaryText(context)),
               ),
               onPressed: () {
                 showCupertinoModalPopup(
@@ -825,7 +830,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 endDate != null
                     ? DateFormat('yyyy-MM-dd', 'en').format(endDate!)
                     : 'notSet'.tr(),
-                style: const TextStyle(color: AppColors.primary),
+                style: TextStyle(color: AppColors.primaryText(context)),
               ),
               onPressed: () {
                 final firstDay = DateUtils.dateOnly(startDate);
@@ -888,8 +893,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     padding: EdgeInsets.zero,
                     child: Text(
                       DateFormat('HH:mm', 'en').format(startDate),
-                      style: const TextStyle(
-                        color: AppColors.primary,
+                      style: TextStyle(
+                        color: AppColors.primaryText(context),
                       ),
                     ),
                     onPressed: () {
@@ -937,8 +942,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                       children: [
                         Text(
                           _offsetLabel(_reminderOffsetMinutes),
-                          style: const TextStyle(
-                            color: AppColors.primary,
+                          style: TextStyle(
+                            color: AppColors.primaryText(context),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -1093,7 +1098,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                         child: Text(
                           m.initials,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: color,
                           ),
@@ -1158,8 +1163,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   padding: EdgeInsets.zero,
                   child: Text(
                     method?.name ?? 'select'.tr(),
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: AppColors.primaryText(context),
                     ),
                   ),
                   onPressed: () {

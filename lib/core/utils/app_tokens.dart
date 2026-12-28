@@ -10,7 +10,6 @@ library;
 import 'package:flutter/cupertino.dart';
 
 import 'app_colors.dart';
-import 'app_layout.dart';
 
 // ── Radius ───────────────────────────────────────────────────────────────────
 
@@ -100,21 +99,24 @@ abstract final class AppText {
     color: AppColors.secondaryLabel(context),
   );
 
-  /// Micro labels (10px).
+  /// Smallest label size in the interface.
   static TextStyle micro(BuildContext context) => TextStyle(
     fontFamily: family,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
     color: AppColors.secondaryLabel(context),
   );
 
   /// Money amounts (emphasized, tabular figures for stable width).
+  /// Bright status colors are deepened on light surfaces to stay readable.
   static TextStyle amount(BuildContext context, Color color) => TextStyle(
     fontFamily: family,
     fontSize: 16,
     fontWeight: FontWeight.bold,
     fontFeatures: const [FontFeature.tabularFigures()],
-    color: color,
+    color: AppColors.isDark(context) || color.computeLuminance() < 0.18
+        ? color
+        : Color.lerp(color, CupertinoColors.black, 0.42),
   );
 
   static Color _label(BuildContext context) =>
@@ -124,30 +126,15 @@ abstract final class AppText {
 // ── Elevation ────────────────────────────────────────────────────────────────
 
 abstract final class AppShadows {
-  /// Standard single soft shadow for surface cards. Replaces the 1–2 ad-hoc
-  /// shadow layers used across screens.
-  static List<BoxShadow> card(BuildContext context, {Color? tint}) => [
-    BoxShadow(
-      color: tint ?? AppColors.cardShadow(context),
-      blurRadius: 12,
-      offset: const Offset(0, 4),
-    ),
-  ];
+  /// Surfaces are flat: separation comes from tone and hairlines. The hooks
+  /// stay so one change here can bring elevation back everywhere.
+  static List<BoxShadow> card(BuildContext context, {Color? tint}) => const [];
 
-  /// Stronger shadow for emphasized hero cards (colored gradient cards).
-  /// On desktop the blur is trimmed — a wide blur is a real GPU cost on
-  /// integrated GPUs and the elevation reads the same at a smaller radius.
   static List<BoxShadow> hero(
     BuildContext context,
     Color tint, {
     double alpha = 0.28,
-  }) => [
-    BoxShadow(
-      color: tint.withValues(alpha: alpha),
-      blurRadius: AppLayout.of(context).isDesktop ? 10 : 18,
-      offset: const Offset(0, 8),
-    ),
-  ];
+  }) => const [];
 }
 
 // ── Card decoration ──────────────────────────────────────────────────────────
@@ -169,9 +156,7 @@ abstract final class AppCard {
     boxShadow: shadows,
   );
 
-  /// Surface card that lifts off the page: same hairline border plus the
-  /// single soft [AppShadows.card] shadow. Kept opt-in so text inputs and
-  /// dense groupings stay visually flat and cheap to render on desktop.
+  /// Card for list items; follows [AppShadows.card].
   static BoxDecoration elevated(
     BuildContext context, {
     double radius = AppRadius.xl,

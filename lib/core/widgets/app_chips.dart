@@ -4,7 +4,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_tokens.dart';
 
 /// Single selectable filter/choice chip used across task filters, project
-/// filters and the task type picker. Selected chips fill with the brand
+/// filters and the task type picker. Selected chips fill with the text
 /// color, unselected ones sit on the elevated surface with a hairline.
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
@@ -23,7 +23,7 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected
-        ? CupertinoColors.white
+        ? AppColors.backgroundColor(context)
         : AppColors.secondaryLabel(context);
     return Semantics(
       button: true,
@@ -38,12 +38,12 @@ class AppFilterChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.primary
+                ? AppColors.label.resolveFrom(context)
                 : AppColors.elevatedBackground(context),
             borderRadius: BorderRadius.circular(AppRadius.xl),
             border: Border.all(
               color: selected
-                  ? AppColors.primary
+                  ? AppColors.label.resolveFrom(context)
                   : AppColors.separator(context),
             ),
           ),

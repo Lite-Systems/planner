@@ -7,7 +7,6 @@ import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../providers/project_provider.dart';
@@ -100,7 +99,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
-  Widget _list(ProjectProvider provider, {required bool showHeader}) {
+  Widget _list(ProjectProvider provider, {required bool split}) {
     final projects = _filteredProjects(provider.projects);
     final Widget list;
     if (projects.isEmpty) {
@@ -132,72 +131,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               selected: widget.embedded && _selectedId == project.id,
               onTap: () => _openProject(project),
             ),
-            maxWidth: showHeader ? double.infinity : 760,
+            maxWidth: split ? double.infinity : 760,
           );
         },
       );
     }
     return Column(
       children: [
-        if (showHeader)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'projects'.tr(),
-                        style: AppText.sectionTitle(context),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${provider.projects.length} ${'projects'.tr()}',
-                        style: AppText.caption(context),
-                      ),
-                    ],
-                  ),
-                ),
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(40, 40),
-                    onPressed: () => ProjectDialog.show(context),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: AlignmentDirectional.topStart,
-                          end: AlignmentDirectional.bottomEnd,
-                          colors: [AppColors.primaryLight, AppColors.primary],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: AppShadows.card(
-                          context,
-                          tint: AppColors.primary.withValues(alpha: 0.30),
-                        ),
-                      ),
-                      child: const Center(
-                        child: FaIcon(
-                          FontAwesomeIcons.plus,
-                          size: 16,
-                          color: CupertinoColors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (split) _header(context),
         AppLayout.constrain(
           _filterBar(context, provider),
-          maxWidth: showHeader ? double.infinity : 760,
+          maxWidth: split ? double.infinity : 760,
         ),
         Expanded(child: list),
       ],
@@ -260,7 +204,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               : CupertinoIcons.textformat_abc,
                           size: 16,
                           color: byDate
-                              ? AppColors.primary
+                              ? AppColors.primaryText(context)
                               : AppColors.secondaryLabel(context),
                         ),
                         const SizedBox(width: 4),
@@ -268,7 +212,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           CupertinoIcons.arrow_up_arrow_down,
                           size: 12,
                           color: byDate
-                              ? AppColors.primary
+                              ? AppColors.primaryText(context)
                               : AppColors.secondaryLabel(context),
                         ),
                       ],
@@ -301,21 +245,33 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
+  AppNavigationBar _header(BuildContext context) => AppNavigationBar(
+    middle: Text('projects'.tr()),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(44, 44),
+          onPressed: () => ProjectDialog.show(context),
+          child: Icon(
+            CupertinoIcons.add,
+            size: 24,
+            semanticLabel: 'addProject'.tr(),
+          ),
+        ),
+        const AppPrivacyButton(),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final split = widget.embedded && AppLayout.of(context).isExpanded;
     return CupertinoPageScaffold(
-      navigationBar: split
-          ? null
-          : AppNavigationBar(
-              middle: Text('projects'.tr()),
-              trailing: CupertinoButton(
-                padding: EdgeInsets.zero,
-                child: const FaIcon(FontAwesomeIcons.plus, size: 20),
-                onPressed: () => ProjectDialog.show(context),
-              ),
-            ),
+      navigationBar: split ? null : _header(context),
       child: SafeArea(
+        top: !split,
         child: Consumer<ProjectProvider>(
           builder: (context, provider, child) {
             if (split) {
@@ -341,14 +297,23 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           ),
                         ),
                       ),
-                      child: _list(provider, showHeader: true),
+                      child: _list(provider, split: true),
                     ),
                   ),
                   Expanded(
                     child: selected == null
-                        ? AppEmptyState(
-                            icon: CupertinoIcons.square_list,
-                            title: 'selectProject'.tr(),
+                        ? Column(
+                            children: [
+                              const AppNavigationBar(),
+                              Expanded(
+                                child: Center(
+                                  child: AppEmptyState(
+                                    icon: CupertinoIcons.square_list,
+                                    title: 'selectProject'.tr(),
+                                  ),
+                                ),
+                              ),
+                            ],
                           )
                         : ProjectDetailScreen(
                             key: ValueKey(selected.id),
@@ -359,7 +324,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 ],
               );
             }
-            return _list(provider, showHeader: false);
+            return _list(provider, split: false);
           },
         ),
       ),

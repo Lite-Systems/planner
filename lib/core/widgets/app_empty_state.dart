@@ -92,11 +92,12 @@ class AppEmptyState extends StatelessWidget {
                 ),
                 color: AppColors.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                minimumSize: const Size(44, 40),                onPressed: onCta,
+                minimumSize: const Size(44, 40),
+                onPressed: onCta,
                 child: Text(
                   ctaLabel!,
                   style: AppText.caption(context).copyWith(
-                    color: AppColors.primary,
+                    color: AppColors.primaryText(context),
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),

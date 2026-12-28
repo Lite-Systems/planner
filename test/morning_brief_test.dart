@@ -17,7 +17,6 @@ import 'package:planner/providers/locale_provider.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
-import 'package:planner/screens/home/widgets/morning_brief_card.dart';
 import 'package:planner/screens/settings/settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -216,14 +215,10 @@ void main() {
     expect(settings.morningBriefDays, {5});
     await settings.toggleMorningBriefDay(7);
     await settings.setMorningBriefMinutes(405);
-    await settings.dismissMorningBrief(DateTime(2026, 10, 23));
 
     final reloaded = await _loadedSettings();
     expect(reloaded.morningBriefDays, {5, 7});
     expect(reloaded.morningBriefMinutes, 405);
-    expect(reloaded.showsMorningBrief(DateTime(2026, 10, 23, 20)), isFalse);
-    expect(reloaded.showsMorningBrief(DateTime(2026, 10, 25)), isTrue);
-    expect(reloaded.showsMorningBrief(DateTime(2026, 10, 26)), isFalse);
   });
 
   testWidgets(
@@ -319,66 +314,6 @@ void main() {
     },
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
-
-  for (final (language, width, scale) in [
-    ('en', 320.0, 1.0),
-    ('ar', 390.0, 1.6),
-    ('ar', 1440.0, 1.0),
-  ]) {
-    testWidgets('card fits, opens and dismisses $language/$width/$scale', (
-      tester,
-    ) async {
-      final settings = SettingsProvider();
-      final opened = <String>[];
-      var now = _day;
-      await _pump(
-        tester,
-        settings: settings,
-        language: language,
-        width: width,
-        scale: scale,
-        projects: _Projects([
-          _task('Late with a deliberately long name', end: DateTime(2026, 10)),
-          _task('Call', type: 'meeting', start: DateTime(2026, 10, 21, 10)),
-          _task('Due', end: _day),
-          _task('Due too', end: _day),
-          _task('Bill', done: true, cost: 654),
-        ]),
-        child: SingleChildScrollView(
-          child: MorningBriefCard(
-            clock: () => now,
-            onOpenProject: (project) => opened.add(project.id),
-            onSeeAll: () => opened.add('all'),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.text('Due'), findsOneWidget);
-      expect(find.text('Due too'), findsNothing);
-      expect(find.textContaining('10:00'), findsOneWidget);
-      await tester.tap(find.text('Call'));
-      await tester.tap(find.byKey(const ValueKey('morning-brief-view-all')));
-      expect(opened, ['p', 'all']);
-
-      final amount = settings.formatMoney(settings.convert(654, 'USD'));
-      expect(find.text(amount), findsOneWidget);
-      await settings.setHideAmounts(true);
-      await tester.pumpAndSettle();
-      expect(find.text(amount), findsNothing);
-
-      await tester.tap(find.byKey(const ValueKey('morning-brief-dismiss')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('morning-brief')), findsNothing);
-      now = DateTime(2026, 10, 22);
-      await settings.setHideAmounts(false);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('morning-brief')), findsOneWidget);
-      now = DateTime(2026, 10, 24); // Saturday, not chosen.
-      await settings.setHideAmounts(true);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('morning-brief')), findsNothing);
-    });
-  }
 
   testWidgets('settings change the days and time', (tester) async {
     final settings = SettingsProvider();

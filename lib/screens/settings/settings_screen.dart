@@ -817,9 +817,9 @@ class _SettingsList extends StatelessWidget {
               margin: const EdgeInsets.all(8),
               children: [
                 CupertinoListTile(
-                  leading: const FaIcon(
+                  leading: FaIcon(
                     FontAwesomeIcons.cloudArrowUp,
-                    color: AppColors.primary,
+                    color: AppColors.primaryText(context),
                     size: 20,
                   ),
                   title: Text('exportDatabase'.tr()),

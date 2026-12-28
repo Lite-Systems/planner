@@ -27,35 +27,35 @@ class AppThems {
   static CupertinoThemeData lightTheme() {
     return CupertinoThemeData(
       textTheme: CupertinoTextThemeData(
-        textStyle: _t(color: const Color(0xFF111827)),
+        textStyle: _t(color: const Color(0xFF2C1636)),
         dateTimePickerTextStyle: _t(
-          color: const Color(0xFF111827),
+          color: const Color(0xFF2C1636),
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
         pickerTextStyle: _t(
-          color: const Color(0xFF111827),
+          color: const Color(0xFF2C1636),
           fontWeight: FontWeight.bold,
           fontSize: 17,
         ),
         navTitleTextStyle: _t(
-          color: const Color(0xFF111827),
+          color: const Color(0xFF2C1636),
           fontWeight: FontWeight.bold,
           fontSize: 18,
         ),
         navActionTextStyle: _t(
-          color: AppColors.primaryColor,
+          color: AppColors.primaryTextColor.color,
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
         actionTextStyle: _t(
-          color: AppColors.primaryColor,
+          color: AppColors.primaryTextColor.color,
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
-        tabLabelTextStyle: _t(color: const Color(0xFF6B7280), fontSize: 10),
+        tabLabelTextStyle: _t(color: const Color(0xFF705D79), fontSize: 12),
       ),
-      primaryColor: AppColors.primaryColor,
+      primaryColor: AppColors.primaryTextColor.color,
       primaryContrastingColor: Colors.white,
       barBackgroundColor: AppColors.surfaceAlt,
       scaffoldBackgroundColor: AppColors.surfaceAlt,
@@ -67,36 +67,36 @@ class AppThems {
   static CupertinoThemeData darkTheme() {
     return CupertinoThemeData(
       textTheme: CupertinoTextThemeData(
-        textStyle: _t(color: const Color(0xFFF5F5F7)),
+        textStyle: _t(color: const Color(0xFFF6ECFA)),
         dateTimePickerTextStyle: _t(
-          color: const Color(0xFFF5F5F7),
+          color: const Color(0xFFF6ECFA),
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
         pickerTextStyle: _t(
-          color: const Color(0xFFF5F5F7),
+          color: const Color(0xFFF6ECFA),
           fontWeight: FontWeight.bold,
           fontSize: 17,
         ),
         navTitleTextStyle: _t(
-          color: const Color(0xFFF5F5F7),
+          color: const Color(0xFFF6ECFA),
           fontWeight: FontWeight.bold,
           fontSize: 18,
         ),
         navActionTextStyle: _t(
-          color: AppColors.primaryLight,
+          color: AppColors.primaryTextColor.darkColor,
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
         actionTextStyle: _t(
-          color: AppColors.primaryLight,
+          color: AppColors.primaryTextColor.darkColor,
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),
-        tabLabelTextStyle: _t(color: const Color(0xFF8E8E93), fontSize: 10),
+        tabLabelTextStyle: _t(color: const Color(0xFFBFA9C9), fontSize: 12),
       ),
-      primaryColor: AppColors.primaryColor,
-      primaryContrastingColor: Colors.white,
+      primaryColor: AppColors.primaryTextColor.darkColor,
+      primaryContrastingColor: AppColors.onPrimary,
       barBackgroundColor: AppColors.surfaceDark,
       scaffoldBackgroundColor: AppColors.surfaceDark,
       brightness: Brightness.dark,

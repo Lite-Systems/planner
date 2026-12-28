@@ -36,4 +36,27 @@ abstract class LocaleKeys {
   static const wallet = 'wallet';
   static const reports = 'reports';
   static const home = 'home';
+  static const money = 'money';
+  static const more = 'more';
+  static const add = 'add';
+  static const allTasks = 'allTasks';
+  static const openTasksCount = 'openTasksCount';
+  static const taskNeedsProject = 'taskNeedsProject';
+  static const moreAccountSubtitle = 'moreAccountSubtitle';
+  static const moreSettingsSubtitle = 'moreSettingsSubtitle';
+  static const workingOnNow = 'workingOnNow';
+  static const nextUp = 'nextUp';
+  static const now = 'now';
+  static const startTimer = 'startTimer';
+  static const pauseTimer = 'pauseTimer';
+  static const anyTimeToday = 'anyTimeToday';
+  static const dueThisDay = 'dueThisDay';
+  static const nothingPlannedToday = 'nothingPlannedToday';
+  static const nothingPlannedDay = 'nothingPlannedDay';
+  static const previousWeek = 'previousWeek';
+  static const nextWeek = 'nextWeek';
+  static const dayHasWork = 'dayHasWork';
+  static const showAllCount = 'showAllCount';
+  static const selectTaskForDetails = 'selectTaskForDetails';
+  static const openProject = 'openProject';
 }

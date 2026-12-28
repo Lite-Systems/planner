@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:planner/core/utils/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/sticky_note.dart';
@@ -33,7 +33,11 @@ class StickyNotesSection extends StatelessWidget {
             const gap = 12.0;
             final itemWidth =
                 ((width - gap * (cols - 1)) / cols).clamp(150.0, 280.0);
-            final itemHeight = (itemWidth * 0.68).clamp(158.0, 204.0);
+            // Larger text needs taller paper.
+            final textScale =
+                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
+            final itemHeight =
+                (itemWidth * 0.68).clamp(158.0, 204.0) * textScale;
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,25 +56,11 @@ class StickyNotesSection extends StatelessWidget {
                         width: itemWidth,
                         height: itemHeight,
                         angle: const [-0.012, 0.009, -0.007, 0.014][index % 4],
-                      ).animate(
-                        delay: Duration(milliseconds: 30 + index * 45),
-                      ).fadeIn(duration: 340.ms).moveY(
-                        begin: 14,
-                        end: 0,
-                        duration: 340.ms,
-                        curve: Curves.easeOut,
                       ),
                     _AddNoteTile(
                       width: itemWidth,
                       height: itemHeight,
                       showHint: notes.notes.isEmpty,
-                    ).animate(
-                      delay: Duration(milliseconds: 30 + notes.notes.length * 45),
-                    ).fadeIn(duration: 340.ms).moveY(
-                      begin: 14,
-                      end: 0,
-                      duration: 340.ms,
-                      curve: Curves.easeOut,
                     ),
                   ],
                 ),
@@ -131,7 +121,7 @@ class _SectionHeader extends StatelessWidget {
             '$count',
             style: DashboardStyle.text(
               context,
-              size: 11,
+              size: 12,
               weight: FontWeight.w700,
               color: DashboardStyle.emerald,
             ),
@@ -255,7 +245,7 @@ class _StickyNoteTile extends StatelessWidget {
                       if (note.isImportant) ...[
                         Icon(
                           CupertinoIcons.exclamationmark_triangle_fill,
-                          size: 11,
+                          size: 12,
                           color: ink.withValues(alpha: 0.75),
                         ),
                         const SizedBox(width: 4),
@@ -266,7 +256,7 @@ class _StickyNoteTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: DashboardStyle.text(
                               context,
-                              size: 10,
+                              size: 12,
                               weight: FontWeight.w700,
                               color: ink.withValues(alpha: 0.85),
                             ),
@@ -275,7 +265,7 @@ class _StickyNoteTile extends StatelessWidget {
                       ] else ...[
                         Icon(
                           CupertinoIcons.pencil,
-                          size: 11,
+                          size: 12,
                           color: ink.withValues(alpha: 0.55),
                         ),
                         const SizedBox(width: 4),
@@ -286,7 +276,7 @@ class _StickyNoteTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: DashboardStyle.text(
                               context,
-                              size: 10,
+                              size: 12,
                               weight: FontWeight.w600,
                               color: ink.withValues(alpha: 0.60),
                             ),
@@ -430,7 +420,7 @@ class _AddNoteTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: DashboardStyle.text(
                     context,
-                    size: 10,
+                    size: 12,
                     color: DashboardStyle.muted(context),
                   ),
                 ),
@@ -747,7 +737,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                   textAlign: TextAlign.center,
                   style: DashboardStyle.text(
                     context,
-                    size: 11,
+                    size: 12,
                     color: DashboardStyle.muted(context),
                   ),
                 ),
@@ -797,6 +787,8 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                 children: [
                   Expanded(
                     child: CupertinoButton.filled(
+                      color: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       onPressed: canSave ? _save : null,
                       child: Text(

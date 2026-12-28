@@ -288,12 +288,19 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ),
       child: Row(
         children: [
-          const Icon(CupertinoIcons.link, size: 14, color: AppColors.primary),
+          Icon(
+            CupertinoIcons.link,
+            size: 14,
+            color: AppColors.primaryText(context),
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               'autoExpenseFromTask'.tr(),
-              style: const TextStyle(fontSize: 12, color: AppColors.primary),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.primaryText(context),
+              ),
             ),
           ),
         ],
@@ -327,7 +334,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               child: Text(
                 error,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: CupertinoColors.destructiveRed,
                 ),
               ),

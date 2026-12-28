@@ -111,9 +111,9 @@ class ExpenseCard extends StatelessWidget {
                               ),
                               child: Text(
                                 'task'.tr(),
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  color: AppColors.primary,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.primaryText(context),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

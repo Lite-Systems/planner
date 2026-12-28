@@ -1,4 +1,3 @@
-import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Icons;
@@ -15,12 +14,14 @@ import '../../providers/expenses_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/wallet_provider.dart';
 import 'add_expense_screen.dart';
-import 'expense_categories_screen.dart';
 import 'widgets/expense_card.dart';
 import 'widgets/expense_summary_chart.dart';
 
 class ExpensesScreen extends StatefulWidget {
-  const ExpensesScreen({super.key});
+  const ExpensesScreen({super.key, this.header});
+
+  /// Scrolls above the list, e.g. the Money totals.
+  final Widget? header;
 
   @override
   State<ExpensesScreen> createState() => _ExpensesScreenState();
@@ -127,19 +128,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   .toList();
 
         return CupertinoPageScaffold(
-          navigationBar: AppNavigationBar(
-            middle: Text('expenses'.tr()),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () =>
-                  _navigateTo(context, const ExpenseCategoriesScreen()),
-              child: const Icon(CupertinoIcons.tag),
-            ),
-          ),
           child: SafeArea(
             child: AppLayout.constrain(
               CustomScrollView(
                 slivers: [
+                  if (widget.header case final header?)
+                    SliverToBoxAdapter(child: header),
                   // ── Total Card ─────────────────────────────────────────────
                   SliverToBoxAdapter(
                     child: (desktop || _entranceDone)
@@ -285,9 +279,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   CupertinoIcons.arrow_up_right,
-                  color: AppColors.primary,
+                  color: AppColors.primaryText(context),
                   size: 22,
                 ),
                 const SizedBox(width: 10),
@@ -304,7 +298,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 'addExpense'.tr(),
                 style: AppText.caption(
                   context,
-                ).copyWith(color: AppColors.primary),
+                ).copyWith(color: AppColors.primaryText(context)),
               ),
             ),
           ],
@@ -316,7 +310,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             settings.formatMoney(totalAmount, settings.expensesCurrency),
             style: AppText.amount(
               context,
-              AppColors.primary,
+              AppColors.primaryText(context),
             ).copyWith(fontSize: 30),
           ),
         ),
@@ -347,14 +341,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.expensePrimary.withValues(alpha: 0.07),
-                  AppColors.expenseSecondary.withValues(alpha: 0.02),
-                ],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-              ),
+              color: AppColors.primary.withValues(alpha: 0.07),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
@@ -364,23 +351,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: AppColors.expenseGradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.expensePrimary.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
                   ),
                   child: const Icon(
                     CupertinoIcons.chart_pie_fill,
-                    color: CupertinoColors.white,
+                    color: AppColors.onPrimary,
                     size: 15,
                   ),
                 ),
@@ -406,10 +382,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   ),
                   child: Text(
                     '${expensesByCategory.length} cat.',
-                    style: const TextStyle(
-                      fontSize: 11,
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.expensePrimary,
+                      color: AppColors.primaryText(context),
                     ),
                   ),
                 ),
@@ -463,7 +439,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   Widget _buildFilterChip(String label, String id, Color? color) {
     final isSelected = _selectedCategoryId == id;
-    final chipColor = color ?? AppColors.expensePrimary;
+    final chipColor = color ?? AppColors.primaryText(context);
     return GestureDetector(
       onTap: () => setState(() => _selectedCategoryId = id),
       child: AnimatedContainer(
@@ -477,22 +453,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             color: isSelected ? chipColor : chipColor.withValues(alpha: 0.25),
             width: isSelected ? 1.5 : 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: chipColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: isSelected ? CupertinoColors.white : chipColor,
+            color: isSelected
+                ? (color == null
+                      ? AppColors.backgroundColor(context)
+                      : CupertinoColors.white)
+                : chipColor,
           ),
         ),
       ),
@@ -511,20 +482,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             width: 88,
             height: 88,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.expensePrimary.withValues(alpha: 0.12),
-                  AppColors.expenseSecondary.withValues(alpha: 0.06),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: AppColors.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.receipt_long_outlined,
               size: 40,
-              color: AppColors.expensePrimary,
+              color: AppColors.primaryText(context),
             ),
           ),
           const SizedBox(height: 20),
@@ -549,33 +513,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: AppColors.expenseGradient,
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
+                color: AppColors.primary,
                 borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.expensePrimary.withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
                     CupertinoIcons.add,
-                    color: CupertinoColors.white,
+                    color: AppColors.onPrimary,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     'addExpense'.tr(),
                     style: const TextStyle(
-                      color: CupertinoColors.white,
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),

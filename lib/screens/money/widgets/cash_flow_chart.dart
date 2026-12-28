@@ -6,19 +6,27 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../core/utils/monthly_totals.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../providers/income_provider.dart';
 import '../../../providers/settings_provider.dart';
-import 'dashboard_style.dart';
+import '../../home/widgets/dashboard_style.dart';
 
 /// Income vs. expenses for the last six months, in the app currency. Renders
 /// nothing until one of those months has a transaction.
-class CashFlowChart extends StatelessWidget {
-  const CashFlowChart({super.key, required this.expensesEnabled});
+class CashFlowChart extends StatefulWidget {
+  const CashFlowChart({
+    super.key,
+    required this.expensesEnabled,
+    this.foldable = false,
+  });
 
   final bool expensesEnabled;
+
+  /// Starts as one row that opens on tap, so a phone keeps the list in view.
+  final bool foldable;
 
   // Darker than the dashboard accents: this pair stays distinguishable for
   // color-blind readers and keeps 3:1 contrast on light and dark cards.
@@ -39,6 +47,15 @@ class CashFlowChart extends StatelessWidget {
   }
 
   @override
+  State<CashFlowChart> createState() => _CashFlowChartState();
+}
+
+class _CashFlowChartState extends State<CashFlowChart> {
+  bool _open = false;
+
+  bool get expensesEnabled => widget.expensesEnabled;
+
+  @override
   Widget build(BuildContext context) =>
       Consumer3<IncomeProvider, ExpensesProvider, SettingsProvider>(
         builder: (context, income, expenses, settings, _) {
@@ -56,14 +73,21 @@ class CashFlowChart extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.only(top: AppSpacing.lg),
             child: DashboardPanel(
-              key: const ValueKey('dashboard-cash-flow'),
-              padding: const EdgeInsets.all(18),
+              key: const ValueKey('money-cash-flow'),
+              padding: widget.foldable && !_open
+                  ? const EdgeInsets.symmetric(horizontal: 14)
+                  : widget.foldable
+                  ? const EdgeInsets.fromLTRB(14, 0, 14, 16)
+                  : const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _header(context),
-                  const SizedBox(height: 18),
-                  _chart(context, months, highest, settings),
+                  if (widget.foldable) _foldButton(context),
+                  if (!widget.foldable || _open) ...[
+                    _header(context),
+                    const SizedBox(height: 18),
+                    _chart(context, months, highest, settings),
+                  ],
                 ],
               ),
             ),
@@ -71,23 +95,46 @@ class CashFlowChart extends StatelessWidget {
         },
       );
 
+  Widget _title(BuildContext context) => Text(
+    (expensesEnabled ? 'cashFlowTitle' : 'cashFlowIncomeOnly').tr(),
+    style: DashboardStyle.text(context, size: 15, weight: FontWeight.w800),
+  );
+
+  Widget _foldButton(BuildContext context) => Semantics(
+    expanded: _open,
+    child: CupertinoButton(
+      key: const ValueKey('cash-flow-fold'),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      minimumSize: const Size(44, 48),
+      onPressed: () => setState(() => _open = !_open),
+      child: Row(
+        children: [
+          Expanded(child: _title(context)),
+          const SizedBox(width: 8),
+          Icon(
+            _open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+            size: 16,
+            color: AppColors.secondaryLabel(context),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _header(BuildContext context) => Wrap(
     alignment: WrapAlignment.spaceBetween,
     crossAxisAlignment: WrapCrossAlignment.center,
     spacing: 16,
     runSpacing: 8,
     children: [
-      Text(
-        (expensesEnabled ? 'cashFlowTitle' : 'cashFlowIncomeOnly').tr(),
-        style: DashboardStyle.text(context, size: 15, weight: FontWeight.w800),
-      ),
+      if (!widget.foldable) _title(context),
       if (expensesEnabled)
         Wrap(
           spacing: 14,
           runSpacing: 4,
           children: [
-            _legend(context, 'income'.tr(), incomeColor),
-            _legend(context, 'expenses'.tr(), expenseColor),
+            _legend(context, 'income'.tr(), CashFlowChart.incomeColor),
+            _legend(context, 'expenses'.tr(), CashFlowChart.expenseColor),
           ],
         ),
     ],
@@ -126,11 +173,11 @@ class CashFlowChart extends StatelessWidget {
     // fl_chart always draws left to right; Arabic readers expect the reverse.
     final rtl = Directionality.of(context) == ui.TextDirection.rtl;
     final shown = rtl ? months.reversed.toList() : months;
-    final step = axisStep(highest);
+    final step = CashFlowChart.axisStep(highest);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final axisStyle = DashboardStyle.text(
       context,
-      size: 10,
+      size: 12,
       color: DashboardStyle.muted(context),
     );
     final compact = NumberFormat.compact(locale: 'en');
@@ -225,7 +272,7 @@ class CashFlowChart extends StatelessWidget {
                           TextSpan(
                             text:
                                 '\n${label.tr()}: ${settings.formatMoney(value)}',
-                            style: DashboardStyle.text(context, size: 11),
+                            style: DashboardStyle.text(context, size: 12),
                           ),
                       ],
                     );
@@ -238,8 +285,9 @@ class CashFlowChart extends StatelessWidget {
                     x: i,
                     barsSpace: 2,
                     barRods: [
-                      rod(shown[i].income, incomeColor),
-                      if (expensesEnabled) rod(shown[i].expense, expenseColor),
+                      rod(shown[i].income, CashFlowChart.incomeColor),
+                      if (expensesEnabled)
+                        rod(shown[i].expense, CashFlowChart.expenseColor),
                     ],
                   ),
               ],

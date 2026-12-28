@@ -325,6 +325,33 @@ SAR 8 as USD and plotting 51 raw units against it.
    `AppText`. Values outside the token scale (2, 6, 10 px insets) were left
    literal rather than nudging the layout to the scale.
 
+## Today redesign bench (2026-12-28)
+
+Direction **B (Day line)** on macOS profile, `tool/frame_bench.dart`, window
+1512×825 logical px, Arabic locale, in-memory providers (20 projects × 15 tasks,
+no SQLite). Three rounds; timings are build/raster ms per frame (120 Hz budget
+≈ 8.3 ms).
+
+| Scenario | Build p90 | Raster p90 | Frames > 8.3 ms (build or raster) |
+| --- | --- | --- | --- |
+| `open-home` (16× Today ↔ Projects) | ~4.0 | ~0.8 | 0–1 / 36 |
+| `scroll-home` (2× full list scroll) | ~0.2 | ~0.4 | 0–1 / ~710 |
+| `task-change` (20× provider notify) | ~2.5 | ~0.5 | 0 / 21–22 |
+
+The now marker uses a scoped `ValueListenableBuilder` so minute ticks do not
+rebuild the whole Today page. Project list cards use per-project
+`projectRevision` selects so a task edit on Today does not rebuild every card
+on the kept Projects tab.
+
+Re-run: `flutter run --profile -d macos -t tool/frame_bench.dart`
+
+### Retro (2026-12-28, Day line ship)
+
+- Keep **profile** benches on major Home/shell changes (`tool/frame_bench.dart`).
+- **Per-widget `select`** beats blanket `Consumer` on list cards (`projectRevision`).
+- **Day-plan edge rules** (no overdue meetings, week dots with `now:`) belong in
+  unit tests so they do not regress when sorting changes.
+
 ## Verified
 
 - `flutter analyze` — 0 errors, 0 warnings (10 pre-existing info lints, unchanged).

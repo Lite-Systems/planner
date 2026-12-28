@@ -6,7 +6,7 @@ import 'package:planner/models/project_task.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/task_grouping.dart';
 import 'package:planner/core/widgets/app_ui.dart';
-import 'package:planner/core/utils/timer_ticker.dart';
+import 'package:planner/core/widgets/task_elapsed.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
@@ -80,7 +80,6 @@ class _TaskCardState extends State<TaskCard> {
                         : AppColors.separator(context)),
               width: selected ? 1.5 : 1,
             ),
-            boxShadow: AppShadows.card(context),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.lg - 1),
@@ -272,7 +271,7 @@ class _TaskCardState extends State<TaskCard> {
                           fontWeight: FontWeight.w800,
                           color: progress >= 1
                               ? AppColors.success
-                              : AppColors.primary,
+                              : AppColors.primaryText(context),
                         ),
                       ),
                     ],
@@ -377,7 +376,7 @@ class _TimerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final running = task.isTimerRunning;
-    final color = running ? AppColors.danger : AppColors.primary;
+    final color = running ? AppColors.danger : AppColors.primaryText(context);
     return Semantics(
       button: true,
       label: (running ? 'timerEnd' : 'timerStart').tr(),
@@ -395,15 +394,6 @@ class _TimerButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: running ? color : color.withValues(alpha: 0.12),
-              boxShadow: running
-                  ? [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ]
-                  : null,
             ),
             child: Center(
               child: FaIcon(
@@ -453,7 +443,7 @@ class _TaskAssigneeChips extends StatelessWidget {
                 child: Text(
                   m.initials,
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: color,
                   ),
@@ -465,7 +455,7 @@ class _TaskAssigneeChips extends StatelessWidget {
             Text(
               '+$overflow',
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 color: CupertinoColors.systemGrey,
               ),
             ),
@@ -475,89 +465,20 @@ class _TaskAssigneeChips extends StatelessWidget {
   }
 }
 
-/// Elapsed-time chip for a task. Runs its own one-second ticker so only this
-/// chip rebuilds per tick — the surrounding card stays static, which matters
-/// on desktop where many cards can be visible at once.
-class TaskTimerChip extends StatefulWidget {
+/// Elapsed-time chip for a task. Only the chip rebuilds each second, so the
+/// surrounding card stays static.
+class TaskTimerChip extends StatelessWidget {
   const TaskTimerChip({super.key, required this.task});
 
   final ProjectTask task;
 
   @override
-  State<TaskTimerChip> createState() => _TaskTimerChipState();
-}
+  Widget build(BuildContext context) => TaskElapsed(
+    task: task,
+    builder: (context, elapsed) => _buildChip(context, elapsed),
+  );
 
-class _TaskTimerChipState extends State<TaskTimerChip> {
-  bool _attached = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(TaskTimerChip oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.task.isTimerRunning != oldWidget.task.isTimerRunning) _sync();
-  }
-
-  @override
-  void dispose() {
-    _detach();
-    super.dispose();
-  }
-
-  /// Attaches to the shared one-second ticker only while this task's timer is
-  /// running. The ticker stops itself once the last chip detaches — on pause,
-  /// completion, archive, deletion, or when the card leaves the viewport.
-  void _sync() {
-    if (widget.task.isTimerRunning) {
-      if (!_attached) {
-        _attached = true;
-        TimerTicker.instance.acquire();
-      }
-    } else {
-      _detach();
-    }
-  }
-
-  void _detach() {
-    if (!_attached) return;
-    _attached = false;
-    TimerTicker.instance.release();
-  }
-
-  String _formatDuration(int seconds) {
-    final duration = Duration(seconds: seconds);
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return '${twoDigits(duration.inHours)}:'
-        '${twoDigits(duration.inMinutes.remainder(60))}:'
-        '${twoDigits(duration.inSeconds.remainder(60))}';
-  }
-
-  int get _currentSeconds {
-    final task = widget.task;
-    var seconds = task.timeSpentInSeconds;
-    if (task.isTimerRunning && task.lastStartTime != null) {
-      seconds += DateTime.now().difference(task.lastStartTime!).inSeconds;
-    }
-    return seconds;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final task = widget.task;
-    // Only running-timer chips listen to the shared ticker, so a static chip
-    // never rebuilds while some other task's timer is ticking.
-    if (!task.isTimerRunning) return _buildChip(context, task);
-    return ValueListenableBuilder<int>(
-      valueListenable: TimerTicker.instance.tick,
-      builder: (context, _, _) => _buildChip(context, task),
-    );
-  }
-
-  Widget _buildChip(BuildContext context, ProjectTask task) {
+  Widget _buildChip(BuildContext context, String elapsed) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -577,17 +498,17 @@ class _TaskTimerChipState extends State<TaskTimerChip> {
         children: [
           FaIcon(
             FontAwesomeIcons.clock,
-            size: 10,
+            size: 12,
             color: task.isTimerRunning
                 ? AppColors.primary
                 : CupertinoColors.systemGrey,
           ),
           const SizedBox(width: 4),
           Text(
-            _formatDuration(_currentSeconds),
+            elapsed,
             style: TextStyle(
               fontFamily: AppText.family,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
               color: task.isTimerRunning

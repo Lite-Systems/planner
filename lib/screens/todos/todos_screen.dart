@@ -65,13 +65,19 @@ class _TodosScreenState extends State<TodosScreen> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: AppNavigationBar(
-        middle: Text('todos'.tr()),
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          child: _generatingReport
-              ? const CupertinoActivityIndicator()
-              : const FaIcon(FontAwesomeIcons.filePdf, size: 19),
-          onPressed: () => _openWeeklyReportSheet(context),
+        middle: Text('allTasks'.tr()),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              child: _generatingReport
+                  ? const CupertinoActivityIndicator()
+                  : const FaIcon(FontAwesomeIcons.filePdf, size: 19),
+              onPressed: () => _openWeeklyReportSheet(context),
+            ),
+            const AppPrivacyButton(),
+          ],
         ),
       ),
       child: SafeArea(
@@ -160,7 +166,7 @@ class _TodosScreenState extends State<TodosScreen> {
               key: ValueKey('todo-view-${view.name}'),
               size: 18,
               color: _view == view
-                  ? AppColors.primary
+                  ? AppColors.primaryText(context)
                   : AppColors.secondaryLabel(context),
               semanticLabel: label.tr(),
             ),

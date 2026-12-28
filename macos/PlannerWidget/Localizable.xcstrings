@@ -1,36 +1,73 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "Smart Planner": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "المخطط الذكي" } }
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+
+    },
+    "%lld active timers" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld مؤقتات نشطة"
+          }
+        }
       }
     },
-    "Enable the macOS widget in Planner Settings.": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "فعّل ويدجت macOS من إعدادات التطبيق." } }
+    "Enable the macOS widget in Planner Settings." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فعّل ويدجت macOS من إعدادات التطبيق."
+          }
+        }
       }
     },
-    "Open Planner to view your tasks": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "افتح التطبيق لعرض مهامك" } }
+    "Open Planner to view your tasks" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح التطبيق لعرض مهامك"
+          }
+        }
       }
     },
-    "tasks remaining": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "مهام متبقية" } }
+    "Smart Planner" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المخطط الذكي"
+          }
+        }
       }
     },
-    "%lld active timers": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "%lld مؤقتات نشطة" } }
+    "Task progress and upcoming work at a glance." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقدم المهام والأعمال القادمة بلمحة سريعة."
+          }
+        }
       }
     },
-    "Task progress and upcoming work at a glance.": {
-      "localizations": {
-        "ar": { "stringUnit": { "state": "translated", "value": "تقدم المهام والأعمال القادمة بلمحة سريعة." } }
+    "tasks remaining" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مهام متبقية"
+          }
+        }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }
