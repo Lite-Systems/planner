@@ -1,0 +1,49 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/cupertino.dart';
+
+import '../../../core/utils/app_colors.dart';
+import '../../../core/widgets/app_list_section.dart';
+import '../../../providers/settings_provider.dart';
+import 'settings_section_header.dart';
+
+class SettingsModulesSection extends StatelessWidget {
+  const SettingsModulesSection({super.key, required this.settings});
+
+  final SettingsProvider settings;
+
+  @override
+  Widget build(BuildContext context) => AppListSection(
+    header: settingsSectionHeader(context, 'modules'),
+    margin: const EdgeInsets.all(8),
+    children: [
+      CupertinoListTile(
+        leading: Icon(
+          CupertinoIcons.money_dollar_circle,
+          color: AppColors.secondaryLabel(context),
+          size: 22,
+        ),
+        title: Text('expensesModule'.tr()),
+        subtitle: Text('expensesModuleSubtitle'.tr()),
+        trailing: CupertinoSwitch(
+          activeTrackColor: AppColors.primary,
+          value: settings.isExpensesEnabled,
+          onChanged: settings.setExpensesEnabled,
+        ),
+      ),
+      CupertinoListTile(
+        leading: Icon(
+          CupertinoIcons.checkmark_square,
+          color: AppColors.secondaryLabel(context),
+          size: 22,
+        ),
+        title: Text('todoModule'.tr()),
+        subtitle: Text('todoModuleSubtitle'.tr()),
+        trailing: CupertinoSwitch(
+          activeTrackColor: AppColors.primary,
+          value: settings.isTodosEnabled,
+          onChanged: settings.setTodosEnabled,
+        ),
+      ),
+    ],
+  );
+}

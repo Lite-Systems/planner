@@ -99,17 +99,18 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final previewColor = Color(_color);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppSpacing.xl,
-        right: AppSpacing.xl,
-        top: AppSpacing.xl,
-        bottom: AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppSpacing.xl,
+          right: AppSpacing.xl,
+          top: AppSpacing.xl,
+          bottom: AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Text(widget.title, style: AppText.sectionTitle(context)),
           const SizedBox(height: AppSpacing.lg),
           Container(
@@ -183,6 +184,7 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

@@ -10,11 +10,12 @@ Future<void> showSettingsNotice(
   required String messageKey,
   Map<String, String>? namedArgs,
   bool error = false,
+  VoidCallback? onOk,
 }) {
   return showCupertinoDialog<void>(
     useRootNavigator: false,
     context: context,
-    builder: (context) => CupertinoAlertDialog(
+    builder: (dialogContext) => CupertinoAlertDialog(
       title: Text(titleKey.tr(), style: AppText.cardTitle(context)),
       content: Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -25,8 +26,11 @@ Future<void> showSettingsNotice(
       ),
       actions: [
         CupertinoDialogAction(
-          onPressed: () => Navigator.pop(context),
-          child: Text(error ? 'ok'.tr() : 'ok'.tr()),
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            onOk?.call();
+          },
+          child: Text('ok'.tr()),
         ),
       ],
     ),

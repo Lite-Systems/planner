@@ -68,9 +68,9 @@ class _WalletEditorScreenState extends State<WalletEditorScreen> {
     _balance = TextEditingController(
       text: m?.startingBalance.toString() ?? '0',
     );
-    _color = m?.color ?? _colors.first;
-    _icon = m?.icon ?? _icons.first;
     _type = m?.type ?? PaymentMethodType.cash;
+    _color = m?.color ?? _colors.first;
+    _icon = m?.icon ?? _defaultIconForType(_type);
     _iconCustomized = m != null;
     _snapshot = _serialize();
   }

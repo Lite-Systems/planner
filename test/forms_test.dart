@@ -494,6 +494,30 @@ void main() {
     expect(find.byType(AddIncomeScreen), findsNothing);
   });
 
+  test('editing an income category keeps id and default flag', () async {
+    final original = income.categories.first;
+    await income.updateCategory(
+      IncomeCategory(
+        id: original.id,
+        name: 'Renamed category',
+        color: original.color,
+        icon: original.icon,
+        isDefault: original.isDefault,
+      ),
+    );
+    final updated = income.categories.firstWhere((c) => c.id == original.id);
+    expect(updated.name, 'Renamed category');
+    expect(updated.isDefault, original.isDefault);
+    final row = await DatabaseHelper.instance.database.then(
+      (db) => db.query(
+        'income_categories',
+        where: 'id = ?',
+        whereArgs: [original.id],
+      ),
+    );
+    expect(row.first['name'], 'Renamed category');
+  });
+
   testWidgets('Save runs once and stays a pill while saving', (tester) async {
     final slow = _SlowIncome(
       await DatabaseHelper.instance.getIncomeCategories(),

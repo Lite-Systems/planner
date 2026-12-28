@@ -42,6 +42,7 @@ import 'package:planner/screens/projects/screens/add_task_screen.dart';
 import 'package:planner/screens/projects/screens/project_detail_screen.dart';
 import 'package:planner/screens/settings/archive_screen.dart';
 import 'package:planner/screens/settings/payment_methods_screen.dart';
+import 'package:planner/screens/settings/settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -546,6 +547,7 @@ void main() {
         const TaskArchiveScreen(),
         ProjectDetailScreen(project: project),
         const AddTaskScreen(projectId: 'p1'),
+        const SettingsScreen(),
       ]) {
         navigator.push(CupertinoPageRoute<void>(builder: (_) => page));
         await tester.pumpAndSettle();
