@@ -11,6 +11,7 @@ import '../../core/widgets/app_form.dart';
 import '../../core/widgets/app_pickers.dart';
 import '../../models/payment_method.dart';
 import '../../providers/wallet_provider.dart';
+import '../../core/widgets/app_alert.dart';
 
 int _defaultIconForType(PaymentMethodType type) => switch (type) {
   PaymentMethodType.cash => 0xe8cc,
@@ -121,17 +122,17 @@ class _WalletEditorScreenState extends State<WalletEditorScreen> {
     final deleted = await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
+      builder: (dialogContext) => AppAlert(
         title: Text('deletePaymentMethod'.tr()),
         content: Text(
           'deletePaymentMethodConfirm'.tr(namedArgs: {'name': method.name}),
         ),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text('cancel'.tr()),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text('delete'.tr()),
@@ -145,11 +146,11 @@ class _WalletEditorScreenState extends State<WalletEditorScreen> {
       await showCupertinoDialog<void>(
         useRootNavigator: false,
         context: context,
-        builder: (noticeContext) => CupertinoAlertDialog(
+        builder: (noticeContext) => AppAlert(
           title: Text('cannotDelete'.tr()),
           content: Text('paymentMethodInUse'.tr()),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               child: Text('ok'.tr()),
               onPressed: () => Navigator.pop(noticeContext),
             ),
@@ -226,7 +227,9 @@ class _WalletEditorScreenState extends State<WalletEditorScreen> {
             label: 'startingBalance'.tr(),
             child: AppTextField(
               controller: _balance,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               placeholder: '0.00',
             ),
           ),

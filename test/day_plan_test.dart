@@ -149,14 +149,29 @@ void main() {
     expect(after.tasks, isEmpty);
   });
 
-  test('the now marker follows meetings that have started', () {
-    final plan = _plan([
-      for (final hour in [9, 13, 15])
-        _task('$hour', type: 'meeting', start: DateTime(2026, 10, 21, hour)),
-    ]);
-    expect(plan.meetingsStartedBy(DateTime(2026, 10, 21, 8)), 0);
-    expect(plan.meetingsStartedBy(DateTime(2026, 10, 21, 13)), 2);
-    expect(plan.meetingsStartedBy(DateTime(2026, 10, 21, 23)), 3);
+  test('the task paused last today stays in front', () {
+    ProjectTask worked(String name, {DateTime? end, required DateTime at}) =>
+        _task(name, end: end, stopped: at).copyWith(timeSpentInSeconds: 900);
+    final late = _task('late', end: DateTime(2026, 10, 19));
+    final morning = worked(
+      'morning',
+      end: DateTime(2026, 10, 20),
+      at: DateTime(2026, 10, 21, 9),
+    );
+    final noon = worked('noon', at: DateTime(2026, 10, 21, 12));
+    final plan = _plan([late, morning, noon]);
+    expect(plan.next, same(noon));
+    expect(_names(plan.overdue), ['late', 'morning']);
+    expect(plan.tasks, isEmpty);
+    expect(_plan([late, morning]).next, same(morning));
+
+    // Yesterday's break does not hold the place.
+    final yesterday = worked(
+      'yesterday',
+      end: DateTime(2026, 10, 21),
+      at: DateTime(2026, 10, 20, 17),
+    );
+    expect(_plan([late, yesterday]).next, same(late));
   });
 
   test('plans are equal only while they hold the same tasks', () {
@@ -185,20 +200,32 @@ void main() {
     expect(weekStartOf(DateTime(2026, 10, 25)), DateTime(2026, 10, 19));
     expect(weekStartOf(DateTime(2026, 10, 19)), DateTime(2026, 10, 19));
     expect(addDays(DateTime(2026, 12, 31), 1), DateTime(2027));
-    final bits = openWorkInWeek([
-      _task('monday', end: DateTime(2026, 10, 19, 23)),
-      _task('sunday', type: 'meeting', start: DateTime(2026, 10, 25, 9)),
-      _task('done', end: DateTime(2026, 10, 20), done: true),
-      _task('archived', end: DateTime(2026, 10, 21), archived: true),
-      _task('undated', start: DateTime(2026, 10, 22)),
-      _task(
-        'active today',
-        status: 'inProgress',
-        start: DateTime(2026, 9, 1),
-      ),
-      _task('next week', end: DateTime(2026, 10, 26)),
-    ], DateTime(2026, 10, 19), now: _now);
-    expect(bits, 1 | 1 << 2 | 1 << 6);
+    int colorOf(String project) => project == 'blue' ? 3 : 1;
+    final bits = openWorkInWeek(
+      [
+        _task('monday, too', end: DateTime(2026, 10, 19)),
+        _task(
+          'monday, other project',
+          end: DateTime(2026, 10, 19),
+        ).copyWith(projectId: 'blue'),
+        _task('monday', end: DateTime(2026, 10, 19, 23)),
+        _task('sunday', type: 'meeting', start: DateTime(2026, 10, 25, 9)),
+        _task('done', end: DateTime(2026, 10, 20), done: true),
+        _task('archived', end: DateTime(2026, 10, 21), archived: true),
+        _task('undated', start: DateTime(2026, 10, 22)),
+        _task(
+          'active today',
+          status: 'inProgress',
+          start: DateTime(2026, 9, 1),
+        ),
+        _task('next week', end: DateTime(2026, 10, 26)),
+      ],
+      DateTime(2026, 10, 19),
+      colorOf: colorOf,
+      now: _now,
+    );
+    int dot(int day, int color) => 1 << (day * weekColorBits + color);
+    expect(bits, dot(0, 1) | dot(0, 3) | dot(2, 1) | dot(6, 1));
   });
 
   test('a dot never marks a day that opens without open work', () {
@@ -208,14 +235,15 @@ void main() {
       _task('due friday', end: DateTime(2026, 10, 23)),
     ];
     final monday = DateTime(2026, 10, 19);
-    final bits = openWorkInWeek(tasks, monday, now: _now);
+    final bits = openWorkInWeek(tasks, monday, colorOf: (_) => 0, now: _now);
     for (var i = 0; i < 7; i++) {
       final plan = buildDayPlan(
         tasks: tasks,
         day: addDays(monday, i),
         now: _now,
       );
-      expect(bits & 1 << i != 0, !plan.isEmpty, reason: 'day $i');
+      final dots = bits >> (i * weekColorBits) & (1 << weekColorBits) - 1;
+      expect(dots != 0, !plan.isEmpty, reason: 'day $i');
     }
   });
 }

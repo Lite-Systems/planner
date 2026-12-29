@@ -5,11 +5,13 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
 import 'package:planner/models/expense.dart';
 import 'package:planner/models/income.dart';
@@ -25,7 +27,10 @@ import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/sticky_notes_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/home/home_screen.dart';
+import 'package:planner/screens/home/widgets/day_items.dart';
 import 'package:planner/screens/home/widgets/sticky_notes_section.dart';
+import 'package:planner/screens/home/widgets/task_details.dart';
+import 'package:planner/screens/home/widgets/week_strip.dart';
 import 'package:planner/screens/money/widgets/cash_flow_chart.dart';
 import 'package:planner/screens/money/widgets/exchange_rates.dart';
 import 'package:planner/screens/money/widgets/money_summary.dart';
@@ -35,7 +40,7 @@ import 'package:planner/screens/income/add_income_screen.dart';
 import 'package:planner/screens/expenses/add_expense_screen.dart';
 import 'package:planner/screens/expenses/expense_categories_screen.dart';
 import 'package:planner/screens/income/income_categories_screen.dart';
-import 'package:planner/screens/income/income_screen.dart';
+import 'package:planner/screens/income/income_records.dart';
 import 'package:planner/screens/projects/widgets/voice_task_sheet.dart';
 import 'package:planner/screens/todos/todos_screen.dart';
 import 'package:planner/screens/projects/screens/add_task_screen.dart';
@@ -46,6 +51,7 @@ import 'package:planner/screens/settings/settings_screen.dart';
 import 'package:planner/screens/settings/wallet_editor_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:planner/core/widgets/app_alert.dart';
 
 const _captureKey = ValueKey('dashboard-capture');
 const _captureDirectory = String.fromEnvironment('DASHBOARD_CAPTURE_DIR');
@@ -54,9 +60,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    final font = FontLoader('Almarai')
-      ..addFont(rootBundle.load('assets/fonts/Almarai-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/Almarai-Bold.ttf'));
+    final font = FontLoader(AppText.family)
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'));
     await font.load();
     final icons = FontLoader('packages/cupertino_icons/CupertinoIcons')
       ..addFont(
@@ -97,13 +104,12 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         _expectNavigation(width);
-        expect(find.byKey(const ValueKey('now-marker')), findsOneWidget);
+        expect(find.byType(DayMeetings), findsOneWidget);
         expect(find.text('Working on dashboard'), findsWidgets);
         expect(find.byKey(const ValueKey('now-timer')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('task-details')),
-          width >= 1024 ? findsOneWidget : findsNothing,
-        );
+        // The side column starts with the week, not with a task's details.
+        expect(find.byKey(const ValueKey('task-details')), findsNothing);
+        expect(find.byType(WeekStrip).hitTestable(), findsOneWidget);
 
         // Capture the first screen for visual inspection with the real bundled font.
         if (_captureDirectory.isNotEmpty &&
@@ -157,29 +163,37 @@ void main() {
       Rect total(String id) =>
           tester.getRect(find.byKey(ValueKey('money-total-$id')));
       if (width >= 900) {
-        expect(total('wallet').top, total('balance').top);
+        expect(total('wallet').left, greaterThan(total('balance').right));
       } else {
         expect(total('wallet').top, greaterThan(total('balance').top));
       }
-      expect(total('balance').width, total('income').width);
+      expect(total('income').top, greaterThan(total('balance').top));
       Finder shown(String text) => find.descendant(
         of: find.byType(MoneySummary),
         matching: find.text(text),
       );
       expect(shown('USD 170.00'), findsOneWidget, reason: '120 + 2500 / 50');
       expect(shown('USD 150.00'), findsOneWidget, reason: 'Less 20 spent.');
+      expect(find.byType(BarChart), findsOneWidget);
+      final table = find.byKey(const ValueKey('cash-flow-table'));
+      await tester.ensureVisible(table);
+      await tester.pumpAndSettle();
+      await tester.tap(table);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Table), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byType(ExchangeRates),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const PageStorageKey('money-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.byType(ExchangeRates), findsOneWidget);
       expect(find.textContaining('50.00 EGP'), findsOneWidget);
-      if (width < 600) {
-        // Folded on phones, so the list stays near.
-        expect(find.byType(BarChart), findsNothing);
-        final fold = find.byKey(const ValueKey('cash-flow-fold'));
-        await tester.ensureVisible(fold);
-        await tester.tap(fold);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      }
-      expect(find.byType(BarChart), findsOneWidget);
 
       for (final page in ['nav-money', 'nav-home']) {
         await settings.setHideAmounts(false);
@@ -241,11 +255,11 @@ void main() {
         }
       }
 
-      for (final section in AppSection.values) {
+      for (final section in _sections(width)) {
         await tester.tap(find.byKey(ValueKey('nav-${section.name}')));
         await tester.pumpAndSettle();
         expect(find.byKey(ValueKey(section)), findsOneWidget);
-        for (final other in AppSection.values) {
+        for (final other in _sections(width)) {
           expect(
             tester
                 .getSemantics(find.byKey(ValueKey('nav-${other.name}')))
@@ -258,6 +272,7 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('nav-money')));
       await tester.pumpAndSettle();
+      await _scrollMoneyTo(tester, 'money-tab-expenses');
       await tester.tap(find.byKey(const ValueKey('money-tab-expenses')));
       await inspect('expenses');
       for (final entry in ['wallets', 'archive', 'settings']) {
@@ -322,10 +337,11 @@ void main() {
     final saved = await SharedPreferences.getInstance();
     expect(saved.getString('lastSection'), 'projects');
     for (final (key, section) in [
-      (LogicalKeyboardKey.digit4, AppSection.more),
+      (LogicalKeyboardKey.digit5, AppSection.more),
       (LogicalKeyboardKey.digit1, AppSection.home),
-      (LogicalKeyboardKey.digit2, AppSection.projects),
-      (LogicalKeyboardKey.digit3, AppSection.money),
+      (LogicalKeyboardKey.digit2, AppSection.tasks),
+      (LogicalKeyboardKey.digit3, AppSection.projects),
+      (LogicalKeyboardKey.digit4, AppSection.money),
     ]) {
       await shortcut(key);
       expect(find.byKey(ValueKey(section)), findsOneWidget);
@@ -345,12 +361,159 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
+  for (final (width, language, scale) in [
+    (320.0, 'en', 1.6),
+    (320.0, 'ar', 1.6),
+    (780.0, 'ar', 1.6),
+    (1280.0, 'ar', 1.6),
+  ]) {
+    testWidgets('search fits $width/$language/$scale', (tester) async {
+      await _pumpDashboard(
+        tester,
+        width: width,
+        language: language,
+        scale: scale,
+      );
+      await tester.tap(find.byKey(const ValueKey('app-search')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // The keyboard leaves room for results.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewPadding = const FakeViewPadding(top: 62);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.enterText(find.byKey(const ValueKey('search-field')), 'a');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('search-close'))).dy,
+        greaterThan(62),
+      );
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        find
+            .byWidgetPredicate((w) => '${w.key}'.contains("'search-"))
+            .hitTestable(),
+        findsWidgets,
+      );
+      await tester.tap(find.byKey(const ValueKey('search-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('search-field')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  for (final (platform, width) in [
+    (TargetPlatform.windows, 1280.0),
+    (TargetPlatform.macOS, 1280.0),
+    (TargetPlatform.iOS, 390.0),
+  ]) {
+    testWidgets('search finds projects and tasks by keyboard on $platform', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await _pumpDashboard(tester, width: width);
+        final field = find.byKey(const ValueKey('search-field'));
+        final button = find.byKey(const ValueKey('app-search'));
+        Future<void> press(LogicalKeyboardKey key) async {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> shortcut(LogicalKeyboardKey key) async {
+          final modifier = platform == TargetPlatform.windows
+              ? LogicalKeyboardKey.controlLeft
+              : LogicalKeyboardKey.metaLeft;
+          await tester.sendKeyDownEvent(modifier);
+          await tester.sendKeyEvent(key);
+          await tester.sendKeyUpEvent(modifier);
+          await tester.pumpAndSettle();
+        }
+
+        // Esc closes it and gives the focus back.
+        final header = Focus.of(
+          tester.element(
+            find.descendant(of: button, matching: find.byType(Icon)).first,
+          ),
+        )..requestFocus();
+        await tester.pumpAndSettle();
+        expect(header.hasPrimaryFocus, isTrue);
+        await shortcut(LogicalKeyboardKey.keyK);
+        await shortcut(LogicalKeyboardKey.keyK);
+        await shortcut(LogicalKeyboardKey.keyN);
+        expect(field, findsOneWidget);
+        expect(find.byKey(const ValueKey('add-task')), findsNothing);
+        expect(header.hasPrimaryFocus, isFalse);
+        await press(LogicalKeyboardKey.escape);
+        expect(field, findsNothing);
+        expect(header.hasPrimaryFocus, isTrue);
+
+        // Return opens the marked result; the arrow keys move the mark.
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final project = _Projects(false).projects.first;
+        await tester.enterText(field, project.name.toUpperCase());
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('search-project-${project.id}')),
+          findsOneWidget,
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(field, findsNothing);
+        expect(find.byType(ProjectDetailScreen), findsOneWidget);
+
+        await shortcut(LogicalKeyboardKey.keyK);
+        await tester.enterText(field, 'no such thing');
+        await tester.pumpAndSettle();
+        expect(find.text('searchNoResults'.tr()), findsOneWidget);
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(field, findsOneWidget);
+        await tester.enterText(field, '');
+        await tester.pumpAndSettle();
+        final rows = find.byWidgetPredicate(
+          (w) => '${w.key}'.contains("'search-task-"),
+        );
+        final projects = find.byWidgetPredicate(
+          (w) => '${w.key}'.contains("'search-project-"),
+        );
+        expect(rows, findsWidgets);
+        for (var i = projects.evaluate().length; i > 0; i--) {
+          await press(LogicalKeyboardKey.arrowDown);
+        }
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.byType(TaskDetails), findsOneWidget);
+        // Not over another sheet.
+        await shortcut(LogicalKeyboardKey.keyK);
+        expect(field, findsNothing);
+        await press(LogicalKeyboardKey.escape);
+        expect(find.byType(TaskDetails), findsNothing);
+
+        // Not over an open form, saved or not.
+        await shortcut(LogicalKeyboardKey.keyN);
+        await tester.tap(find.byKey(const ValueKey('add-income')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddIncomeScreen), findsOneWidget);
+        await shortcut(LogicalKeyboardKey.keyK);
+        expect(field, findsNothing);
+        expect(find.byType(AddIncomeScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   for (final width in [390.0, 1280.0]) {
     testWidgets('Add opens every editor from every page at $width', (
       tester,
     ) async {
       await _pumpDashboard(tester, width: width);
-      for (final section in AppSection.values) {
+      for (final section in _sections(width)) {
         for (final (kind, editor) in <(String, Finder)>[
           ('task', find.byType(AddTaskScreen)),
           ('meeting', find.byType(AddTaskScreen)),
@@ -382,15 +545,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-task')));
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(AppAlert), findsOneWidget);
     await tester.tap(
       find.descendant(
-        of: find.byType(CupertinoAlertDialog),
+        of: find.byType(AppAlert),
         matching: find.text('Add Project'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    expect(find.byType(AppAlert), findsNothing);
     expect(
       find.widgetWithText(AppNavigationBar, 'Add Project'),
       findsOneWidget,
@@ -403,10 +566,17 @@ void main() {
     await _pumpDashboard(tester, width: 390, lastSection: 'income');
     await tester.tap(find.byKey(const ValueKey('nav-money')));
     await tester.pumpAndSettle();
+    await _scrollMoneyTo(tester, 'income-search');
     await tester.enterText(find.byKey(const ValueKey('income-search')), 'API');
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('API integration'),
+      200,
+      scrollable: _moneyScroll,
+    );
     expect(find.text('API integration'), findsOneWidget);
     expect(find.textContaining('deliberately long title'), findsNothing);
+    await _scrollMoneyTo(tester, 'money-tab-expenses');
     await tester.tap(find.byKey(const ValueKey('money-tab-expenses')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('income-search')), findsNothing);
@@ -417,6 +587,7 @@ void main() {
     expect(find.text('Smart Planner'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('nav-money')));
     await tester.pumpAndSettle();
+    await _scrollMoneyTo(tester, 'money-tab-income');
     await tester.tap(find.byKey(const ValueKey('money-tab-income')));
     await tester.pumpAndSettle();
     expect(find.text('API'), findsOneWidget);
@@ -442,10 +613,18 @@ void main() {
   });
 
   test('saved sections from earlier versions open the matching page', () {
-    AppLocation read(String saved, {bool expenses = true}) =>
-        locationFromSaved(saved, expensesEnabled: expenses);
+    AppLocation read(
+      String saved, {
+      bool expenses = true,
+      bool showsTasks = true,
+    }) => locationFromSaved(
+      saved,
+      expensesEnabled: expenses,
+      showsTasks: showsTasks,
+    );
     expect(read('home').section, AppSection.home);
-    expect(read('todos').section, AppSection.home);
+    expect(read('todos').section, AppSection.tasks);
+    expect(read('todos', showsTasks: false).section, AppSection.home);
     expect(read('unknown').section, AppSection.home);
     expect(read('projects').section, AppSection.projects);
     expect(read('settings').section, AppSection.more);
@@ -458,7 +637,14 @@ void main() {
       moneyTab: MoneyTab.expenses,
     ));
     expect(read('expenses', expenses: false), read('income'));
-    for (final name in ['home', 'projects', 'income', 'expenses', 'settings']) {
+    for (final name in [
+      'home',
+      'todos',
+      'projects',
+      'income',
+      'expenses',
+      'settings',
+    ]) {
       expect(savedNameOf(read(name)), name);
     }
   });
@@ -490,6 +676,67 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('the sidebar opens a project and asks before leaving a form', (
+    tester,
+  ) async {
+    await _pumpDashboard(tester, width: 1280);
+    final project = find.byKey(const ValueKey('side-project-p1'));
+    await tester.tap(project);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectDetailScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectDetailScreen), findsNothing);
+    expect(find.byKey(const ValueKey(AppSection.projects)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-income')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AddIncomeScreen),
+            matching: find.byType(CupertinoTextField),
+          )
+          .first,
+      'Draft',
+    );
+    await tester.pump();
+    await tester.tap(project);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppAlert), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddIncomeScreen), findsOneWidget);
+    await tester.tap(project);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppAlert), findsNothing, reason: 'Once.');
+    expect(find.byType(ProjectDetailScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Tasks leaves the navigation with its module', (tester) async {
+    await _pumpDashboard(
+      tester,
+      width: 1280,
+      remember: true,
+      lastSection: 'todos',
+      todosEnabled: false,
+    );
+    expect(find.byKey(const ValueKey(AppSection.home)), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-tasks')), findsNothing);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(AppSection.projects)), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('disabled modules are removed and saved expenses opens income', (
     tester,
   ) async {
@@ -502,7 +749,7 @@ void main() {
       todosEnabled: false,
     );
     expect(find.byKey(const ValueKey(AppSection.money)), findsOneWidget);
-    expect(find.byType(IncomeScreen), findsOneWidget);
+    expect(find.byType(IncomeRecords), findsOneWidget);
     expect(find.byKey(const ValueKey('money-tab-expenses')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('nav-add')));
     await tester.pumpAndSettle();
@@ -603,15 +850,43 @@ void main() {
   );
 }
 
+final _moneyScroll = find
+    .descendant(
+      of: find.byKey(const PageStorageKey('money-scroll')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+/// Brings a part of the Money page into view, which builds only what shows.
+Future<void> _scrollMoneyTo(WidgetTester tester, String key) async {
+  final target = find.byKey(ValueKey(key));
+  tester.state<ScrollableState>(_moneyScroll).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(target, 200, scrollable: _moneyScroll);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
+/// Phones have no room for Tasks in their bar and open it from Today.
+List<AppSection> _sections(double width) => [
+  for (final section in AppSection.values)
+    if (section != AppSection.tasks || width >= AppLayout.compactMax) section,
+];
+
 void _expectNavigation(double width) {
   final phone = width < AppLayout.compactMax;
+  final sidebar = width >= AppLayout.mediumMax;
+  expect(
+    find.byKey(const ValueKey('app-sidebar')),
+    sidebar ? findsOneWidget : findsNothing,
+  );
   expect(
     find.byKey(const ValueKey('app-bottom-bar')),
     phone ? findsOneWidget : findsNothing,
   );
   expect(
     find.byKey(const ValueKey('app-navigation-rail')),
-    phone ? findsNothing : findsOneWidget,
+    phone || sidebar ? findsNothing : findsOneWidget,
   );
 }
 
@@ -731,7 +1006,7 @@ class _Income extends IncomeProvider {
             title:
                 'Design system implementation with a deliberately long title',
             amount: 120,
-            date: DateTime(2026, 10, 18),
+            date: _today(9),
             categoryId: 'work',
             currency: 'USD',
           ),
@@ -739,7 +1014,7 @@ class _Income extends IncomeProvider {
             id: 'i2',
             title: 'API integration',
             amount: 2500,
-            date: DateTime(2026, 10, 17),
+            date: _today(8),
             categoryId: 'work',
             currency: 'EGP',
           ),
@@ -759,7 +1034,7 @@ class _Expenses extends ExpensesProvider {
             id: 'e1',
             title: 'Design tools subscription',
             amount: 20,
-            date: DateTime(2026, 10, 18),
+            date: _today(9),
             categoryId: 'tools',
             currency: 'USD',
           ),

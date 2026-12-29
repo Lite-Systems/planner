@@ -176,11 +176,11 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
           CupertinoButton.filled(
             padding: const EdgeInsets.symmetric(vertical: 14),
             borderRadius: BorderRadius.circular(AppRadius.xxl),
-            color: AppColors.primary,
+            color: AppColors.primary(context),
             onPressed: _save,
             child: Text(
               widget.initialName == null ? 'create'.tr() : 'update'.tr(),
-              style: AppText.cardTitle(context).copyWith(color: AppColors.onPrimary),
+              style: AppText.cardTitle(context).copyWith(color: AppColors.onPrimary(context)),
             ),
           ),
         ],

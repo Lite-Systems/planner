@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_tokens.dart';
-import '../../core/utils/no_animation_route.dart';
+import '../../core/utils/form_route.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../models/project.dart';
 import '../../providers/project_provider.dart';
@@ -14,6 +14,7 @@ import '../income/add_income_screen.dart';
 import '../projects/screens/add_task_screen.dart';
 import '../projects/widgets/project_dialog.dart';
 import '../projects/widgets/voice_task_sheet.dart';
+import '../../core/widgets/app_alert.dart';
 
 enum AddKind {
   task('addTask', CupertinoIcons.checkmark_square),
@@ -53,16 +54,15 @@ Future<void> addEntry(
       await showCupertinoDialog<void>(
         useRootNavigator: false,
         context: context,
-        builder: (dialogContext) => CupertinoAlertDialog(
+        builder: (dialogContext) => AppAlert(
           title: Text('noProjectsYet'.tr()),
           content: Text('taskNeedsProject'.tr()),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text('cancel'.tr()),
             ),
-            CupertinoDialogAction(
-              isDefaultAction: true,
+            AppAlertAction(
               onPressed: () {
                 Navigator.pop(dialogContext);
                 ProjectDialog.show(context);
@@ -80,8 +80,7 @@ Future<void> addEntry(
     if (project == null || !context.mounted) return;
   }
 
-  void open(Widget page) =>
-      Navigator.of(context).push(NoAnimationPageRoute(builder: (_) => page));
+  void open(Widget form) => openForm<void>(context, form);
 
   switch (kind) {
     case AddKind.task:
@@ -187,7 +186,7 @@ class _SheetRow extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppText.body(context).copyWith(fontWeight: FontWeight.w700),
+            style: AppText.body(context).copyWith(fontWeight: FontWeight.w600),
           ),
         ),
       ],

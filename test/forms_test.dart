@@ -24,15 +24,17 @@ import 'package:planner/providers/sticky_notes_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/expenses/add_expense_screen.dart';
 import 'package:planner/screens/expenses/expense_categories_screen.dart';
+import 'package:planner/screens/home/home_screen.dart';
 import 'package:planner/screens/income/add_income_screen.dart';
 import 'package:planner/screens/income/income_categories_screen.dart';
 import 'package:planner/screens/projects/screens/projects_screen.dart';
 import 'package:planner/screens/projects/widgets/project_dialog.dart';
-import 'package:planner/screens/projects/widgets/project_line.dart';
+import 'package:planner/screens/projects/widgets/project_groups.dart';
 import 'package:planner/screens/shell/app_shell.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:planner/core/widgets/app_alert.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,8 +86,9 @@ void main() {
     WidgetTester tester,
     Widget home, {
     String language = 'en',
+    double width = 1280,
   }) async {
-    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
@@ -205,11 +208,9 @@ void main() {
     await projects.loadData();
     expect(projects.projects.single.endDate, isNotNull);
     expect(
-      projectLine(
-        projects.projects,
-        byDate: true,
-      ).any((e) => e.project?.id == 'p-sort' && e.onLine),
-      isTrue,
+      groupProjects(projects.projects, byDate: true).single.heading,
+      isNull,
+      reason: 'It stands among the projects with an end date.',
     );
 
     ProjectDialog.show(shellNav.context, project: projects.projects.single);
@@ -220,6 +221,64 @@ void main() {
     await tester.pumpAndSettle();
     await projects.loadData();
     expect(projects.projects.single.endDate, isNull);
+  });
+
+  testWidgets('a project colour can be chosen, changed and kept', (
+    tester,
+  ) async {
+    await pumpApp(tester, const AppShell());
+    final pages = tester
+        .state<NavigatorState>(
+          find
+              .descendant(
+                of: find.byType(AppShell),
+                matching: find.byType(Navigator),
+              )
+              .first,
+        )
+        .context;
+    Future<void> save({int? color, String? name}) async {
+      if (name != null) {
+        await tester.enterText(find.byType(CupertinoTextField).first, name);
+      }
+      if (color != null) {
+        final choice = find.byKey(ValueKey('project-color-$color'));
+        await tester.ensureVisible(choice);
+        await tester.pumpAndSettle();
+        await tester.tap(choice);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppAlert), findsNothing);
+    }
+
+    ProjectDialog.show(pages);
+    await tester.pumpAndSettle();
+    await save(name: 'First', color: 3);
+    final id = projects.projects.single.id;
+    expect(projects.projectColor(id), 3);
+
+    // Changing something else keeps the colour, also after a restart.
+    ProjectDialog.show(pages, project: projects.projects.single);
+    await tester.pumpAndSettle();
+    await save(name: 'Renamed');
+    await projects.loadData();
+    expect(projects.projects.single.name, 'Renamed');
+    expect(projects.projectColor(id), 3);
+
+    ProjectDialog.show(pages, project: projects.projects.single);
+    await tester.pumpAndSettle();
+    await save(color: 0);
+    expect(await DatabaseHelper.instance.getProjectColors(), {id: 0});
+
+    // A second project starts with a colour the first does not have.
+    ProjectDialog.show(pages);
+    await tester.pumpAndSettle();
+    await save(name: 'Second');
+    final second = projects.projects.firstWhere((p) => p.id != id);
+    expect(projects.projectColor(second.id), isNot(0));
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('editors show errors when required fields are missing', (
@@ -484,7 +543,8 @@ void main() {
 
     await press(tester, find.text('Keep editing'));
     expect(find.byType(AddExpenseScreen), findsOneWidget);
-    await press(tester, find.text('Cancel'));
+    // The form underneath shows around this one.
+    await press(tester, find.text('Cancel').last);
     expect(find.text('Draft'), findsOneWidget);
 
     await press(tester, find.text('Cancel'));
@@ -492,6 +552,89 @@ void main() {
     expect(question, findsOneWidget);
     await press(tester, find.text('Discard'));
     expect(find.byType(AddIncomeScreen), findsNothing);
+  });
+
+  for (final width in [390.0, 768.0, 1280.0]) {
+    testWidgets('every way out of a form asks once at ${width.toInt()}', (
+      tester,
+    ) async {
+      await pumpApp(tester, const AppShell(), width: width);
+      final panel = width >= AppLayout.compactMax;
+      final form = find.byType(AppFormPage);
+      final ways = <String, Future<void> Function()>{
+        'Cancel': () => press(tester, find.text('Cancel')),
+        'Esc': () async {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        },
+        'back': () async {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        },
+        'navigation': () =>
+            press(tester, find.byKey(const ValueKey('nav-money'))),
+        if (panel) ...{
+          'close button': () =>
+              press(tester, find.byKey(const ValueKey('form-close'))),
+          'outside': () async {
+            await tester.tapAt(
+              tester.getTopLeft(form) - const Offset(12, -200),
+            );
+            await tester.pumpAndSettle();
+          },
+        },
+      };
+      for (final MapEntry(key: way, value: leave) in ways.entries) {
+        // An untouched form just closes.
+        await openFromAdd(tester, 'add-project');
+        expect(form, findsOneWidget);
+        await leave();
+        expect(question, findsNothing, reason: way);
+        expect(form, findsNothing, reason: way);
+
+        await openFromAdd(tester, 'add-project');
+        await tester.enterText(
+          find
+              .descendant(of: form, matching: find.byType(CupertinoTextField))
+              .first,
+          'Draft',
+        );
+        await tester.pumpAndSettle();
+        await leave();
+        expect(question, findsOneWidget, reason: way);
+        await press(tester, find.text('Keep editing'));
+        expect(find.text('Draft'), findsOneWidget, reason: way);
+        await leave();
+        await press(tester, find.text('Discard'));
+        expect(form, findsNothing, reason: way);
+      }
+      expect(projects.projects, isEmpty);
+    });
+  }
+
+  testWidgets('a form is a page on phones and a panel on wide windows, and '
+      'keeps what is typed when that changes', (tester) async {
+    await pumpApp(tester, const AppShell(), width: 390);
+    await openFromAdd(tester, 'add-income');
+    final form = find.byType(AppFormPage);
+    expect(tester.getSize(form).width, 390);
+    expect(find.byType(HomeScreen), findsNothing, reason: 'It is covered.');
+    await type(tester, 1, 'Draft');
+
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(form).width, AppLayout.formMaxWidth);
+    expect(find.byType(HomeScreen), findsOneWidget, reason: 'Shows around it.');
+    expect(find.text('Draft'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 900);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(form).width, 390);
+    expect(find.text('Draft'), findsOneWidget);
+    await press(tester, find.text('Cancel'));
+    expect(question, findsOneWidget);
+    await press(tester, find.text('Discard'));
+    expect(tester.takeException(), isNull);
   });
 
   test('editing an income category keeps id and default flag', () async {

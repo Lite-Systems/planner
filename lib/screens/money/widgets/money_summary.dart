@@ -3,107 +3,82 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/utils/app_colors.dart';
-import '../../../core/utils/app_layout.dart';
+import '../../../core/utils/app_tokens.dart';
 import '../../../core/utils/money_context.dart';
-import '../../../core/utils/no_animation_route.dart';
-import '../../../core/widgets/amount_tiles.dart';
+import '../../../core/widgets/app_ui.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../providers/income_provider.dart';
-import '../../../providers/settings_provider.dart';
-import '../../../providers/wallet_provider.dart';
-import '../../settings/payment_methods_screen.dart';
-import 'awaiting_payment.dart';
-import 'cash_flow_chart.dart';
-import 'exchange_rates.dart';
 
-/// What stands above both Money lists: the totals, finished work that is not
-/// paid yet, the cash flow and the exchange rates.
+/// This month's net balance, with the income and expenses behind it.
 class MoneySummary extends StatelessWidget {
-  const MoneySummary({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final (hidden, expenses) = context.select<SettingsProvider, (bool, bool)>(
-      (s) => (s.hideAmounts, s.isExpensesEnabled),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Totals(expensesEnabled: expenses),
-          const AwaitingPayment(),
-          if (!hidden) ...[
-            CashFlowChart(
-              expensesEnabled: expenses,
-              foldable: AppLayout.of(context).isCompact,
-            ),
-            const ExchangeRates(),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Totals extends StatelessWidget {
-  const _Totals({required this.expensesEnabled});
+  const MoneySummary({super.key, required this.expensesEnabled});
 
   final bool expensesEnabled;
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watchMoney();
+    final now = DateTime.now();
+    bool thisMonth(DateTime date) =>
+        date.year == now.year && date.month == now.month;
     final income = context.select<IncomeProvider, double>(
-      (p) => p.incomes.fold(
-        0,
-        (sum, e) => sum + settings.convert(e.amount, e.currency),
-      ),
+      (p) => p.incomes
+          .where((e) => thisMonth(e.date))
+          .fold(0, (sum, e) => sum + settings.convert(e.amount, e.currency)),
     );
+    // Without the expenses module nothing would explain the difference
+    // between income and net balance.
+    if (!expensesEnabled) {
+      return AppBalance(
+        key: const ValueKey('money-total-income'),
+        label: 'incomeThisMonth'.tr(),
+        amount: settings.formatMoney(income),
+      );
+    }
     final spent = context.select<ExpensesProvider, double>(
-      (p) => p.expenses.fold(
-        0,
-        (sum, e) => sum + settings.convert(e.amount, e.currency),
-      ),
+      (p) => p.expenses
+          .where((e) => thisMonth(e.date))
+          .fold(0, (sum, e) => sum + settings.convert(e.amount, e.currency)),
     );
-    final wallets = context.select<WalletProvider, double>(
-      (p) => p.paymentMethods.fold(
-        0,
-        (sum, m) => sum + p.balanceFor(m, settings: settings),
-      ),
-    );
-    Color? negative(double amount) => amount < 0 ? AppColors.danger : null;
-    return AmountTiles(
-      keyPrefix: 'money-total',
-      tiles: [
-        // Without the expenses module nothing would explain the difference
-        // between income and net balance.
-        if (expensesEnabled)
-          AmountTile(
-            id: 'balance',
-            label: 'netBalance'.tr(),
-            amount: settings.formatMoney(income - spent),
-            color: negative(income - spent),
-          ),
-        AmountTile(
-          id: 'income',
-          label: 'totalIncome'.tr(),
-          amount: settings.formatMoney(income),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppBalance(
+          key: const ValueKey('money-total-balance'),
+          label: 'netBalanceMonth'.tr(),
+          amount: settings.formatMoney(income - spent),
+          negative: income < spent,
         ),
-        if (expensesEnabled)
-          AmountTile(
-            id: 'expenses',
-            label: 'totalExpenses'.tr(),
-            amount: settings.formatMoney(spent),
-          ),
-        AmountTile(
-          id: 'wallet',
-          label: 'wallet'.tr(),
-          amount: settings.formatMoney(wallets),
-          color: negative(wallets),
-          onTap: () => Navigator.of(context).push(
-            NoAnimationPageRoute(builder: (_) => const PaymentMethodsScreen()),
-          ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 32,
+          runSpacing: 6,
+          children: [
+            for (final (id, amount) in [
+              ('income', income),
+              ('expenses', spent),
+            ])
+              Wrap(
+                key: ValueKey('money-total-$id'),
+                spacing: 7,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    settings.formatMoney(amount),
+                    textDirection: TextDirection.ltr,
+                    style: AppText.total(
+                      context,
+                    ).copyWith(fontSize: 19, fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    id.tr(),
+                    style: AppText.body(
+                      context,
+                    ).copyWith(color: AppColors.secondaryLabel(context)),
+                  ),
+                ],
+              ),
+          ],
         ),
       ],
     );

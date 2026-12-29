@@ -10,8 +10,9 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../models/sticky_note.dart';
 import '../../../providers/sticky_notes_provider.dart';
 import '../../shell/app_sections.dart';
+import '../../../core/widgets/app_alert.dart';
 
-/// "Sticky notes" at the end of Today: the saved notes as flat paper tiles,
+/// "Sticky notes" on Today: the saved notes as flat paper tiles,
 /// then a tile that adds one. Tapping a note edits it; delete is in the editor.
 class StickyNotesSection extends StatelessWidget {
   const StickyNotesSection({super.key});
@@ -41,12 +42,18 @@ class StickyNotesSection extends StatelessWidget {
         ).scale(1).clamp(1.0, 1.5);
         final size = Size(
           tileWidth,
-          (tileWidth * 0.68).clamp(158.0, 204.0) * textScale,
+          (tileWidth * 0.68).clamp(124.0, 204.0) * textScale,
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('stickyNotes'.tr(), style: AppText.cardTitle(context)),
+            Semantics(
+              header: true,
+              child: Text(
+                'stickyNotes'.tr(),
+                style: AppText.cardTitle(context),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: _gap,
@@ -97,7 +104,7 @@ class _NoteTile extends StatelessWidget {
         : DateFormat.MMMd(context.locale.toString()).format(note.updatedAt);
     final footer = AppText.caption(
       context,
-    ).copyWith(color: ink, fontWeight: FontWeight.w700);
+    ).copyWith(color: ink, fontWeight: FontWeight.w600);
     return SizedBox.fromSize(
       size: size,
       child: CupertinoButton(
@@ -114,7 +121,7 @@ class _NoteTile extends StatelessWidget {
                 builder: (context, constraints) {
                   final style = AppText.note(context).copyWith(
                     color: ink,
-                    fontWeight: note.isBold ? FontWeight.w700 : null,
+                    fontWeight: note.isBold ? FontWeight.w600 : null,
                     fontStyle: note.isItalic ? FontStyle.italic : null,
                   );
                   final line =
@@ -136,10 +143,11 @@ class _NoteTile extends StatelessWidget {
             Row(
               children: [
                 if (note.isImportant) ...[
-                  const Icon(
+                  Icon(
                     CupertinoIcons.exclamationmark_circle_fill,
                     size: 16,
-                    color: AppColors.danger,
+                    // Notes keep their paper color in dark mode too.
+                    color: AppColors.dangerText.color,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                 ],
@@ -196,7 +204,7 @@ class _AddNoteTile extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppText.bodySecondary(context).copyWith(
                   color: AppColors.primaryText(context),
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -296,16 +304,15 @@ class _NoteEditorState extends State<_NoteEditor> {
     final confirmed = await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoAlertDialog(
+      builder: (context) => AppAlert(
         title: Text('stickyDeleteConfirmTitle'.tr()),
         content: Text('stickyDeleteConfirmBody'.tr()),
         actions: [
-          CupertinoDialogAction(
-            isDefaultAction: true,
+          AppAlertAction(
             onPressed: () => Navigator.pop(context, false),
             child: Text('cancel'.tr()),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
             child: Text('delete'.tr()),
@@ -357,9 +364,7 @@ class _NoteEditorState extends State<_NoteEditor> {
                     child: Icon(
                       CupertinoIcons.delete,
                       size: 20,
-                      color: CupertinoColors.destructiveRed.resolveFrom(
-                        context,
-                      ),
+                      color: AppColors.danger(context),
                       semanticLabel: 'delete'.tr(),
                     ),
                   ),
@@ -385,11 +390,12 @@ class _NoteEditorState extends State<_NoteEditor> {
               maxLines: 8,
               autofocus: !editing,
               textCapitalization: TextCapitalization.sentences,
+              placeholderStyle: AppText.placeholder(context),
               placeholder: 'stickyHint'.tr(),
               padding: const EdgeInsets.all(AppSpacing.md),
               maxLength: 1000,
               style: AppText.body(context).copyWith(
-                fontWeight: _bold ? FontWeight.w700 : null,
+                fontWeight: _bold ? FontWeight.w600 : null,
                 fontStyle: _italic ? FontStyle.italic : null,
               ),
               decoration: AppCard.container(context, radius: AppRadius.md),
@@ -444,16 +450,16 @@ class _NoteEditorState extends State<_NoteEditor> {
             const SizedBox(height: AppSpacing.lg),
             CupertinoButton(
               key: const ValueKey('note-save'),
-              color: AppColors.primary,
+              color: AppColors.primary(context),
               disabledColor: AppColors.elevatedBackground(context),
               borderRadius: BorderRadius.circular(AppRadius.xxl),
               minimumSize: const Size(44, 48),
               onPressed: canSave ? _save : null,
               child: Text(
                 'save'.tr(),
-                style: AppText.cardTitle(
-                  context,
-                ).copyWith(color: canSave ? AppColors.onPrimary : muted),
+                style: AppText.cardTitle(context).copyWith(
+                  color: canSave ? AppColors.onPrimary(context) : muted,
+                ),
               ),
             ),
           ],

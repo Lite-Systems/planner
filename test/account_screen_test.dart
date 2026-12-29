@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
+import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/providers/account_provider.dart';
 import 'package:planner/screens/account/account_screen.dart';
 import 'package:provider/provider.dart';
@@ -48,15 +49,16 @@ void main() {
                   File('assets/translations/$lang.json').readAsStringSync(),
                 )
                 as Map;
-        expect(
-          find.text(translations['accountSignIn'] as String),
-          findsNWidgets(2),
-        );
+        final signIn = translations['accountSignIn'] as String;
+        expect(_segment(signIn), findsOneWidget);
+        expect(find.widgetWithText(CupertinoButton, signIn), findsOneWidget);
         expect(
           find.text(translations['accountGuestInfo'] as String),
           findsOneWidget,
         );
-        await tester.tap(find.text(translations['accountRegister'] as String));
+        await tester.tap(
+          _segment(translations['accountRegister'] as String),
+        );
         await tester.pumpAndSettle();
         expect(
           find.text(translations['accountConfirmPassword'] as String),
@@ -68,6 +70,10 @@ void main() {
     );
   }
 }
+
+Finder _segment(String label) => find.byWidgetPredicate(
+  (widget) => widget is AppSegmentLabel && widget.label == label,
+);
 
 class _Translations extends AssetLoader {
   @override

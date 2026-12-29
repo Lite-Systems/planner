@@ -2,14 +2,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/utils/app_colors.dart';
-import '../../../core/utils/app_tokens.dart';
 import '../../../core/widgets/app_list_section.dart';
 import '../../../providers/locale_provider.dart';
 import '../../../providers/project_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/wallet_provider.dart';
-import 'settings_section_header.dart';
+import 'setting_choice.dart';
+import '../../../core/widgets/app_alert.dart';
 
 class SettingsGeneralSection extends StatelessWidget {
   const SettingsGeneralSection({super.key});
@@ -20,67 +19,37 @@ class SettingsGeneralSection extends StatelessWidget {
       (s) => s.isDarkMode,
     );
     return AppListSection(
-      header: settingsSectionHeader(context, 'settingsGeneral'),
-      margin: const EdgeInsets.all(AppSpacing.sm),
+      title: 'settingsGeneral'.tr(),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.sm,
-            horizontal: AppSpacing.lg,
-          ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.md,
-            children: [
-              Text('language'.tr(), style: AppText.body(context)),
-              CupertinoSlidingSegmentedControl<String>(
-                backgroundColor: AppColors.elevatedBackground(context),
-                thumbColor: AppColors.cardBackground(context),
-                groupValue: context.locale.languageCode,
-                children: {
-                  'en': _LangLabel(
-                    code: 'en',
-                    selected: context.locale.languageCode == 'en',
-                  ),
-                  'ar': _LangLabel(
-                    code: 'ar',
-                    selected: context.locale.languageCode == 'ar',
-                  ),
-                },
-                onValueChanged: (value) => _changeLanguage(context, value),
-              ),
-            ],
-          ),
+        SettingChoice(
+          title: 'language'.tr(),
+          value: context.locale.languageCode,
+          options: {'en': 'english'.tr(), 'ar': 'arabic'.tr()},
+          onChanged: (value) => _changeLanguage(context, value),
         ),
-        CupertinoListTile(
-          title: Text('darkMode'.tr()),
-          trailing: CupertinoSwitch(
-            activeTrackColor: AppColors.primary,
-            value: darkMode,
-            onChanged: context.read<SettingsProvider>().setDarkMode,
-          ),
+        AppSwitchRow(
+          title: 'darkMode'.tr(),
+          value: darkMode,
+          onChanged: context.read<SettingsProvider>().setDarkMode,
         ),
       ],
     );
   }
 
-  Future<void> _changeLanguage(BuildContext context, String? value) async {
-    if (value == null || value == context.locale.languageCode) return;
+  Future<void> _changeLanguage(BuildContext context, String value) async {
+    if (value == context.locale.languageCode) return;
     await showCupertinoDialog<void>(
       useRootNavigator: false,
       context: context,
-      builder: (_) => CupertinoAlertDialog(
+      builder: (_) => AppAlert(
         title: Text('changeLanguage'.tr()),
         content: Text('changeLanguageConfirmation'.tr()),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             onPressed: () => Navigator.pop(context),
             child: Text('cancel'.tr()),
           ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
+          AppAlertAction(
             child: Text('ok'.tr()),
             onPressed: () async {
               await context.read<LocaleProvider>().setLocale(
@@ -97,27 +66,6 @@ class SettingsGeneralSection extends StatelessWidget {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LangLabel extends StatelessWidget {
-  const _LangLabel({required this.code, required this.selected});
-
-  final String code;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = code == 'en' ? 'english'.tr() : 'arabic'.tr();
-    return Text(
-      label,
-      style: AppText.body(context).copyWith(
-        color: selected
-            ? AppColors.label.resolveFrom(context)
-            : AppColors.secondaryLabel(context),
-        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
       ),
     );
   }

@@ -11,7 +11,6 @@ class TaskFormFold extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.child,
-    this.forceOpen = false,
   });
 
   final String title;
@@ -19,21 +18,15 @@ class TaskFormFold extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final Widget child;
-  final bool forceOpen;
-
-  bool get isOpen => forceOpen || expanded;
 
   @override
   Widget build(BuildContext context) {
-    if (forceOpen) {
-      return _panel(context, child);
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           button: true,
-          expanded: isOpen,
+          expanded: expanded,
           child: AppClickable(
             onTap: onToggle,
             child: Container(
@@ -47,7 +40,7 @@ class TaskFormFold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    isOpen
+                    expanded
                         ? CupertinoIcons.chevron_down
                         : CupertinoIcons.chevron_forward,
                     size: 16,
@@ -79,7 +72,7 @@ class TaskFormFold extends StatelessWidget {
             ),
           ),
         ),
-        if (isOpen) ...[
+        if (expanded) ...[
           const SizedBox(height: AppSpacing.sm),
           _panel(context, child),
         ],

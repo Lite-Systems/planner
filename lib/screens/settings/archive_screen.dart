@@ -1,12 +1,13 @@
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_list_section.dart';
-import 'package:planner/core/widgets/app_navigation_bar.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:planner/core/widgets/app_ui.dart';
+import 'package:planner/screens/more/more_page.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/services/pdf_service.dart';
 import 'package:planner/core/utils/invoice_totals.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
+import 'package:planner/core/utils/form_route.dart';
 import 'package:planner/models/project.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/providers/project_provider.dart';
@@ -61,61 +62,43 @@ class TaskArchiveScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(middle: Text('taskArchive'.tr())),
-      child: SafeArea(
-        child: Consumer2<ProjectProvider, SettingsProvider>(
-          builder: (context, projects, settings, _) {
-            final archived = projects.archivedTasks();
-            if (archived.isEmpty) {
-              return Center(
-                child: AppEmptyState(
-                  icon: CupertinoIcons.archivebox,
-                  title: 'noArchivedTasks'.tr(),
-                ),
-              );
-            }
-
-            final grouped = <String, List<ProjectTask>>{};
-            for (final task in archived) {
-              grouped.putIfAbsent(task.projectId, () => []).add(task);
-            }
-            final groups = grouped.entries.toList();
-
-            return ListView.builder(
-              padding: const EdgeInsets.only(bottom: 24),
-              itemCount: groups.length,
-              itemBuilder: (context, i) {
-                final entry = groups[i];
-                return _ProjectArchiveSection(
-                  project:
-                      projects.projects
-                          .where((p) => p.id == entry.key)
-                          .firstOrNull ??
-                      Project(id: entry.key, name: entry.key, description: ''),
-                  tasks: entry.value,
-                  settings: settings,
-                  onPrint: (project, tasks) =>
-                      _print(context, project, tasks, share: false),
-                  onShare: (project, tasks) =>
-                      _print(context, project, tasks, share: true),
-                );
-              },
-            );
-          },
-        ),
-      ),
+    final projects = context.watch<ProjectProvider>();
+    final settings = context.watch<SettingsProvider>();
+    final grouped = <String, List<ProjectTask>>{};
+    for (final task in projects.archivedTasks()) {
+      grouped.putIfAbsent(task.projectId, () => []).add(task);
+    }
+    return MorePage(
+      title: 'taskArchive'.tr(),
+      showsAmounts: true,
+      child: grouped.isEmpty
+          ? Center(
+              child: AppEmptyState(
+                icon: CupertinoIcons.archivebox,
+                title: 'noArchivedTasks'.tr(),
+              ),
+            )
+          : null,
+      children: [
+        for (final MapEntry(key: id, value: tasks) in grouped.entries)
+          _ProjectArchiveSection(
+            project:
+                projects.projects.where((p) => p.id == id).firstOrNull ??
+                Project(id: id, name: id, description: ''),
+            tasks: tasks,
+            settings: settings,
+            onPrint: (project, tasks) =>
+                _print(context, project, tasks, share: false),
+            onShare: (project, tasks) =>
+                _print(context, project, tasks, share: true),
+          ),
+      ],
     );
   }
 }
 
+/// The finished and paid tasks of one project, with their invoice.
 class _ProjectArchiveSection extends StatelessWidget {
-  final Project project;
-  final List<ProjectTask> tasks;
-  final SettingsProvider settings;
-  final void Function(Project project, List<ProjectTask> tasks) onPrint;
-  final void Function(Project project, List<ProjectTask> tasks) onShare;
-
   const _ProjectArchiveSection({
     required this.project,
     required this.tasks,
@@ -123,6 +106,12 @@ class _ProjectArchiveSection extends StatelessWidget {
     required this.onPrint,
     required this.onShare,
   });
+
+  final Project project;
+  final List<ProjectTask> tasks;
+  final SettingsProvider settings;
+  final void Function(Project project, List<ProjectTask> tasks) onPrint;
+  final void Function(Project project, List<ProjectTask> tasks) onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -132,47 +121,45 @@ class _ProjectArchiveSection extends StatelessWidget {
       convert: settings.convert,
     );
     return AppListSection(
-      header: Text(project.name, style: AppText.cardTitle(context)),
-      footer: Text(
-        '${tasks.length} • ${settings.formatMoney(totals.cost, totals.currency)}',
-        style: AppText.caption(context),
+      title: project.name,
+      trailing: Text(
+        settings.formatMoney(totals.cost, totals.currency),
+        textDirection: TextDirection.ltr,
+        style: AppText.cardTitle(context),
       ),
       children: [
         for (final task in tasks)
-          CupertinoListTile(
-            title: Text(task.name),
-            subtitle: Text(settings.formatMoney(task.cost, task.currency)),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                Provider.of<ProjectProvider>(
-                  context,
-                  listen: false,
-                ).restoreArchivedTask(task);
-              },
-              child: Text('restoreTask'.tr()),
+          AppRow(
+            title: task.name,
+            subtitle: Text(
+              settings.formatMoney(task.cost, task.currency),
+              textDirection: TextDirection.ltr,
             ),
-            onTap: () {
-              Navigator.push(
-                context,
-                NoAnimationPageRoute(
-                  builder: (_) =>
-                      AddTaskScreen(projectId: project.id, task: task),
-                ),
-              );
-            },
+            trailing: AppTextButton(
+              label: 'restoreTask'.tr(),
+              onPressed: () =>
+                  context.read<ProjectProvider>().restoreArchivedTask(task),
+            ),
+            divider: false,
+            onTap: () => openForm<void>(
+              context,
+              AddTaskScreen(projectId: project.id, task: task),
+            ),
           ),
-        CupertinoListTile(
-          leading: const Icon(CupertinoIcons.printer, size: 20),
-          title: Text('printArchive'.tr()),
-          trailing: const CupertinoListTileChevron(),
-          onTap: () => onPrint(project, tasks),
-        ),
-        CupertinoListTile(
-          leading: const Icon(CupertinoIcons.share, size: 20),
-          title: Text('shareArchive'.tr()),
-          trailing: const CupertinoListTileChevron(),
-          onTap: () => onShare(project, tasks),
+        Wrap(
+          spacing: AppSpacing.xxl,
+          children: [
+            AppTextButton(
+              label: 'printArchive'.tr(),
+              icon: CupertinoIcons.printer,
+              onPressed: () => onPrint(project, tasks),
+            ),
+            AppTextButton(
+              label: 'shareArchive'.tr(),
+              icon: CupertinoIcons.share,
+              onPressed: () => onShare(project, tasks),
+            ),
+          ],
         ),
       ],
     );

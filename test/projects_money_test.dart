@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/models/payment_method.dart';
 import 'package:planner/models/project.dart';
@@ -23,12 +24,13 @@ import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/money/widgets/awaiting_payment.dart';
 import 'package:planner/screens/projects/screens/add_task_screen.dart';
 import 'package:planner/screens/projects/widgets/project_card.dart';
-import 'package:planner/screens/projects/widgets/project_line.dart';
+import 'package:planner/screens/projects/widgets/project_groups.dart';
 import 'package:planner/screens/settings/payment_methods_screen.dart';
 import 'package:planner/screens/settings/wallet_editor_screen.dart';
 import 'package:planner/screens/shell/app_shell.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:planner/core/widgets/app_alert.dart';
 
 const _captureKey = ValueKey('capture');
 const _captureDirectory = String.fromEnvironment('DASHBOARD_CAPTURE_DIR');
@@ -36,9 +38,16 @@ const _captureDirectory = String.fromEnvironment('DASHBOARD_CAPTURE_DIR');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    await (FontLoader('Almarai')
-          ..addFont(rootBundle.load('assets/fonts/Almarai-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/Almarai-Bold.ttf')))
+    await (FontLoader(AppText.family)
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'),
+          )
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'),
+          )
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+          ))
         .load();
     await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
@@ -56,21 +65,25 @@ void main() {
 
   test('projects go by end date, then undated, then archived', () {
     final projects = _Projects().projects;
-    String describe(ProjectLineEntry e) => e.heading ?? e.project!.id;
-    final byDate = projectLine(projects, byDate: true);
-    expect(byDate.map(describe), [
+    List<Object?> describe(List<ProjectGroup> groups) => [
+      for (final (:heading, :projects) in groups) ...[
+        ?heading,
+        for (final project in projects) project.id,
+      ],
+    ];
+    expect(describe(groupProjects(projects, byDate: true)), [
       'late', 'alpha', 'beta', 'nextYear', //
       'noEndDate', 'undatedA', 'undatedB', //
       'archived', 'old',
     ]);
-    final line = byDate.where((e) => e.onLine).toList();
-    expect(line, hasLength(4));
-    expect(line.first.first && line.last.last, isTrue);
 
-    final byName = projectLine(projects, byDate: false);
-    expect(byName.any((e) => e.onLine || e.heading != null), isFalse);
-    expect(byName.first.project!.name, 'Accounting app');
-    expect(projectLine(const [], byDate: true), isEmpty);
+    final byName = groupProjects(projects, byDate: false).single;
+    expect(byName.heading, isNull);
+    expect(byName.projects, hasLength(projects.length));
+    expect(byName.projects.first.name, 'Accounting app');
+    for (final byDate in [true, false]) {
+      expect(groupProjects(const [], byDate: byDate), isEmpty);
+    }
   });
 
   test('awaiting payment is finished, priced, unpaid work, oldest first', () {
@@ -143,7 +156,7 @@ void main() {
     await _open(tester, 'project-sort');
     // By name, "Accounting app" comes before the overdue project.
     expect(top('alpha'), lessThan(top('beta')));
-    expect(find.byType(ProjectStop), findsNothing);
+    expect(find.text('No end date'), findsNothing);
     await tester.enterText(find.byType(CupertinoSearchTextField), 'beta');
     await tester.pumpAndSettle();
     expect(find.byType(ProjectCard), findsOneWidget);
@@ -274,18 +287,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final width in [390.0, 768.0, 1280.0]) {
+    testWidgets('More shows its pages beside the menu at ${width.toInt()}', (
+      tester,
+    ) async {
+      await _pump(tester, width: width);
+      await _open(tester, 'nav-more');
+      final wallet = find.byKey(const ValueKey('wallet-row-bank'));
+      final back = find.byKey(const ValueKey('nav-back'));
+      final beside = width == 1280;
+      expect(wallet, beside ? findsOneWidget : findsNothing);
+      for (final (name, title) in [
+        ('categories', 'Categories'),
+        ('archive', 'Task Archive'),
+        ('settings', 'Settings'),
+        ('wallets', 'Wallets'),
+      ]) {
+        await _open(tester, 'more-$name');
+        final menu = find.byKey(const ValueKey('more-archive'));
+        expect(menu, beside ? findsOneWidget : findsNothing, reason: name);
+        expect(back, beside ? findsNothing : findsOneWidget, reason: name);
+        expect(find.text(title), findsWidgets);
+        // The menu and its page never both show it.
+        expect(
+          find.byKey(const ValueKey('app-privacy')).evaluate().length,
+          lessThanOrEqualTo(1),
+        );
+        expect(tester.takeException(), isNull, reason: name);
+        if (!beside) await _open(tester, 'nav-back');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('a wallet in use shows a notice that closes', (tester) async {
     await _pump(tester, width: 390);
     await _open(tester, 'nav-more');
     await _open(tester, 'more-wallets');
     await _open(tester, 'wallet-row-bank');
     await _open(tester, 'delete-wallet-bank');
-    await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Delete'));
+    await tester.tap(find.widgetWithText(AppAlertAction, 'Delete'));
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
-    await tester.tap(find.byType(CupertinoDialogAction));
+    expect(find.byType(AppAlert), findsOneWidget);
+    await tester.tap(find.byType(AppAlertAction));
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    expect(find.byType(AppAlert), findsNothing);
     expect(find.byType(WalletEditorScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -417,7 +463,10 @@ class _Projects extends ProjectProvider {
 
   void rename(String id, String name) {
     final index = projects.indexWhere((p) => p.id == id);
-    projects[index] = Project.fromMap({...projects[index].toMap(), 'name': name});
+    projects[index] = Project.fromMap({
+      ...projects[index].toMap(),
+      'name': name,
+    });
     notifyListeners();
   }
 

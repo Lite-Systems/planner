@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
@@ -16,11 +17,13 @@ import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/home/widgets/day_items.dart';
 import 'package:planner/screens/home/widgets/task_details.dart';
 import 'package:planner/screens/todos/todos_screen.dart';
+import 'package:planner/screens/todos/widgets/open_work.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   for (final (width, language, scale, dark) in [
+    (320.0, 'en', 1.6, false),
     (360.0, 'ar', 1.3, true),
     (1440.0, 'en', 1.0, false),
   ]) {
@@ -54,22 +57,15 @@ void main() {
     testWidgets('a tapped task opens its details at $label', (tester) async {
       await _pump(tester, width, language, scale, dark);
       final wide = width >= 1024;
-      expect(
-        find.byType(TaskDetailsPane),
-        wide ? findsOneWidget : findsNothing,
-      );
+      // Nothing chosen leaves room for the work that is left.
+      expect(_key('open-work'), wide ? findsOneWidget : findsNothing);
       expect(find.byType(TaskDetails), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: _key('todo-late'),
-          matching: find.byType(CupertinoListTileChevron),
-        ),
-      );
+      await tester.tap(_key('open-late'));
       await tester.pumpAndSettle();
       expect(find.byType(TaskDetails), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(TaskDetailsPane),
+          of: find.byType(TaskDetailsCard),
           matching: find.byType(TaskDetails),
         ),
         wide ? findsOneWidget : findsNothing,
@@ -82,6 +78,10 @@ void main() {
         expect(_key('todo-late'), findsNothing);
         expect(_key('todo-someday'), findsOneWidget);
         expect(find.byType(TaskDetails), findsOneWidget);
+        await tester.tap(_key('details-close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TaskDetails), findsNothing);
+        expect(_key('open-work'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
@@ -178,6 +178,56 @@ void main() {
       }
     });
 
+    // Phones show the edge of the next column, where the board also scrolls.
+    if (width < 600) {
+      testWidgets('board takes a card dropped while it scrolls at $label', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          final projects = await _pump(tester, width, language, scale, dark);
+          await tester.tap(_key('todo-view-board'));
+          await tester.pumpAndSettle();
+          final gesture = await tester.startGesture(
+            tester.getCenter(_key('board-task-late')),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          final edge = Offset(language == 'ar' ? 6 : width - 6, 500);
+          await gesture.moveTo(edge);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+          final next = tester.getRect(_key('board-inProgress'));
+          expect(next.contains(edge), isTrue);
+          await gesture.moveTo(edge + const Offset(0, 2));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(projects.moves, [('late', 'inProgress')]);
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      testWidgets('a card dropped outside the columns stays at $label', (
+        tester,
+      ) async {
+        final projects = await _pump(tester, width, language, scale, dark);
+        await tester.tap(_key('todo-view-board'));
+        await tester.pumpAndSettle();
+        final gesture = await tester.startGesture(
+          tester.getCenter(_key('board-task-late')),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await gesture.moveTo(tester.getCenter(_key('todo-search')));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(projects.moves, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('calendar lists the tapped day at $label', (tester) async {
       await _pump(tester, width, language, scale, dark);
       await tester.tap(_key('todo-view-calendar'));
@@ -190,10 +240,28 @@ void main() {
         await tester.tap(_key('calendar-previousMonth'));
         await tester.pumpAndSettle();
       }
+      await tester.ensureVisible(_key('calendar-day-${late.day}'));
+      await tester.pumpAndSettle();
       await tester.tap(_key('calendar-day-${late.day}'));
       await tester.pumpAndSettle();
       expect(_key('todo-late'), findsOneWidget);
       expect(_key('todo-now'), findsNothing);
+
+      // A day without tasks says so; only days to come offer to add one.
+      await tester.tap(_key('calendar-nextMonth'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_key('calendar-day-28'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('calendar-day-28'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DayTaskRow), findsNothing);
+      expect(find.text('noTasksOnDay'.tr()), findsOneWidget);
+      final chosen = DateTime(
+        late.year,
+        late.month + 1,
+        28,
+      ).isBefore(DateUtils.dateOnly(DateTime.now()));
+      expect(_key('calendar-add'), chosen ? findsNothing : findsOneWidget);
 
       // Undated tasks sit on their start day, and a search goes there.
       await tester.enterText(_key('todo-search'), 'someday');
@@ -209,6 +277,62 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('open work adds up the hours left by project, the most first', () {
+    final now = DateTime(2026, 5, 1, 12);
+    ProjectTask task(
+      String project,
+      double estimate, {
+      int spent = 0,
+      bool running = false,
+      String status = 'toDo',
+    }) => ProjectTask(
+      id: '$project$estimate$status',
+      projectId: project,
+      name: 'Task',
+      details: '',
+      attachments: const [],
+      startDate: now,
+      cost: 0,
+      status: status,
+      isCompleted: status == 'done',
+      estimatedTime: estimate,
+      timeSpentInSeconds: spent,
+      isTimerRunning: running,
+      lastStartTime: running ? now.subtract(const Duration(hours: 1)) : null,
+    );
+    final hours = openHours([
+      task('a', 3, spent: 3600),
+      task('a', 5, status: 'done'),
+      task('b', 4, spent: 3600, running: true),
+      task('b', 1.5),
+      task('b', 0), // No estimate.
+      task('c', 1, spent: 9000), // Over its estimate.
+    ], now);
+    expect(hours, [(projectId: 'b', hours: 3.5), (projectId: 'a', hours: 2.0)]);
+  });
+
+  testWidgets('screen readers get each control once, and as usable', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, 390, 'en', 1, false);
+    expect(
+      tester.getSemantics(_key('weekly-report')),
+      isSemantics(label: 'weeklyTasksReport'.tr(), isButton: true, tooltip: ''),
+    );
+    expect(
+      tester.getSemantics(_key('toggle-late')),
+      isSemantics(
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    semantics.dispose();
+  });
 
   testWidgets('unrelated provider changes do not rebuild the rows', (
     tester,

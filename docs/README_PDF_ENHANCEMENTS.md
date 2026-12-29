@@ -16,23 +16,22 @@ I've completely redesigned and enhanced your PDF service (`lib/core/services/pdf
 ### ✅ Enhanced Design
 1. **Professional Header**
    - Three-column layout (logo, project info, date)
-   - Orange accent border (#F08010)
+   - Ink teal accent border
    - Better spacing and hierarchy
 
 2. **Print-Friendly Colors**
-   - Light blue (#E3F2FD) instead of dark blue
-   - Light green (#E8F5E9) instead of dark green
+   - Light tints behind headings
    - Dark text on light backgrounds (better readability)
    - 50-60% ink savings compared to dark colors
 
 3. **Enhanced Project Summary**
    - Bordered container with rounded corners
-   - Orange accent bar for visual interest
+   - Ink teal accent bar
    - Currency integrated with amounts
    - Better table styling
 
 4. **Improved Task Cards**
-   - Color-coded badges for task types
+   - Badges for task types
    - Payment status indicators
    - Better subtask checkboxes
    - Enhanced spacing
@@ -146,18 +145,22 @@ Only 2 deprecation warnings in existing share functionality (not related to our 
 
 ## Color Palette
 
-| Element | Color | Hex | Usage |
-|---------|-------|-----|-------|
-| Brand Accent | Orange | #F08010 | Headers, borders, badges |
-| Table Header | Light Blue | #E3F2FD | Summary tables |
-| Payment Info | Light Green | #E8F5E9 | Payment tables |
-| Paid Status | Green | #4CAF50 | Payment badges |
-| Unpaid Status | Orange | #FF9800 | Payment badges |
-| Bug Badge | Red | #D32F2F | Task types |
-| Enhancement | Blue | #1976D2 | Task types |
-| Text Primary | Black | #000000 | Main content |
-| Text Secondary | Gray 700 | #616161 | Descriptions |
-| Borders | Gray 400 | #BDBDBD | Table borders |
+The colours follow the app's light theme. They live in `_Ink` in
+`lib/core/services/pdf_service.dart`.
+
+| Name | Hex | Usage |
+|---|---|---|
+| `teal` | #17565F | Header and footer lines, titles, table totals |
+| `tint` | #DCEBED | Summary table headings |
+| `panel`, `elevated` | #F1F6F6, #E3ECEE | Quiet fills, unpaid and type badges |
+| `text`, `muted` | #12292D, #526569 | Main text, labels and notes |
+| `outline`, `control` | #D9E4E5, #7B9196 | Table and card borders, empty checkboxes |
+| `success`, `successTint` | #1A754B, #E6F2EC | Paid tasks and finished subtasks |
+
+The font is IBM Plex Sans Arabic (Regular and SemiBold) in both languages. Two
+adjustments keep its Arabic readable: a little more space between words, because
+the `pdf` package ignores kerning, and shorter font lines, so that a page holds
+as much as before.
 
 ## Next Steps
 
@@ -169,8 +172,8 @@ Only 2 deprecation warnings in existing share functionality (not related to our 
 ## Optional Enhancements
 
 If you want to further customize:
-- Add company logo (replace `assets/images/logo.png`)
-- Change brand color (replace #F08010 throughout)
+- Use another logo (replace `assets/images/logo.png`)
+- Change the colours (`_Ink` in `pdf_service.dart`)
 - Add custom footer text
 - Add QR code for verification
 - Add digital signature support

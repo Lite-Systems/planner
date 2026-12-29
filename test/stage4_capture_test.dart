@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/models/project.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/models/sticky_note.dart';
@@ -33,9 +34,10 @@ void main() {
     if (_captureDirectory.isEmpty) return;
     Future<ByteData> file(String path) async =>
         ByteData.sublistView(await File(path).readAsBytes());
-    await (FontLoader('Almarai')
-          ..addFont(file('assets/fonts/Almarai-Regular.ttf'))
-          ..addFont(file('assets/fonts/Almarai-Bold.ttf')))
+    await (FontLoader(AppText.family)
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-SemiBold.ttf')))
         .load();
     await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
@@ -63,12 +65,7 @@ void main() {
     testWidgets('stage4 tasks $suffix', (tester) async {
       await _pump(tester, const TodosScreen(), width, language, dark);
       await _capture(tester, 'Tasks-list-$suffix');
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('todo-0')),
-          matching: find.byType(CupertinoListTileChevron),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('open-0')));
       await tester.pumpAndSettle();
       await _capture(tester, 'Tasks-details-$suffix');
       if (width < AppLayout.compactMax) {

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Divider;
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/widgets/app_pickers.dart';
 import 'package:planner/models/payment_method.dart';
 import 'package:planner/providers/wallet_provider.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +39,7 @@ class TaskFormPaymentSection extends StatelessWidget {
             children: [
               Text('isPaid'.tr(), style: AppText.body(context)),
               CupertinoSwitch(
-                activeTrackColor: AppColors.primary,
+                activeTrackColor: AppColors.primary(context),
                 value: isPaid,
                 onChanged: onPaidChanged,
               ),
@@ -50,7 +51,7 @@ class TaskFormPaymentSection extends StatelessWidget {
               child: Text(
                 paymentError!,
                 style: AppText.caption(context).copyWith(
-                  color: AppColors.primary,
+                  color: AppColors.danger(context),
                 ),
               ),
             ),
@@ -73,27 +74,16 @@ class TaskFormPaymentSection extends StatelessWidget {
                     CupertinoButton(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(44, 44),
-                      onPressed: () {
-                        showCupertinoModalPopup(
-                          useRootNavigator: false,
+                      onPressed: () async {
+                        final picked = await showAppPicker<String>(
                           context: context,
-                          builder: (context) => CupertinoActionSheet(
-                            title: Text('selectPaymentMethod'.tr()),
-                            actions: methods.map((m) {
-                              return CupertinoActionSheetAction(
-                                onPressed: () {
-                                  onMethodSelected(m.id);
-                                  Navigator.pop(context);
-                                },
-                                child: Text(m.name),
-                              );
-                            }).toList(),
-                            cancelButton: CupertinoActionSheetAction(
-                              onPressed: () => Navigator.pop(context),
-                              child: Text('cancel'.tr()),
-                            ),
-                          ),
+                          title: 'selectPaymentMethod'.tr(),
+                          options: [for (final m in methods) m.id],
+                          current: selectedPaymentMethodId,
+                          label: (id) =>
+                              methods.firstWhere((m) => m.id == id).name,
                         );
+                        if (picked is String) onMethodSelected(picked);
                       },
                       child: Text(
                         method?.name ?? 'select'.tr(),

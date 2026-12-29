@@ -1,12 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
 import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../providers/settings_provider.dart';
 import '../../core/services/biometric_service.dart';
+import '../../core/widgets/app_ui.dart';
 import '../shell/app_shell.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -65,58 +65,26 @@ class _AuthScreenState extends State<AuthScreen> {
           );
         }
 
-        return CupertinoPageScaffold(
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: AppLayout.constrain(
-                  Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: AppCard.container(context),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.lock_shield,
-                          size: 44,
-                          color: AppColors.primaryText(context),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'welcomeBack'.tr(),
-                          textAlign: TextAlign.center,
-                          style: AppText.display(context),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'pleaseAuthenticate'.tr(),
-                          textAlign: TextAlign.center,
-                          style: AppText.bodySecondary(context),
-                        ),
-                        const SizedBox(height: 28),
-                        if (_isLoading)
-                          const CupertinoActivityIndicator(radius: 12)
-                        else
-                          CupertinoButton.filled(
-                            color: AppColors.primary,
-                            foregroundColor: AppColors.onPrimary,
-                            onPressed: _checkAuth,
-                            child: Text(
-                              'unlock'.tr(),
-                              style: AppText.cardTitle(context).copyWith(
-                                color: AppColors.onPrimary,
-                              ),
-                            ),
-                          ),
-                      ],
+        return AppOpeningPage(
+          title: 'welcomeBack'.tr(),
+          message: 'pleaseAuthenticate'.tr(),
+          action: _isLoading
+              ? null
+              : SizedBox(
+                  width: double.infinity,
+                  child: CupertinoButton(
+                    color: AppColors.primary(context),
+                    foregroundColor: AppColors.onPrimary(context),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    onPressed: _checkAuth,
+                    child: Text(
+                      'unlock'.tr(),
+                      style: AppText.cardTitle(
+                        context,
+                      ).copyWith(color: AppColors.onPrimary(context)),
                     ),
                   ),
-                  maxWidth: 440,
                 ),
-              ),
-            ),
-          ),
         );
       },
     );

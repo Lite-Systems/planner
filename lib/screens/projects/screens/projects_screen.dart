@@ -1,43 +1,39 @@
-import 'package:planner/core/widgets/app_navigation_bar.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Tooltip;
-import 'package:planner/core/widgets/app_chips.dart';
-import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_layout.dart';
-import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/widgets/app_empty_state.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
 import 'package:provider/provider.dart';
-import 'package:easy_localization/easy_localization.dart';
-import '../../../providers/project_provider.dart';
+
+import '../../../core/utils/app_colors.dart';
+import '../../../core/utils/app_layout.dart';
+import '../../../core/utils/app_tokens.dart';
+import '../../../core/utils/no_animation_route.dart';
+import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_form.dart';
+import '../../../core/widgets/app_navigation_bar.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../models/project.dart';
-import '../widgets/project_dialog.dart';
+import '../../../providers/project_provider.dart';
+import '../../home/widgets/day_items.dart' show TaskActionButton;
+import '../widgets/deadline_line.dart';
 import '../widgets/project_card.dart';
-import '../widgets/project_line.dart';
+import '../widgets/project_dialog.dart';
+import '../widgets/project_groups.dart';
 import 'project_detail_screen.dart';
 
+/// Every project as a card, with the coming end dates above them where there
+/// is room.
 class ProjectsScreen extends StatefulWidget {
-  const ProjectsScreen({super.key, this.embedded = false});
-
-  final bool embedded;
+  const ProjectsScreen({super.key});
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
 }
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
-  late final TextEditingController _searchController;
-  final ScrollController _scrollController = ScrollController();
-  String? _selectedId;
-  String _searchQuery = '';
-  String _statusFilter = 'all';
+  final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+  String _status = 'active';
   bool _byDate = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController = TextEditingController();
-  }
 
   @override
   void dispose() {
@@ -46,267 +42,287 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     super.dispose();
   }
 
-  List<Project> _filteredProjects(List<Project> projects) {
-    final query = _searchQuery.trim().toLowerCase();
-    return projects.where((project) {
-      final matchesSearch =
-          query.isEmpty ||
-          project.name.toLowerCase().contains(query) ||
-          (project.customer?.toLowerCase().contains(query) ?? false) ||
-          project.description.toLowerCase().contains(query);
-      final matchesStatus =
-          _statusFilter == 'all' || project.status == _statusFilter;
-      return matchesSearch && matchesStatus;
-    }).toList();
+  static bool _hasStatus(Project project, String status) => switch (status) {
+    'archived' => project.status == 'archived',
+    'active' => project.status != 'archived',
+    _ => true,
+  };
+
+  List<Project> _filtered(List<Project> projects) {
+    final query = _searchController.text.trim().toLowerCase();
+    return [
+      for (final project in projects)
+        if (_hasStatus(project, _status) &&
+            (project.name.toLowerCase().contains(query) ||
+                (project.customer?.toLowerCase().contains(query) ?? false) ||
+                project.description.toLowerCase().contains(query)))
+          project,
+    ];
   }
 
-  bool get _hasFilters =>
-      _searchQuery.trim().isNotEmpty || _statusFilter != 'all';
-
-  void _clearFilters() {
+  void _showAll() => setState(() {
     _searchController.clear();
-    setState(() {
-      _searchQuery = '';
-      _statusFilter = 'all';
-    });
-  }
+    _status = 'all';
+  });
 
-  void _openProject(Project project) {
-    if (widget.embedded) {
-      setState(() => _selectedId = project.id);
-      return;
-    }
-    Navigator.push(
-      context,
-      NoAnimationPageRoute(
-        builder: (_) => ProjectDetailScreen(project: project),
-      ),
-    );
-  }
-
-  Widget _list(List<Project> all, List<Project> shown, {required bool split}) {
-    final Widget list;
-    if (shown.isEmpty) {
-      list = _hasFilters && all.isNotEmpty
-          ? AppEmptyState(
-              icon: CupertinoIcons.search,
-              title: 'noData'.tr(),
-              ctaLabel: 'clearFilters'.tr(),
-              onCta: _clearFilters,
-            )
-          : AppEmptyState(
-              icon: CupertinoIcons.briefcase,
-              title: 'noProjectsYet'.tr(),
-              subtitle: 'emptyProjectsSubtitle'.tr(),
-              ctaLabel: 'addProject'.tr(),
-              onCta: () => ProjectDialog.show(context),
-            );
-    } else {
-      final entries = projectLine(shown, byDate: _byDate);
-      list = ListView.builder(
-        controller: _scrollController,
-        primary: false,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        itemCount: entries.length,
-        itemBuilder: (context, index) => AppLayout.constrain(
-          _entry(context, entries[index]),
-          maxWidth: split ? double.infinity : 728,
-        ),
-      );
-    }
-    return Column(
-      children: [
-        if (split) _header(context),
-        AppLayout.constrain(
-          _filterBar(context, all),
-          maxWidth: split ? double.infinity : 760,
-        ),
-        Expanded(child: list),
-      ],
-    );
-  }
-
-  Widget _entry(BuildContext context, ProjectLineEntry entry) {
-    final project = entry.project;
-    if (project == null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 10),
-        child: Semantics(
-          header: true,
-          child: Text(
-            entry.heading!.tr(),
-            style: AppText.cardTitle(
-              context,
-            ).copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-      );
-    }
-    final card = ProjectCard(
-      project: project,
-      showDate: !entry.onLine,
-      selected: widget.embedded && _selectedId == project.id,
-      onTap: () => _openProject(project),
-    );
-    if (!entry.onLine) {
-      return Padding(padding: const EdgeInsets.only(bottom: 12), child: card);
-    }
-    return ProjectStop(
-      project: project,
-      first: entry.first,
-      last: entry.last,
-      child: card,
-    );
-  }
-
-  /// Always-visible search, status chips (with counts) and sort toggle.
-  Widget _filterBar(BuildContext context, List<Project> projects) {
-    int count(String status) => status == 'all'
-        ? projects.length
-        : projects.where((p) => p.status == status).length;
-    // Says what a tap changes to; the icon shows the current order.
-    final sortLabel = (_byDate ? 'sortByName' : 'sortByEndDate').tr();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: CupertinoSearchTextField(
-                  placeholder: 'searchProjects'.tr(),
-                  controller: _searchController,
-                  style: AppText.body(context),
-                  backgroundColor: AppColors.cardBackground(context),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Tooltip(
-                message: sortLabel,
-                child: CupertinoButton(
-                  key: const ValueKey('project-sort'),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(44, 44),
-                  onPressed: () => setState(() => _byDate = !_byDate),
-                  child: Icon(
-                    _byDate
-                        ? CupertinoIcons.calendar
-                        : CupertinoIcons.textformat_abc,
-                    size: 22,
-                    color: AppColors.primaryText(context),
-                    semanticLabel: sortLabel,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final (value, label) in [
-                ('all', 'allProjects'.tr()),
-                ('active', 'active'.tr()),
-                ('archived', 'archived'.tr()),
-              ])
-                AppFilterChip(
-                  key: ValueKey('project-status-$value'),
-                  label: '$label  ${count(value)}',
-                  selected: _statusFilter == value,
-                  onTap: () => setState(() => _statusFilter = value),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  AppNavigationBar _header(BuildContext context) => AppNavigationBar(
-    middle: Text('projects'.tr()),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(44, 44),
-          onPressed: () => ProjectDialog.show(context),
-          child: Icon(
-            CupertinoIcons.add,
-            size: 24,
-            semanticLabel: 'addProject'.tr(),
-          ),
-        ),
-        const AppPrivacyButton(),
-      ],
-    ),
+  void _open(Project project) => Navigator.push(
+    context,
+    NoAnimationPageRoute(builder: (_) => ProjectDetailScreen(project: project)),
   );
 
   @override
   Widget build(BuildContext context) {
-    final split = widget.embedded && AppLayout.of(context).isExpanded;
-    return CupertinoPageScaffold(
-      navigationBar: split ? null : _header(context),
-      child: SafeArea(
-        top: !split,
-        child: Builder(
-          builder: (context) {
-            // Task changes leave this list alone; each card follows its own.
-            final all = context.select<ProjectProvider, List<Project>>(
-              (p) => [...p.projects],
-            );
-            final shown = _filteredProjects(all);
-            if (split) {
-              final selected = shown
-                  .where((project) => project.id == _selectedId)
-                  .firstOrNull;
-              return Row(
-                children: [
-                  SizedBox(
-                    width: 420,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: BorderDirectional(
-                          end: BorderSide(
-                            color: AppColors.separator(context),
-                            width: 0.5,
-                          ),
-                        ),
-                      ),
-                      child: _list(all, shown, split: true),
-                    ),
+    // Task changes leave this page alone; each card follows its own.
+    final all = context.select<ProjectProvider, List<Project>>(
+      (p) => [...p.projects],
+    );
+    final groups = groupProjects(_filtered(all), byDate: _byDate);
+    final today = DateTime.now();
+    final ending = projectsEndingSoon(all, today);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = AppColumns(constraints.maxWidth);
+        final gutter = columns.gutter;
+        final compact = constraints.maxWidth < AppLayout.compactMax;
+        final width = constraints.maxWidth - gutter * 2;
+        Widget block(Widget child, {required double bottom}) => SliverPadding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, bottom),
+          sliver: SliverToBoxAdapter(child: child),
+        );
+        return CupertinoPageScaffold(
+          navigationBar: _header(gutter, compact: compact),
+          child: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              key: const PageStorageKey('projects-scroll'),
+              controller: _scrollController,
+              slivers: [
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                if (!compact && ending.isNotEmpty)
+                  block(
+                    DeadlineLine(projects: ending, today: today, onOpen: _open),
+                    bottom: 28,
                   ),
-                  Expanded(
-                    child: selected == null
-                        ? Column(
-                            children: [
-                              const AppNavigationBar(),
-                              Expanded(
-                                child: Center(
-                                  child: AppEmptyState(
-                                    icon: CupertinoIcons.square_list,
-                                    title: 'selectProject'.tr(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        : ProjectDetailScreen(
-                            key: ValueKey(selected.id),
-                            project: selected,
-                            embedded: true,
-                          ),
-                  ),
-                ],
-              );
-            }
-            return _list(all, shown, split: false);
-          },
+                if (all.isNotEmpty)
+                  block(_tools(all, width, compact: compact), bottom: 20),
+                if (groups.isEmpty)
+                  SliverToBoxAdapter(child: _empty(hasProjects: all.isNotEmpty))
+                else
+                  _grid(groups, gutter, width, compact: compact),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  AppNavigationBar _header(double gutter, {required bool compact}) =>
+      AppNavigationBar(
+        large: true,
+        inset: gutter,
+        middle: Text('projects'.tr()),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Wider pages have the button beside the search.
+            if (compact)
+              CupertinoButton(
+                key: const ValueKey('project-new'),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                onPressed: () => ProjectDialog.show(context),
+                child: Icon(
+                  CupertinoIcons.add,
+                  size: 24,
+                  semanticLabel: 'addProject'.tr(),
+                ),
+              ),
+            const AppPrivacyButton(),
+          ],
         ),
+      );
+
+  Widget _empty({required bool hasProjects}) => Padding(
+    padding: const EdgeInsets.only(top: 24),
+    child: hasProjects
+        ? AppEmptyState(
+            icon: CupertinoIcons.search,
+            title: 'noData'.tr(),
+            ctaLabel: 'clearFilters'.tr(),
+            onCta: _showAll,
+          )
+        : AppEmptyState(
+            icon: CupertinoIcons.folder,
+            title: 'noProjectsYet'.tr(),
+            subtitle: 'emptyProjectsSubtitle'.tr(),
+            ctaLabel: 'addProject'.tr(),
+            onCta: () => ProjectDialog.show(context),
+          ),
+  );
+
+  /// Which projects to show, the search, the order and a new project. They
+  /// stand on one line where they fit.
+  Widget _tools(List<Project> all, double width, {required bool compact}) {
+    final status = _statusControl(all);
+    final search = AppSearchField(
+      placeholder: 'searchProjects'.tr(),
+      controller: _searchController,
+      onChanged: (_) => setState(() {}),
+    );
+    final add = TaskActionButton(
+      buttonKey: const ValueKey('project-new'),
+      icon: CupertinoIcons.add,
+      label: 'addProject'.tr(),
+      background: AppColors.elevatedBackground(context),
+      foreground: AppColors.label.resolveFrom(context),
+      onTap: () => ProjectDialog.show(context),
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final addBeside = !compact && width >= scaler.scale(480);
+    if (width >= scaler.scale(700)) {
+      return Row(
+        children: [
+          status,
+          const SizedBox(width: 16),
+          Expanded(child: search),
+          const SizedBox(width: 4),
+          _sortButton(),
+          const SizedBox(width: 8),
+          add,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        status,
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: search),
+            const SizedBox(width: 4),
+            _sortButton(),
+            if (addBeside) ...[const SizedBox(width: 8), add],
+          ],
+        ),
+        if (!compact && !addBeside) ...[
+          const SizedBox(height: 12),
+          Align(alignment: AlignmentDirectional.centerStart, child: add),
+        ],
+      ],
+    );
+  }
+
+  Widget _statusControl(List<Project> all) => AppSegmented<String>(
+    groupValue: _status,
+    onValueChanged: (status) => setState(() => _status = status),
+    children: {
+      for (final (status, label) in const [
+        ('active', 'active'),
+        ('archived', 'archived'),
+        ('all', 'all'),
+      ])
+        status: Container(
+          key: ValueKey('project-status-$status'),
+          constraints: const BoxConstraints(minHeight: 40),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${label.tr()}  '
+              '${all.where((p) => _hasStatus(p, status)).length}',
+              style: AppText.body(context).copyWith(
+                fontWeight: _status == status ? FontWeight.w600 : null,
+                color: _status == status
+                    ? null
+                    : AppColors.secondaryLabel(context),
+              ),
+            ),
+          ),
+        ),
+    },
+  );
+
+  Widget _sortButton() {
+    // Says what a tap changes to; the icon shows the current order.
+    final label = (_byDate ? 'sortByName' : 'sortByEndDate').tr();
+    return Tooltip(
+      message: label,
+      // The button has the label.
+      excludeFromSemantics: true,
+      child: CupertinoButton(
+        key: const ValueKey('project-sort'),
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(44, 44),
+        onPressed: () => setState(() => _byDate = !_byDate),
+        child: Icon(
+          _byDate ? CupertinoIcons.calendar : CupertinoIcons.textformat_abc,
+          size: 22,
+          color: AppColors.primaryText(context),
+          semanticLabel: label,
+        ),
+      ),
+    );
+  }
+
+  Widget _grid(
+    List<ProjectGroup> groups,
+    double gutter,
+    double width, {
+    required bool compact,
+  }) {
+    final gap = AppDensity.space(context, compact ? 16 : 20, compact: 12);
+    // Large text needs wider cards, so fewer of them.
+    final least = MediaQuery.textScalerOf(context).scale(212);
+    final perRow = ((width + gap) / (least + gap)).floor().clamp(1, 6);
+    final cardWidth = (width - gap * (perRow - 1)) / perRow;
+    final rows = <Object>[
+      for (final (:heading, :projects) in groups) ...[
+        ?heading,
+        for (var i = 0; i < projects.length; i += perRow)
+          projects.skip(i).take(perRow).toList(),
+      ],
+    ];
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 40 - gap),
+      sliver: SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (context, index) {
+          final row = rows[index];
+          if (row is! List<Project>) {
+            return Padding(
+              padding: EdgeInsets.only(top: index == 0 ? 0 : 12, bottom: 12),
+              child: Semantics(
+                header: true,
+                child: Text('$row'.tr(), style: AppText.cardTitle(context)),
+              ),
+            );
+          }
+          return Padding(
+            padding: EdgeInsets.only(bottom: gap),
+            // Cards in a row are as tall as the tallest of them.
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: gap,
+                children: [
+                  for (var i = 0; i < perRow; i++)
+                    Expanded(
+                      child: i < row.length
+                          ? ProjectCard(
+                              project: row[i],
+                              width: cardWidth,
+                              onTap: () => _open(row[i]),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

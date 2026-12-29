@@ -8,6 +8,7 @@ import 'package:planner/models/project_member.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/widgets/app_alert.dart';
 
 class ProjectMembersSheet extends StatelessWidget {
   const ProjectMembersSheet({super.key, required this.projectId});
@@ -162,17 +163,17 @@ class _MemberFormSheetState extends State<_MemberFormSheet> {
     final ok = await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,
-      builder: (ctx) => CupertinoAlertDialog(
+      builder: (ctx) => AppAlert(
         title: Text('deleteMember'.tr()),
         content: Text(
           'deleteMemberConfirm'.tr(namedArgs: {'name': member.name}),
         ),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('cancel'.tr()),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('delete'.tr()),
@@ -266,19 +267,19 @@ class _MemberFormSheetState extends State<_MemberFormSheet> {
               child: Text(
                 'delete'.tr(),
                 style: AppText.body(context).copyWith(
-                  color: CupertinoColors.destructiveRed.resolveFrom(context),
+                  color: AppColors.danger(context),
                 ),
               ),
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
           CupertinoButton.filled(
-            color: AppColors.primary,
+            color: AppColors.primary(context),
             onPressed: _save,
             child: Text(
               'save'.tr(),
               style: AppText.cardTitle(context).copyWith(
-                color: AppColors.onPrimary,
+                color: AppColors.onPrimary(context),
               ),
             ),
           ),
@@ -305,7 +306,7 @@ class _Avatar extends StatelessWidget {
       child: Text(
         member.initials,
         style: AppText.micro(context).copyWith(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: Color(member.color),
         ),
       ),

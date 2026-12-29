@@ -97,9 +97,7 @@ void main() {
 
   test('paying for old work does not make it look finished today', () async {
     // Saved as done, so no finish time was ever recorded.
-    await provider.addTask(
-      task().copyWith(status: 'done', isCompleted: true),
-    );
+    await provider.addTask(task().copyWith(status: 'done', isCompleted: true));
     await provider.markTaskPaid('t', 'p', 'w1');
     expect(stored().isPaid, isTrue);
     expect(stored().timerEndAt, isNull);
@@ -180,5 +178,78 @@ void main() {
     final tasks = await db.getAllTasks();
     expect(tasks, hasLength(1201));
     expect(tasks.every((t) => t.assigneeIds.single == 'm'), isTrue);
+  });
+
+  test('undo puts a finished task back and its timer runs on', () async {
+    await provider.addTask(task(running: true, hourlyRate: 10));
+    final before = stored();
+    await provider.setTaskStatus(before, 'done');
+    expect(stored().isTimerRunning, isFalse);
+    expect(stored().timeSpentInSeconds, greaterThanOrEqualTo(3725 + 3600));
+    expect(stored().cost, isNot(before.cost));
+
+    await provider.undoFinish(before);
+    for (final after in [stored(), (await db.getTasks('p')).single]) {
+      expect(after.isDone, isFalse);
+      expect(after.status, before.status);
+      expect(after.isTimerRunning, isTrue);
+      expect(after.lastStartTime, before.lastStartTime);
+      expect(after.timeSpentInSeconds, before.timeSpentInSeconds);
+      expect(after.cost, before.cost);
+      expect(after.timerEndAt, isNull, reason: 'It was never finished.');
+    }
+  });
+
+  test('undo keeps what changed after finishing', () async {
+    await provider.addTask(task(hourlyRate: 10));
+    final before = stored();
+    await provider.setTaskStatus(before, 'done');
+    await provider.updateTask(stored().copyWith(name: 'Renamed'));
+    await provider.markTaskPaid('t', 'p', 'w1');
+    final paid = stored().cost;
+
+    await provider.undoFinish(before);
+    expect(stored().isDone, isFalse);
+    expect(stored().name, 'Renamed');
+    expect(stored().isPaid, isTrue);
+    expect(stored().cost, paid);
+    expect((await db.getIncomeByTaskId('t'))!.amount, paid);
+
+    // Reopened by hand already: nothing left to undo.
+    await provider.updateTask(stored().copyWith(status: 'inProgress'));
+    await provider.undoFinish(before);
+    expect(stored().status, 'inProgress');
+  });
+
+  test('a pause saves the price the meter was showing', () async {
+    await provider.addTask(task(running: true, hourlyRate: 37.5));
+    await provider.toggleTaskTimer('t', 'p');
+    final paused = stored();
+    expect(paused.cost, paused.earnedIn(paused.timeSpentInSeconds));
+    expect(paused.earnedIn(3600), 37.5);
+    expect(paused.earnedIn(100), 1.04);
+    expect(paused.earnsByTime, isTrue);
+    expect(paused.copyWith(isPaid: true).earnsByTime, isFalse);
+    expect(paused.copyWith(hourlyRate: 0).earnsByTime, isFalse);
+  });
+
+  test('quick subtask ticks are all kept', () async {
+    await provider.addTask(
+      task().copyWith(
+        subTasks: [
+          for (final title in ['a', 'b', 'c'])
+            {'title': title, 'isDone': false},
+        ],
+      ),
+    );
+    await Future.wait([
+      provider.setSubtaskDone('t', 'p', 0, true),
+      provider.setSubtaskDone('t', 'p', 2, true),
+      provider.setSubtaskDone('t', 'p', 9, true),
+    ]);
+    expect(
+      [for (final s in (await db.getTasks('p')).single.subTasks) s['isDone']],
+      [true, false, true],
+    );
   });
 }

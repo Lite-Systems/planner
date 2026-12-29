@@ -145,14 +145,16 @@ Future<void> _run() async {
     'BENCH window ${view.physicalSize.width / view.devicePixelRatio}x'
     '${view.physicalSize.height / view.devicePixelRatio}',
   );
+  // Finds the shell with read(): maybeOf() would subscribe the pages to it, and
+  // every switch would then rebuild them, which the app itself never does.
   for (var round = 1; round <= 3; round++) {
     await _measure('open-home#$round', () async {
       for (var i = 0; i < 8; i++) {
-        AppShellScope.maybeOf(
+        AppShellScope.read(
           _find((w) => w is HomeScreen),
         )!.goTo(AppSection.projects);
         await _pause(180);
-        AppShellScope.maybeOf(
+        AppShellScope.read(
           _find((w) => w is ProjectsScreen),
         )!.goTo(AppSection.home);
         await _pause(180);
@@ -180,14 +182,14 @@ Future<void> _run() async {
       }
     });
     void go(AppSection section) =>
-        AppShellScope.maybeOf(_find((w) => w is HomeScreen))!.goTo(section);
+        AppShellScope.read(_find((w) => w is HomeScreen))!.goTo(section);
     go(AppSection.projects);
     await _measure('scroll-projects#$round', () async {
       final list = _find((w) => w is ProjectsScreen);
       ScrollPosition? position;
       void visit(Element e) {
         final widget = e.widget;
-        if (position == null && widget is ListView) {
+        if (position == null && widget is CustomScrollView) {
           position = widget.controller?.position;
         }
         e.visitChildren(visit);

@@ -13,14 +13,14 @@ import 'package:planner/providers/expenses_provider.dart';
 import 'package:planner/providers/income_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
-import 'package:planner/screens/expenses/expenses_screen.dart';
-import 'package:planner/screens/expenses/widgets/expense_summary_chart.dart';
-import 'package:planner/screens/income/income_screen.dart';
+import 'package:planner/screens/expenses/expense_records.dart';
+import 'package:planner/screens/money/widgets/category_breakdown.dart';
+import 'package:planner/screens/income/income_records.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  for (final screen in [const IncomeScreen(), const ExpensesScreen()]) {
+  for (final screen in [const IncomeRecords(), const ExpenseRecords()]) {
     testWidgets(
       '${screen.runtimeType} builds and responds to settings changes',
       (tester) async {
@@ -35,7 +35,9 @@ void main() {
               ChangeNotifierProvider(create: (_) => ExpensesProvider()),
               ChangeNotifierProvider(create: (_) => WalletProvider()),
             ],
-            child: CupertinoApp(home: AppLayoutHost(child: screen)),
+            child: CupertinoApp(home: AppLayoutHost(
+                child: CustomScrollView(slivers: [screen]),
+              )),
           ),
         );
         await tester.pumpAndSettle();
@@ -47,7 +49,7 @@ void main() {
     );
   }
 
-  for (final screen in [const IncomeScreen(), const ExpensesScreen()]) {
+  for (final screen in [const IncomeRecords(), const ExpenseRecords()]) {
     testWidgets(
       '${screen.runtimeType} renders saved records on desktop',
       (tester) async {
@@ -86,7 +88,9 @@ void main() {
                   supportedLocales: context.supportedLocales,
                   localizationsDelegates: context.localizationDelegates,
                   scrollBehavior: const AppScrollBehavior(),
-                  home: AppLayoutHost(child: screen),
+                  home: AppLayoutHost(
+                child: CustomScrollView(slivers: [screen]),
+              ),
                 ),
               ),
             ),
@@ -95,13 +99,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Saved payment'), findsOneWidget);
-        if (screen is ExpensesScreen) {
-          final chart = tester.widget<ExpenseSummaryChart>(
-            find.byType(ExpenseSummaryChart),
+        if (screen is ExpenseRecords) {
+          final chart = tester.widget<CategoryBreakdown>(
+            find.byType(CategoryBreakdown),
           );
           expect(chart.currency, 'USD');
           expect(chart.total, closeTo(2, 0.001));
-          expect(chart.expensesByCategory, {'software': 2.0});
+          expect(chart.totals, {'software': 2.0});
         }
       },
       variant: const TargetPlatformVariant({

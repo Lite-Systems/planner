@@ -4,10 +4,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:planner/core/utils/app_colors.dart';
+import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/task_grouping.dart';
 import 'package:planner/core/widgets/app_pickers.dart';
-import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/screens/home/widgets/day_items.dart';
 
@@ -17,11 +17,15 @@ class TaskBoard extends StatefulWidget {
   const TaskBoard({
     super.key,
     required this.tasks,
+    required this.gutter,
     required this.onOpen,
     required this.onMove,
   });
 
   final List<ProjectTask> tasks;
+
+  /// The page's space at its sides, which the columns scroll through.
+  final double gutter;
   final ValueChanged<ProjectTask> onOpen;
   final void Function(ProjectTask task, String status) onMove;
 
@@ -32,48 +36,82 @@ class TaskBoard extends StatefulWidget {
 }
 
 class _TaskBoardState extends State<TaskBoard> {
-  static const _minColumnWidth = 240.0;
-  static const _gap = 12.0;
+  static const _minColumnWidth = 190.0;
+  static const _gap = 16.0;
 
   final _columnsKey = GlobalKey();
+  final _columnKeys = {
+    for (final status in TaskBoard.statuses) status: GlobalKey(),
+  };
   EdgeDraggingAutoScroller? _scroller;
-  Rect? _dragRect;
+
+  /// Where the finger is while it carries a card.
+  Offset? _pointer;
+
+  /// The column that a card would drop into now.
+  final _target = ValueNotifier<String?>(null);
 
   @override
   void dispose() {
     _scroller?.stopAutoScroll();
+    _target.dispose();
     super.dispose();
   }
 
+  /// The column under the finger. Not a [DragTarget], which finds nothing
+  /// while the board scrolls to a column by itself.
+  String? _columnAtPointer() {
+    final pointer = _pointer;
+    final columns = _columnsKey.currentContext;
+    if (pointer == null || columns == null) return null;
+    bool covers(BuildContext? context) {
+      final box = context?.findRenderObject() as RenderBox?;
+      return box != null && box.size.contains(box.globalToLocal(pointer));
+    }
+
+    if (!covers(Scrollable.of(columns).context)) return null;
+    for (final MapEntry(key: status, value: key) in _columnKeys.entries) {
+      if (covers(key.currentContext)) return status;
+    }
+    return null;
+  }
+
   /// Brings off-screen columns into view while a card is held near the edge.
-  void _onDragUpdate(DragUpdateDetails details) {
+  void _onDragUpdate(ProjectTask task, DragUpdateDetails details) {
     final columns = _columnsKey.currentContext;
     if (columns == null) return;
-    _dragRect = Rect.fromCenter(
-      center: details.globalPosition,
-      width: 96,
-      height: 1,
-    );
+    _pointer = details.globalPosition;
     final scrollable = Scrollable.of(columns);
     if (_scroller?.scrollable != scrollable) {
       _scroller?.stopAutoScroll();
       _scroller = EdgeDraggingAutoScroller(
         scrollable,
         velocityScalar: 20,
-        onScrollViewScrolled: _autoScroll,
+        onScrollViewScrolled: () => _follow(task),
       );
     }
-    _autoScroll();
+    _follow(task);
   }
 
-  void _autoScroll() {
-    final rect = _dragRect;
-    if (rect != null) _scroller?.startAutoScrollIfNecessary(rect);
+  void _follow(ProjectTask task) {
+    final pointer = _pointer;
+    if (pointer == null) return;
+    final column = _columnAtPointer();
+    _target.value = column == taskStatusKey(task) ? null : column;
+    _scroller?.startAutoScrollIfNecessary(
+      Rect.fromCenter(center: pointer, width: 96, height: 1),
+    );
   }
 
-  void _onDragEnd() {
-    _dragRect = null;
+  void _onDragEnd(ProjectTask task) {
+    final column = _columnAtPointer();
+    _pointer = null;
+    _target.value = null;
     _scroller?.stopAutoScroll();
+    _scroller = null;
+    if (column != null && column != taskStatusKey(task)) {
+      widget.onMove(task, column);
+    }
   }
 
   @override
@@ -81,16 +119,17 @@ class _TaskBoardState extends State<TaskBoard> {
     final now = DateTime.now();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final available = constraints.maxWidth - 32;
+        final available = constraints.maxWidth - widget.gutter * 2;
         final fitted = (available - _gap * 2) / 3;
         // Phones show most of one column and the edge of the next.
-        final width = fitted >= _minColumnWidth
+        final width =
+            fitted >= MediaQuery.textScalerOf(context).scale(_minColumnWidth)
             ? fitted
             : math.min(300.0, available * 0.86);
         return SingleChildScrollView(
           key: const ValueKey('task-board'),
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: EdgeInsets.fromLTRB(widget.gutter, 0, widget.gutter, 20),
           child: Row(
             key: _columnsKey,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,9 +137,12 @@ class _TaskBoardState extends State<TaskBoard> {
             children: [
               for (final status in TaskBoard.statuses)
                 SizedBox(
+                  key: _columnKeys[status],
                   width: width,
                   child: _BoardColumn(
+                    key: ValueKey('board-$status'),
                     status: status,
+                    target: _target,
                     tasks: groupTasks(
                       widget.tasks.where((t) => taskStatusKey(t) == status),
                       now,
@@ -121,7 +163,9 @@ class _TaskBoardState extends State<TaskBoard> {
 
 class _BoardColumn extends StatelessWidget {
   const _BoardColumn({
+    super.key,
     required this.status,
+    required this.target,
     required this.tasks,
     required this.onOpen,
     required this.onMove,
@@ -130,44 +174,45 @@ class _BoardColumn extends StatelessWidget {
   });
 
   final String status;
+
+  /// The column that a carried card would drop into.
+  final ValueListenable<String?> target;
   final List<ProjectTask> tasks;
   final ValueChanged<ProjectTask> onOpen;
   final void Function(ProjectTask task, String status) onMove;
-  final DragUpdateCallback onDragUpdate;
-  final VoidCallback onDragEnd;
+  final void Function(ProjectTask task, DragUpdateDetails details) onDragUpdate;
+  final ValueChanged<ProjectTask> onDragEnd;
 
   @override
   Widget build(BuildContext context) {
-    final color = taskStatusColor(status);
-    return DragTarget<ProjectTask>(
-      key: ValueKey('board-$status'),
-      onWillAcceptWithDetails: (details) =>
-          taskStatusKey(details.data) != status,
-      onAcceptWithDetails: (details) => onMove(details.data, status),
-      builder: (context, candidates, _) => AnimatedContainer(
+    return ValueListenableBuilder<String?>(
+      valueListenable: target,
+      builder: (context, target, child) => AnimatedContainer(
         duration: AppMotion.of(context, const Duration(milliseconds: 150)),
         decoration: BoxDecoration(
-          color: candidates.isEmpty
-              ? AppColors.elevatedBackground(context)
-              : Color.alphaBlend(
-                  color.withValues(alpha: 0.12),
-                  AppColors.elevatedBackground(context),
-                ),
+          color: target == status
+              ? AppColors.selected(context)
+              : AppColors.cardBackground(context),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: candidates.isEmpty
-                ? AppColors.elevatedBackground(context)
-                : color,
+            width: 2,
+            color: AppColors.primary(
+              context,
+            ).withValues(alpha: target == status ? 1 : 0),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: Row(
-                children: [
-                  Expanded(
+        child: child,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
                     child: Text(
                       status.tr(),
                       maxLines: 1,
@@ -175,31 +220,36 @@ class _BoardColumn extends StatelessWidget {
                       style: AppText.cardTitle(context),
                     ),
                   ),
-                  AppBadge(label: '${tasks.length}', color: color),
-                ],
-              ),
+                ),
+                Text(
+                  '${tasks.length}',
+                  style: AppText.body(
+                    context,
+                  ).copyWith(color: AppColors.secondaryLabel(context)),
+                ),
+              ],
             ),
-            Expanded(
-              child: tasks.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'boardColumnEmpty'.tr(),
-                          textAlign: TextAlign.center,
-                          style: AppText.caption(context),
-                        ),
+          ),
+          Expanded(
+            child: tasks.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'boardColumnEmpty'.tr(),
+                        textAlign: TextAlign.center,
+                        style: AppText.bodySecondary(context),
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                      itemCount: tasks.length,
-                      itemBuilder: (context, index) =>
-                          _draggable(context, tasks[index]),
                     ),
-            ),
-          ],
-        ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, index) =>
+                        _draggable(context, tasks[index]),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -227,8 +277,8 @@ class _BoardColumn extends StatelessWidget {
         dragAnchorStrategy: _centerAnchor,
         feedback: feedback,
         childWhenDragging: placeholder,
-        onDragUpdate: onDragUpdate,
-        onDragEnd: (_) => onDragEnd(),
+        onDragUpdate: (details) => onDragUpdate(task, details),
+        onDragEnd: (_) => onDragEnd(task),
         child: card,
       ),
       _ => LongPressDraggable<ProjectTask>(
@@ -237,8 +287,8 @@ class _BoardColumn extends StatelessWidget {
         dragAnchorStrategy: _centerAnchor,
         feedback: feedback,
         childWhenDragging: placeholder,
-        onDragUpdate: onDragUpdate,
-        onDragEnd: (_) => onDragEnd(),
+        onDragUpdate: (details) => onDragUpdate(task, details),
+        onDragEnd: (_) => onDragEnd(task),
         child: card,
       ),
     };
@@ -271,43 +321,81 @@ class _BoardCard extends StatelessWidget {
   final VoidCallback? onMove;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-    decoration: BoxDecoration(
-      color: AppColors.cardBackground(context),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: CupertinoButton(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 0, 12),
-            minimumSize: const Size(44, 56),
+  Widget build(BuildContext context) {
+    final due = taskDueText(context, task);
+    final small = AppText.bodySecondary(context);
+    final action = small.copyWith(
+      fontWeight: FontWeight.w600,
+      color: AppColors.primaryText(context),
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundColor(context),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CupertinoButton(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              AppDensity.space(context, 12, compact: 6),
+              12,
+              AppDensity.space(context, 2, compact: 0),
+            ),
+            minimumSize: Size(44, AppDensity.space(context, 48, compact: 44)),
             onPressed: onTap,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TaskRowText(
-                task: task,
-                showDueDate: !task.isDone,
-                showProgress: true,
-              ),
+              child: TaskRowText(task: task, showFigures: true),
             ),
           ),
-        ),
-        CupertinoButton(
-          key: ValueKey('board-move-${task.id}'),
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(44, 44),
-          onPressed: onMove,
-          child: Icon(
-            CupertinoIcons.arrow_right_arrow_left,
-            size: 16,
-            color: AppColors.secondaryLabel(context),
-            semanticLabel: 'moveTo'.tr(),
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: 12,
+              bottom: AppDensity.space(context, 4, compact: 0),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    due ?? '',
+                    style: isTaskOverdue(task, DateTime.now())
+                        ? small.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.danger(context),
+                          )
+                        : small,
+                  ),
+                ),
+                CupertinoButton(
+                  key: ValueKey('board-move-${task.id}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  minimumSize: const Size(44, 44),
+                  onPressed: onMove,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Text(
+                        'moveTo'.tr(),
+                        semanticsLabel: '${'moveTo'.tr()}: ${task.name}',
+                        style: action,
+                      ),
+                      Icon(
+                        CupertinoIcons.chevron_down,
+                        size: 12,
+                        color: action.color,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

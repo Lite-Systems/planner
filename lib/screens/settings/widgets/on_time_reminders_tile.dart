@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/services/morning_brief_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/utils/app_colors.dart';
+import '../../../core/widgets/app_list_section.dart';
 import '../../../providers/project_provider.dart';
 
 /// Opens Android's "Alarms & reminders" setting. Without it Android may
@@ -49,24 +50,14 @@ class _OnTimeRemindersTileState extends State<OnTimeRemindersTile> {
   }
 
   @override
-  Widget build(BuildContext context) => CupertinoListTile(
-    leading: const Icon(
-      CupertinoIcons.alarm_fill,
-      color: CupertinoColors.systemRed,
-    ),
-    title: Text('onTimeReminders'.tr()),
-    subtitle: Text(
-      (_allowed == true ? 'onTimeRemindersOn' : 'onTimeRemindersOff').tr(),
-      maxLines: 3,
-    ),
-    trailing: switch (_allowed) {
-      null => null,
-      true => const Icon(
-        CupertinoIcons.checkmark_alt,
-        color: AppColors.success,
-      ),
-      false => const CupertinoListTileChevron(),
-    },
+  Widget build(BuildContext context) => AppOptionRow(
+    title: 'onTimeReminders'.tr(),
+    subtitle: (_allowed == true ? 'onTimeRemindersOn' : 'onTimeRemindersOff')
+        .tr(),
+    icon: CupertinoIcons.alarm,
+    trailing: _allowed == true
+        ? Icon(CupertinoIcons.checkmark_alt, color: AppColors.success(context))
+        : null,
     onTap: _allowed == false
         ? () => unawaited(NotificationService().requestExactPermission())
         : null,

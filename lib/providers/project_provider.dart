@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../core/utils/project_colors.dart';
 import '../models/project.dart';
 import '../models/project_member.dart';
 import '../models/project_task.dart';
@@ -12,6 +13,7 @@ class ProjectProvider with ChangeNotifier {
   List<Project> _projects = [];
   final Map<String, List<ProjectTask>> _tasks = {}; // projectId -> tasks
   final Map<String, List<ProjectMember>> _members = {}; // projectId -> members
+  Map<String, int> _colors = {}; // projectId -> chosen colour
 
   /// Cached task aggregates, refreshed from SQL once per mutation so summary
   /// widgets never re-scan the task list on every build.
@@ -30,6 +32,22 @@ class ProjectProvider with ChangeNotifier {
 
   List<ProjectMember> getMembers(String projectId) {
     return _members[projectId] ?? [];
+  }
+
+  /// The index in [ProjectColors.hues] of the project's chosen colour, or its
+  /// automatic one.
+  int projectColor(String projectId) {
+    final chosen = _colors[projectId];
+    return chosen != null && chosen >= 0 && chosen < ProjectColors.hues.length
+        ? chosen
+        : ProjectColors.automatic(projectId);
+  }
+
+  Future<void> setProjectColor(String projectId, int color) async {
+    if (_colors[projectId] == color) return;
+    await DatabaseHelper.instance.setProjectColor(projectId, color);
+    _colors[projectId] = color;
+    notifyListeners();
   }
 
   List<ProjectTask> activeTasks(String projectId) {
@@ -119,6 +137,7 @@ class ProjectProvider with ChangeNotifier {
   Future<void> loadData() async {
     try {
       _projects = await DatabaseHelper.instance.getProjects();
+      _colors = await DatabaseHelper.instance.getProjectColors();
       final allTasks = await DatabaseHelper.instance.getAllTasks();
       _tasks.clear();
       for (var task in allTasks) {
@@ -183,6 +202,7 @@ class ProjectProvider with ChangeNotifier {
     _projects.removeWhere((p) => p.id == id);
     _tasks.remove(id);
     _members.remove(id);
+    _colors.remove(id);
     await _refreshStats();
     notifyListeners();
   }
@@ -307,6 +327,64 @@ class ProjectProvider with ChangeNotifier {
     );
   }
 
+  /// Takes back finishing a task: its status, time and cost return to what they
+  /// were in [before], and a timer that was running goes on as if it had never
+  /// stopped. Anything else that changed since then stays.
+  Future<void> undoFinish(ProjectTask before) async {
+    final current = getTasks(
+      before.projectId,
+    ).where((t) => t.id == before.id).firstOrNull;
+    if (current == null || !current.isDone) return;
+    // Through maps, because copyWith cannot clear a date.
+    final old = before.toMap();
+    await updateTask(
+      ProjectTask.fromMap({
+        ...current.toMap(),
+        for (final field in [
+          'status',
+          'isCompleted',
+          'timeSpentInSeconds',
+          'isTimerRunning',
+          'lastStartTime',
+          'timerStartAt',
+          'timerEndAt',
+          // A payment received meanwhile was for the finished price.
+          if (current.isPaid == before.isPaid) 'cost',
+        ])
+          field: old[field],
+      }, assigneeIds: current.assigneeIds),
+    );
+  }
+
+  Future<void> _subtaskWrites = Future.value();
+
+  /// Ticks or clears one subtask. Quick ticks are saved one after another, so
+  /// none of them starts from a version that misses the one before.
+  Future<void> setSubtaskDone(
+    String taskId,
+    String projectId,
+    int index,
+    bool done,
+  ) {
+    final write = _subtaskWrites.then((_) async {
+      final task = getTasks(
+        projectId,
+      ).where((t) => t.id == taskId).firstOrNull;
+      if (task == null || index >= task.subTasks.length) return;
+      await updateTask(
+        task.copyWith(
+          subTasks: [
+            for (final (i, item) in task.subTasks.indexed)
+              i == index ? {...item, 'isDone': done} : item,
+          ],
+        ),
+      );
+    });
+    // A failed save must not block the next one.
+    _subtaskWrites = write.catchError((_) {});
+    return write;
+  }
+
   /// Records that [walletId] received the payment. Saving the paid task creates
   /// its income; a task that is already paid stays as it is.
   Future<void> markTaskPaid(
@@ -317,6 +395,23 @@ class ProjectProvider with ChangeNotifier {
     final task = getTasks(projectId).where((t) => t.id == taskId).firstOrNull;
     if (task == null || task.isPaid) return;
     await updateTask(task.copyWith(isPaid: true, paymentMethodId: walletId));
+  }
+
+  /// Takes back [markTaskPaid]: the task is unpaid again, as it was in
+  /// [before], and saving it removes the income it created.
+  Future<void> undoPaid(ProjectTask before) async {
+    final current = getTasks(
+      before.projectId,
+    ).where((t) => t.id == before.id).firstOrNull;
+    if (current == null || !current.isPaid) return;
+    // Through maps, because copyWith cannot clear the wallet.
+    await updateTask(
+      ProjectTask.fromMap({
+        ...current.toMap(),
+        'isPaid': 0,
+        'paymentMethodId': before.paymentMethodId,
+      }, assigneeIds: current.assigneeIds),
+    );
   }
 
   Future<void> deleteTask(String id, String projectId) async {
@@ -392,14 +487,9 @@ class ProjectProvider with ChangeNotifier {
   ProjectTask _stopTimer(ProjectTask task, DateTime now) {
     final elapsed = now.difference(task.lastStartTime ?? now).inSeconds;
     final timeSpent = task.timeSpentInSeconds + elapsed;
-    final cost = task.hourlyRate > 0 && !task.isPaid
-        ? double.parse(
-            ((timeSpent / 3600.0) * task.hourlyRate).toStringAsFixed(2),
-          )
-        : task.cost;
     return task.copyWith(
       timeSpentInSeconds: timeSpent,
-      cost: cost,
+      cost: task.earnsByTime ? task.earnedIn(timeSpent) : task.cost,
       isTimerRunning: false,
       timerEndAt: now,
     );

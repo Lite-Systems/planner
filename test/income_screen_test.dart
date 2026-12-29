@@ -13,9 +13,11 @@ import 'package:planner/models/project_task.dart';
 import 'package:planner/providers/income_provider.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
-import 'package:planner/screens/income/income_screen.dart';
+import 'package:planner/providers/wallet_provider.dart';
+import 'package:planner/screens/income/income_records.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:planner/core/widgets/app_alert.dart';
 
 void main() {
   for (final (width, language, scale) in [
@@ -52,9 +54,9 @@ void main() {
 
   testWidgets('deleting plain income asks first', (tester) async {
     final (income, projects) = await _pump(tester, 1280, 'en', 1);
-    await _delete(tester, 'Hosting', confirm: false);
+    await _delete(tester, 'hosting', confirm: false);
     expect(income.deleted, isEmpty);
-    await _delete(tester, 'Hosting', confirm: true);
+    await _delete(tester, 'hosting', confirm: true);
     expect(income.deleted, ['hosting']);
     expect(projects.updated, isEmpty);
   });
@@ -63,7 +65,7 @@ void main() {
     tester,
   ) async {
     final (income, projects) = await _pump(tester, 1280, 'en', 1);
-    await _delete(tester, 'Website', confirm: true, expectText: 'Build site');
+    await _delete(tester, 'site', confirm: true, expectText: 'Build site');
     expect(income.deleted, isEmpty);
     expect(projects.updated.single.id, 'task');
     expect(projects.updated.single.isPaid, isFalse);
@@ -79,24 +81,17 @@ Future<void> _tap(WidgetTester tester, Key key) async {
 
 Future<void> _delete(
   WidgetTester tester,
-  String title, {
+  String id, {
   required bool confirm,
   String? expectText,
 }) async {
-  final row = find.ancestor(of: find.text(title), matching: find.byType(Row));
-  await tester.tap(
-    find.descendant(
-      of: row.first,
-      matching: find.byIcon(CupertinoIcons.delete),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await _tap(tester, ValueKey('delete-income-$id'));
   if (expectText != null) {
     expect(find.textContaining(expectText), findsOneWidget);
   }
   await tester.tap(find.text(confirm ? 'Delete' : 'Cancel'));
   await tester.pumpAndSettle();
-  expect(find.byType(CupertinoAlertDialog), findsNothing);
+  expect(find.byType(AppAlert), findsNothing);
 }
 
 Future<(_Incomes, _Projects)> _pump(
@@ -121,6 +116,7 @@ Future<(_Incomes, _Projects)> _pump(
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider<IncomeProvider>.value(value: income),
         ChangeNotifierProvider<ProjectProvider>.value(value: projects),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
       ],
       child: EasyLocalization(
         supportedLocales: const [Locale('ar'), Locale('en')],
@@ -140,7 +136,9 @@ Future<(_Incomes, _Projects)> _pump(
               ).copyWith(textScaler: TextScaler.linear(scale)),
               child: AppLayoutHost(child: child!),
             ),
-            home: const IncomeScreen(),
+            home: const CupertinoPageScaffold(
+              child: CustomScrollView(slivers: [IncomeRecords()]),
+            ),
           ),
         ),
       ),

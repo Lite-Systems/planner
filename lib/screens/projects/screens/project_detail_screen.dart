@@ -1,4 +1,6 @@
+import 'package:planner/core/widgets/app_search_field.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
+import 'package:planner/core/widgets/app_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Tooltip;
 import 'package:planner/core/utils/app_colors.dart';
@@ -6,35 +8,34 @@ import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
+import 'package:planner/core/widgets/app_ui.dart';
+import 'package:planner/core/utils/form_route.dart';
 
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../providers/project_provider.dart';
+import '../../home/widgets/day_items.dart';
+import '../../home/widgets/task_details.dart';
 import '../../../models/project.dart';
 import '../../../models/project_member.dart';
 
 import 'add_task_screen.dart';
-import '../widgets/task_card.dart';
 import '../../../core/services/pdf_service.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../models/project_task.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/project_header.dart';
 import '../widgets/project_members_sheet.dart';
+import '../widgets/project_side.dart';
 import '../widgets/voice_task_sheet.dart';
+import '../../../core/widgets/app_alert.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   final Project project;
-  final bool embedded;
 
-  const ProjectDetailScreen({
-    super.key,
-    required this.project,
-    this.embedded = false,
-  });
+  const ProjectDetailScreen({super.key, required this.project});
 
   @override
   State<ProjectDetailScreen> createState() => _ProjectDetailScreenState();
@@ -50,6 +51,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   String _selectedMemberId = 'all';
   String _selectedPayment = 'all';
   bool _filtersExpanded = false;
+
+  /// The task whose details take the place of the side column.
+  String? _shownTaskId;
 
   @override
   void initState() {
@@ -76,6 +80,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     if (oldWidget.project.id == widget.project.id) return;
     _isSelectionMode = false;
     _selectedTaskIds.clear();
+    _shownTaskId = null;
     _searchController.clear();
     _selectedType = 'all';
     _selectedStatus = 'all';
@@ -100,7 +105,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
         useRootNavigator: false,
         context: context,
         barrierDismissible: false,
-        builder: (_) => const CupertinoAlertDialog(
+        builder: (_) => const AppAlert(
           content: Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(child: CupertinoActivityIndicator()),
@@ -176,11 +181,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       showCupertinoDialog(
         useRootNavigator: false,
         context: context,
-        builder: (context) => CupertinoAlertDialog(
+        builder: (context) => AppAlert(
           title: Text('archiveTasks'.tr()),
           content: Text('onlyCompletedPaidCanArchive'.tr()),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               child: Text('ok'.tr()),
               onPressed: () => Navigator.pop(context),
             ),
@@ -193,17 +198,17 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     showCupertinoDialog(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoAlertDialog(
+      builder: (context) => AppAlert(
         title: Text('archiveTasks'.tr()),
         content: Text(
           'archiveTasksConfirm'.tr(namedArgs: {'count': '$eligible'}),
         ),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             child: Text('cancel'.tr()),
             onPressed: () => Navigator.pop(context),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             child: Text('archiveAction'.tr()),
             onPressed: () {
               provider.archiveTasks(widget.project.id, ids: ids);
@@ -225,15 +230,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     showCupertinoDialog(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoAlertDialog(
+      builder: (context) => AppAlert(
         title: Text('deleteProject'.tr()),
         content: Text('deleteProjectConfirm'.tr()),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             child: Text('cancel'.tr()),
             onPressed: () => Navigator.pop(context),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             child: Text('delete'.tr()),
             onPressed: () {
@@ -242,7 +247,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 listen: false,
               ).deleteProject(widget.project.id);
               Navigator.pop(context); // Close dialog
-              if (!widget.embedded && Navigator.of(context).canPop()) {
+              if (Navigator.of(context).canPop()) {
                 Navigator.pop(context);
               }
             },
@@ -274,20 +279,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget _buildFilters(List<ProjectMember> members) => Column(
     children: [
       Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm,
-        ),
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: Row(
           children: [
             Expanded(
-              child: CupertinoSearchTextField(
+              child: AppSearchField(
                 key: const ValueKey('project-task-search'),
                 controller: _searchController,
                 placeholder: 'searchTasks'.tr(),
-                style: AppText.body(context),
-                backgroundColor: AppColors.cardBackground(context),
-                borderRadius: BorderRadius.circular(AppRadius.md),
                 onTap: () {
                   if (_filtersExpanded) {
                     setState(() => _filtersExpanded = false);
@@ -300,24 +299,19 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             CupertinoButton(
               key: const ValueKey('project-task-filters'),
               padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 36),
+              minimumSize: const Size(44, 44),
               onPressed: () {
                 FocusScope.of(context).unfocus();
                 setState(() => _filtersExpanded = !_filtersExpanded);
               },
               child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: _filtersExpanded || _hasFilters
-                      ? AppColors.primary.withValues(alpha: 0.12)
+                      ? AppColors.selected(context)
                       : AppColors.cardBackground(context),
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: _filtersExpanded || _hasFilters
-                        ? AppColors.primary.withValues(alpha: 0.4)
-                        : AppColors.separator(context),
-                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -339,7 +333,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         'filterTasks'.tr(),
                         style: AppText.caption(context).copyWith(
                           color: AppColors.primaryText(context),
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -351,14 +345,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: AppColors.primary(context),
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
                           '$_activeFilterCount',
                           style: AppText.micro(context).copyWith(
-                            color: AppColors.onPrimary,
-                            fontWeight: FontWeight.w800,
+                            color: AppColors.onPrimary(context),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -385,18 +379,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   );
 
   Widget _buildFilterPanel(List<ProjectMember> members) => Container(
-    margin: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      0,
-      AppSpacing.lg,
-      AppSpacing.sm,
-    ),
-    decoration: BoxDecoration(
-      color: AppColors.elevatedBackground(context),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      border: Border.all(color: AppColors.separator(context)),
-    ),
-    padding: const EdgeInsets.all(AppSpacing.md),
+    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+    decoration: AppCard.container(context, radius: AppRadius.lg),
+    padding: const EdgeInsets.all(AppSpacing.lg),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -519,15 +504,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     showCupertinoDialog(
       useRootNavigator: false,
       context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
+      builder: (dialogContext) => AppAlert(
         title: Text('deleteTasks'.tr()),
         content: Text('deleteTasksConfirm'.tr()),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             child: Text('cancel'.tr()),
             onPressed: () => Navigator.pop(dialogContext),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             child: Text('delete'.tr()),
             onPressed: () {
@@ -549,13 +534,44 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = AppColumns(constraints.maxWidth);
+        // Short windows and large text need the room for the tasks.
+        final pinned =
+            columns.split &&
+            constraints.maxHeight >= 640 &&
+            ProjectHeader.fitsOneLine(
+              context,
+              constraints.maxWidth - columns.gutter * 2,
+            );
+        return _page(context, columns, pinned: pinned);
+      },
+    );
+  }
+
+  /// With [pinned], the name and its buttons stay above both columns.
+  Widget _page(
+    BuildContext context,
+    AppColumns columns, {
+    required bool pinned,
+  }) {
+    final compact = AppLayout.of(context).isCompact;
     return Consumer<ProjectProvider>(
       builder: (context, provider, _) {
         final project = _currentProject();
         return CupertinoPageScaffold(
           navigationBar: AppNavigationBar(
+            inset: columns.gutter,
+            middle: Text(
+              'projects'.tr(),
+              style: AppText.cardTitle(context).copyWith(
+                fontWeight: FontWeight.w500,
+                color: AppColors.secondaryLabel(context),
+              ),
+            ),
             trailing: _NavActions(
-              compact: AppLayout.of(context).isCompact,
+              compact: compact,
               actions: _isSelectionMode
                   ? [
                       _NavAction(
@@ -567,7 +583,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       _NavAction(
                         icon: FontAwesomeIcons.whatsapp,
                         label: 'shareInvoice'.tr(),
-                        color: CupertinoColors.activeGreen,
+                        color: AppColors.success(context),
                         onTap: () => _shareSelected(context),
                       ),
                       _NavAction(
@@ -588,20 +604,23 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       ),
                     ]
                   : [
-                      _NavAction(
-                        icon: FontAwesomeIcons.userGroup,
-                        label: 'members'.tr(),
-                        onTap: () => ProjectMembersSheet.show(
-                          context,
-                          widget.project.id,
+                      // Wide pages list them beside the tasks.
+                      if (!columns.split)
+                        _NavAction(
+                          icon: FontAwesomeIcons.userGroup,
+                          label: 'members'.tr(),
+                          onTap: () => ProjectMembersSheet.show(
+                            context,
+                            widget.project.id,
+                          ),
                         ),
-                      ),
-                      _NavAction(
-                        icon: FontAwesomeIcons.penToSquare,
-                        label: 'editProject'.tr(),
-                        onTap: () =>
-                            ProjectDialog.show(context, project: project),
-                      ),
+                      // Wider pages have the button beside the name.
+                      if (compact)
+                        _NavAction(
+                          icon: FontAwesomeIcons.penToSquare,
+                          label: 'editProject'.tr(),
+                          onTap: () => _editProject(project),
+                        ),
                       if (provider.archivableCount(widget.project.id) > 0)
                         _NavAction(
                           icon: FontAwesomeIcons.boxArchive,
@@ -623,18 +642,49 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   setState(() {
                     _isSelectionMode = !_isSelectionMode;
                     _selectedTaskIds.clear();
+                    _shownTaskId = null;
                   });
                 },
               ),
             ),
           ),
           child: SafeArea(
-            child: Column(
-              children: [
-                Expanded(child: _taskList(project, provider)),
-                _addBar(context),
-              ],
-            ),
+            bottom: false,
+            child: !columns.split
+                ? _main(project, provider, columns)
+                : Column(
+                    children: [
+                      if (pinned)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            columns.gutter,
+                            8,
+                            columns.gutter,
+                            16,
+                          ),
+                          child: _header(project),
+                        ),
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _main(
+                                project,
+                                provider,
+                                columns,
+                                showHeader: !pinned,
+                              ),
+                            ),
+                            SizedBox(
+                              width: columns.side,
+                              child: _side(project, provider, columns.gutter),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         );
       },
@@ -657,172 +707,176 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     }).toList();
   }
 
-  /// The header and filters scroll with the tasks, so short windows and large
-  /// text still leave room for the list.
-  Widget _taskList(Project project, ProjectProvider provider) {
+  void _editProject(Project project) =>
+      ProjectDialog.show(context, project: project);
+
+  ProjectHeader _header(Project project) => ProjectHeader(
+    project: project,
+    onAddTask: _openEditor,
+    onVoiceTask: _addByVoice,
+    onEdit: () => _editProject(project),
+  );
+
+  ProjectSide _about(Project project, ProjectProvider provider) => ProjectSide(
+    project: project,
+    tasks: provider.activeTasks(project.id),
+    members: provider.getMembers(project.id),
+  );
+
+  /// What the project is about; or the details of the chosen task.
+  Widget _side(Project project, ProjectProvider provider, double gutter) {
+    final shown = provider
+        .getTasks(project.id)
+        .where((task) => task.id == _shownTaskId)
+        .firstOrNull;
+    return SingleChildScrollView(
+      // Each task starts at the top of its details.
+      key: PageStorageKey('project-side-${project.id}-${shown?.id}'),
+      primary: false,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppColumns.sideInset,
+        8,
+        gutter,
+        40,
+      ),
+      child: shown == null
+          ? _about(project, provider)
+          : TaskDetailsCard(
+              task: shown,
+              linksProject: false,
+              onClose: () => setState(() => _shownTaskId = null),
+            ),
+    );
+  }
+
+  /// The name, totals and filters scroll with the tasks, so short windows and
+  /// large text still leave room for the list.
+  Widget _main(
+    Project project,
+    ProjectProvider provider,
+    AppColumns columns, {
+    bool showHeader = true,
+  }) {
+    final split = columns.split;
     final all = provider.activeTasks(project.id);
     final tasks = _filtered(all);
+    final open = tasks.where((task) => !task.isDone).toList();
+    final done = tasks.where((task) => task.isDone).toList();
+    final rows = <Object>[
+      if (open.isNotEmpty) ('openWork', open.length),
+      ...open,
+      if (done.isNotEmpty) ('done', done.length),
+      ...done,
+    ];
+    final start = columns.gutter;
+    final end = split ? columns.gap : columns.gutter;
+    Widget inset(Widget child, {double by = 0}) => Padding(
+      padding: EdgeInsetsDirectional.only(start: start - by, end: end - by),
+      child: child,
+    );
+    final header = inset(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showHeader) ...[_header(project), const SizedBox(height: 26)],
+          ProjectTotals(
+            project: project,
+            tasks: all,
+            onShare: (origin) => _sharePdf(all, sharePositionOrigin: origin),
+            onPrint: () => _generatePdf(all),
+          ),
+          const SizedBox(height: 26),
+          if (all.isNotEmpty) _buildFilters(provider.getMembers(project.id)),
+          if (tasks.isEmpty)
+            AppEmptyState(
+              icon: _hasFilters
+                  ? CupertinoIcons.search
+                  : CupertinoIcons.list_bullet,
+              title: (_hasFilters ? 'noMatchingTasks' : 'noTasksYet').tr(),
+              subtitle: _hasFilters ? null : 'emptyTasksSubtitle'.tr(),
+              ctaLabel: _hasFilters ? 'clearFilters'.tr() : null,
+              onCta: _hasFilters ? _clearFilters : null,
+            ),
+        ],
+      ),
+    );
     return ListView.builder(
       // Another project starts from its own top.
       key: ValueKey(project.id),
       controller: _scrollController,
       primary: false,
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(top: 8, bottom: 40),
       semanticChildCount: tasks.length,
-      itemCount: tasks.isEmpty ? 2 : tasks.length + 1,
+      itemCount: rows.length + (split ? 1 : 2),
       itemBuilder: (_, index) {
-        if (index == 0) {
-          return Column(
-            children: [
-              ProjectHeader(
-                project: project,
-                tasks: all,
-                onShare: (origin) => _sharePdf(
-                  provider.activeTasks(project.id),
-                  sharePositionOrigin: origin,
-                ),
-                onPrint: () => _generatePdf(provider.activeTasks(project.id)),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppLayout.constrain(
-                _buildFilters(provider.getMembers(project.id)),
-                maxWidth: 880,
-              ),
-            ],
+        if (index == 0) return header;
+        if (index > rows.length) {
+          return inset(
+            Padding(
+              padding: const EdgeInsets.only(top: 36),
+              child: _about(project, provider),
+            ),
           );
         }
-        if (tasks.isEmpty) {
-          return AppEmptyState(
-            icon: _hasFilters
-                ? CupertinoIcons.search
-                : CupertinoIcons.list_bullet,
-            title: (_hasFilters ? 'noMatchingTasks' : 'noTasksYet').tr(),
-            subtitle: _hasFilters ? null : 'emptyTasksSubtitle'.tr(),
-            ctaLabel: _hasFilters ? 'clearFilters'.tr() : null,
-            onCta: _hasFilters ? _clearFilters : null,
+        final row = rows[index - 1];
+        if (row is (String, int)) {
+          return inset(
+            Padding(
+              padding: EdgeInsets.only(top: index == 1 ? 10 : 28, bottom: 2),
+              child: CountedHeading(title: row.$1.tr(), count: row.$2),
+            ),
           );
         }
-        final task = tasks[index - 1];
-        return AppLayout.constrain(
-          TaskCard(
+        final task = row as ProjectTask;
+        // A little wider than the page, so that boxes and buttons line up with
+        // the text around them.
+        return inset(
+          DayTaskRow(
+            key: ValueKey('task-${task.id}'),
             task: task,
-            isSelectionMode: _isSelectionMode,
-            selectedTaskIds: _selectedTaskIds,
-            onTap: () => _onTaskTap(task),
+            selected: split && task.id == _shownTaskId,
+            picked: _isSelectionMode
+                ? _selectedTaskIds.contains(task.id)
+                : null,
+            showProject: false,
+            showDueDate: true,
+            showStatus: true,
+            showPaid: true,
+            onOpen: () => _onTaskTap(task, split: split),
           ),
-          maxWidth: 880,
+          by: 10,
         );
       },
     );
   }
 
-  void _onTaskTap(ProjectTask task) {
+  void _onTaskTap(ProjectTask task, {required bool split}) {
     if (_isSelectionMode) {
       setState(() {
         if (!_selectedTaskIds.remove(task.id)) _selectedTaskIds.add(task.id);
       });
-      return;
+    } else if (split) {
+      setState(() => _shownTaskId = task.id);
+    } else {
+      showTaskDetails(context, task, linksProject: false);
     }
-    _openEditor(task);
   }
 
-  void _openEditor([ProjectTask? task]) => Navigator.push(
+  void _openEditor([ProjectTask? task]) => openForm<void>(
     context,
-    NoAnimationPageRoute(
-      builder: (_) => AddTaskScreen(projectId: widget.project.id, task: task),
-    ),
+    AddTaskScreen(projectId: widget.project.id, task: task),
   );
 
-  Widget _addBar(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    decoration: BoxDecoration(
-      color: AppColors.backgroundColor(context),
-      border: Border(top: BorderSide(color: AppColors.separator(context))),
-    ),
-    child: AppLayout.constrain(
-      Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: _BarButton(
-              buttonKey: const ValueKey('project-add-task'),
-              icon: CupertinoIcons.add,
-              label: 'addTask'.tr(),
-              filled: true,
-              onTap: _openEditor,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            flex: 2,
-            child: _BarButton(
-              buttonKey: const ValueKey('project-voice-task'),
-              icon: CupertinoIcons.mic,
-              label: 'voiceCreate'.tr(),
-              onTap: () => showCupertinoModalPopup<void>(
-                useRootNavigator: false,
-                context: context,
-                builder: (_) => VoiceTaskSheet(projectId: widget.project.id),
-              ),
-            ),
-          ),
-        ],
-      ),
-      maxWidth: 640,
-    ),
+  void _addByVoice() => showCupertinoModalPopup<void>(
+    useRootNavigator: false,
+    context: context,
+    builder: (_) => VoiceTaskSheet(projectId: widget.project.id),
   );
 
   Rect? _shareOrigin(BuildContext context) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
-  }
-}
-
-class _BarButton extends StatelessWidget {
-  const _BarButton({
-    required this.buttonKey,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.filled = false,
-  });
-
-  final Key buttonKey;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = filled
-        ? AppColors.onPrimary
-        : AppColors.label.resolveFrom(context);
-    return CupertinoButton(
-      key: buttonKey,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      minimumSize: const Size(44, 46),
-      color: filled ? AppColors.primary : AppColors.elevatedBackground(context),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      onPressed: onTap,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppText.body(
-                context,
-              ).copyWith(color: color, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -856,46 +910,19 @@ class _NavActions extends StatelessWidget {
   final Widget toggle;
   final bool compact;
 
-  void _showSheet(BuildContext buttonContext) {
-    // The button sits in the plum header; open from the page so the sheet
-    // follows the app theme instead of the header's.
-    final context = Navigator.of(buttonContext).context;
-    showCupertinoModalPopup<void>(
-      useRootNavigator: false,
-      context: buttonContext,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text('moreActions'.tr()),
-        actions: [
-          for (final action in actions)
-            CupertinoActionSheetAction(
-              isDestructiveAction: action.destructive,
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                action.onTap();
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FaIcon(
-                    action.icon,
-                    size: 16,
-                    color: action.destructive
-                        ? CupertinoColors.destructiveRed
-                        : (action.color ?? AppColors.primaryText(context)),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(child: Text(action.label)),
-                ],
-              ),
-            ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(sheetContext),
-          child: Text('cancel'.tr()),
+  void _showSheet(BuildContext context) => showAppActions(
+    context,
+    title: 'moreActions'.tr(),
+    actions: [
+      for (final action in actions)
+        (
+          label: action.label,
+          icon: FaIcon(action.icon, size: 17),
+          danger: action.destructive,
+          onTap: action.onTap,
         ),
-      ),
-    );
-  }
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -932,7 +959,7 @@ class _NavActions extends StatelessWidget {
                 action.icon,
                 size: 18,
                 color: action.destructive
-                    ? CupertinoColors.destructiveRed
+                    ? AppColors.danger(context)
                     : action.color,
               ),
             ),

@@ -11,6 +11,9 @@ void main() {
     expect(const AppLayout(768).isDesktop, isTrue);
     expect(const AppLayout(1280).isExpanded, isTrue);
     expect(const AppLayout(599).isDesktop, isFalse);
+    // The narrowest window with the sidebar still fits two columns beside it.
+    expect(const AppLayout(AppLayout.mediumMax - 236).twoColumns, isTrue);
+    expect(const AppLayout(779).twoColumns, isFalse);
   });
 
   testWidgets('AppLayoutScope skips rebuilds within a breakpoint', (

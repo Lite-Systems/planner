@@ -61,6 +61,20 @@ class DatabaseHelper {
     };
   }
 
+  static const _projectColorKey = 'projectColor:';
+
+  /// The colours chosen for projects, by project id. They are settings and not
+  /// a column of `projects`: a version of the app that does not know a column
+  /// cannot sync the row, while it leaves unknown settings alone.
+  Future<Map<String, int>> getProjectColors() async => {
+    for (final entry in (await accountPreferences()).entries)
+      if (entry.key.startsWith(_projectColorKey) && entry.value is int)
+        entry.key.substring(_projectColorKey.length): entry.value as int,
+  };
+
+  Future<void> setProjectColor(String projectId, int color) =>
+      setAccountPreference('$_projectColorKey$projectId', color);
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _databaseOpening ??= _initDB();
@@ -716,6 +730,11 @@ CREATE TABLE tasks (
         await _deleteTask(tx, row['id']! as String);
       }
       await tx.delete('project_members', where: 'projectId=?', whereArgs: [id]);
+      await tx.delete(
+        'account_settings',
+        where: 'id=?',
+        whereArgs: ['$_projectColorKey$id'],
+      );
       return tx.delete('projects', where: 'id=?', whereArgs: [id]);
     });
   }

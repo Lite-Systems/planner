@@ -45,6 +45,14 @@ class ProjectTask {
     return unchanged ? timeSpentInSeconds : hours * 3600 + minutes * 60;
   }
 
+  /// Whether recorded time sets the price: hourly work nobody has paid yet.
+  bool get earnsByTime => hourlyRate > 0 && !isPaid;
+
+  /// The price of [seconds] of work, to the cent. Pausing saves this as the
+  /// cost, so what the meter shows is what the task ends up costing.
+  double earnedIn(int seconds) =>
+      double.parse((seconds / 3600.0 * hourlyRate).toStringAsFixed(2));
+
   bool get canArchive => isDone && isPaid && !isArchived;
 
   ProjectTask({

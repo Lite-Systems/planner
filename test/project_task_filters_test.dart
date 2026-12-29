@@ -12,7 +12,7 @@ import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/projects/screens/project_detail_screen.dart';
-import 'package:planner/screens/projects/widgets/task_card.dart';
+import 'package:planner/screens/home/widgets/day_items.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,11 +84,11 @@ void main() {
         // An open filter panel can push the first task below the screen.
         Future<String> onlyTask() async {
           await tester.dragUntilVisible(
-            find.byType(TaskCard),
+            find.byType(DayTaskRow),
             find.byType(ListView),
             const Offset(0, -150),
           );
-          final id = tester.widget<TaskCard>(find.byType(TaskCard)).task.id;
+          final id = tester.widget<DayTaskRow>(find.byType(DayTaskRow)).task.id;
           await tester.drag(find.byType(ListView), const Offset(0, 3000));
           await tester.pumpAndSettle();
           return id;
