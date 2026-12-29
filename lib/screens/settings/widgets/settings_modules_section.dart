@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../core/widgets/app_list_section.dart';
+import '../../../core/utils/no_animation_route.dart';
 import '../../../providers/settings_provider.dart';
+import '../../assistant/assistant_settings_screen.dart';
 import 'settings_section_header.dart';
 
 class SettingsModulesSection extends StatelessWidget {
@@ -50,6 +52,22 @@ class SettingsModulesSection extends StatelessWidget {
             activeTrackColor: AppColors.primary,
             value: todosOn,
             onChanged: settings.setTodosEnabled,
+          ),
+        ),
+        CupertinoListTile(
+          key: const ValueKey('settings-assistant'),
+          leading: Icon(
+            CupertinoIcons.sparkles,
+            color: AppColors.secondaryLabel(context),
+            size: 22,
+          ),
+          title: Text('assistant'.tr()),
+          subtitle: Text('assistantSubtitle'.tr()),
+          trailing: const CupertinoListTileChevron(),
+          onTap: () => Navigator.of(context).push(
+            NoAnimationPageRoute(
+              builder: (_) => const AssistantSettingsScreen(),
+            ),
           ),
         ),
       ],
