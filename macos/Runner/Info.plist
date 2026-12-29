@@ -35,6 +35,8 @@
 	<string>NSApplication</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Smart Planner uses speech recognition to turn your dictation into task names and details.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Smart Planner opens Terminal to install the assistant's helper or show a new code, when you press the button for it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Smart Planner uses the microphone when you choose to dictate a task.</string>
 </dict>

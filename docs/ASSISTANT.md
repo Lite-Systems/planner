@@ -8,18 +8,19 @@ It runs on macOS. Other devices show the results.
 
 1. Sign in to at least one agent in Terminal: `claude`, `cursor-agent`,
    `codex` or `opencode`. For GitHub, run `gh auth login`.
-2. In this folder, run:
+2. In Smart Planner on the same Mac, open **More → Assistant** and press
+   **Turn on**, then **Run in Terminal**. macOS asks once whether Smart Planner
+   may control Terminal. The installer needs Dart, which comes with Flutter.
+3. Enter the code that Terminal shows. **Show a new code** gives another one.
 
-   ```bash
-   ./tool/install_agent_helper.sh
-   ```
+You can also run the installer yourself, in this folder:
 
-   It needs Dart, which comes with Flutter. It shows a code.
-3. In Smart Planner on the same Mac, open **More → Assistant**, press
-   **Turn on**, and enter the code.
+```bash
+./tool/install_agent_helper.sh
+```
 
-To update the helper, run the script again. `--pair` shows a new code, and
-`--uninstall` removes the helper and all its data.
+Run it again to update the helper. `--pair` shows a new code, and `--uninstall`
+removes the helper and all its data.
 
 ## Use it
 
@@ -49,6 +50,11 @@ Smart Planner (Mac)  <-- 127.0.0.1:47615 -->  helper  -->  claude / cursor-agent
 ```
 
 The app is sandboxed and cannot start other programs, so `agent_helper/` does.
+The app carries the installer and the helper's source, and asks Terminal to run
+them with an Apple event. That needs the `apple-events` exception for Terminal
+in `macos/Runner/*.entitlements`; `TerminalChannel.swift` only ever sends the
+two scripts it lists.
+
 After each change the app sends it a fresh copy of the planner, which is how
 schedules work while the app is closed.
 

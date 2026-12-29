@@ -31,6 +31,7 @@
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		9E04DC73197860103984651E /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = CD460C0EC6600EBA9F1E581D /* GoogleService-Info.plist */; };
 		A10000000000000000000001 /* PlannerWidgetChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* PlannerWidgetChannel.swift */; };
+		A10000000000000000000A01 /* TerminalChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000A11 /* TerminalChannel.swift */; };
 		A10000000000000000000002 /* PlannerWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* PlannerWidgetSnapshot.swift */; };
 		A10000000000000000000003 /* PlannerWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* PlannerWidgetSnapshot.swift */; };
 		A10000000000000000000004 /* PlannerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* PlannerWidget.swift */; };
@@ -115,6 +116,7 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		A10000000000000000000011 /* PlannerWidgetChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerWidgetChannel.swift; sourceTree = "<group>"; };
+		A10000000000000000000A11 /* TerminalChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalChannel.swift; sourceTree = "<group>"; };
 		A10000000000000000000012 /* PlannerWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerWidgetSnapshot.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* PlannerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerWidget.swift; sourceTree = "<group>"; };
 		A10000000000000000000014 /* PlannerWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlannerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -225,6 +227,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000011 /* PlannerWidgetChannel.swift */,
+				A10000000000000000000A11 /* TerminalChannel.swift */,
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -541,6 +544,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* PlannerWidgetChannel.swift in Sources */,
+				A10000000000000000000A01 /* TerminalChannel.swift in Sources */,
 				A10000000000000000000002 /* PlannerWidgetSnapshot.swift in Sources */,
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,

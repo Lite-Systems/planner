@@ -269,6 +269,20 @@ class AgentProvider extends ChangeNotifier {
 
   Future<void>? _refreshing;
 
+  /// Until when an answer is expected from a helper that is being installed.
+  DateTime? _installingUntil;
+
+  /// Installs the helper in Terminal, or shows a new code there with [pair].
+  /// The first answer of a new helper is noticed within seconds.
+  Future<TerminalError?> runInTerminal({bool pair = false}) async {
+    final error = await service.runInTerminal(pair: pair);
+    if (error == null && !pair) {
+      _installingUntil = clock().add(const Duration(minutes: 5));
+      _schedulePoll();
+    }
+    return error;
+  }
+
   /// Checks the helper, sends what changed and collects results.
   Future<void> refresh() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
@@ -328,11 +342,15 @@ class AgentProvider extends ChangeNotifier {
     _notify();
   }
 
+  bool get _awaitsHelper =>
+      _link == AgentLink.offline &&
+      (_installingUntil?.isAfter(clock()) ?? false);
+
   void _schedulePoll() {
     _poll?.cancel();
     if (_disposed || (!_enabled && !_mustClear)) return;
     _poll = Timer(
-      _active.isNotEmpty
+      _active.isNotEmpty || _awaitsHelper
           ? const Duration(seconds: 2)
           : const Duration(seconds: 30),
       _onPoll,

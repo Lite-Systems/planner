@@ -53,6 +53,21 @@ flutter:
     - assets/translations/
     - assets/icons/
     - assets/images/
+    # The assistant's helper, which the Mac app installs through Terminal.
+    - path: tool/install_agent_helper.sh
+      platforms: [macos]
+    - path: tool/pair_agent_helper.sh
+      platforms: [macos]
+    - path: agent_helper/pubspec.yaml
+      platforms: [macos]
+    - path: agent_helper/pubspec.lock
+      platforms: [macos]
+    - path: agent_helper/bin/
+      platforms: [macos]
+    - path: agent_helper/lib/
+      platforms: [macos]
+    - path: agent_helper/lib/src/
+      platforms: [macos]
 
   fonts:
     - family: IBM Plex Sans Arabic

@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var widgetChannel: PlannerWidgetChannel?
+  private var terminalChannel: TerminalChannel?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -17,6 +18,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     widgetChannel = PlannerWidgetChannel(messenger: flutterViewController.engine.binaryMessenger)
+    terminalChannel = TerminalChannel(messenger: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }
