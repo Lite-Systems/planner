@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Smart Planner design directions</title>
+<title>Smart Planner — design directions (prototype)</title>
+<meta name="description" content="Interactive prototype comparing three Today layouts for Smart Planner: Focus, Day line, and Workbench. Production ships Direction B. Includes decision record, implementation status, and Flutter mapping.">
+<meta property="og:title" content="Smart Planner design directions">
+<meta property="og:description" content="Compare three Today shells side by side; shared sample data, EN/AR, light/dark, phone and desktop.">
 <meta name="claude:search" content="Clickable prototype comparing three redesign directions for a freelance planner app: Focus, Day line and Workbench. Switch between phone and desktop, Arabic and English, light and dark; complete tasks, run a timer, add items and browse projects and money. Includes a design review and a comparison table. UI mockup, app redesign, design options.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap">
 <style>
@@ -152,46 +155,122 @@ svg{display:block;flex:none}
 .two li span{color:var(--pm)}
 table{border-collapse:collapse;width:100%}th,td{text-align:start;vertical-align:top;padding:13px 16px 13px 0;border-bottom:1px solid var(--pl)}thead th{border-bottom:3px solid var(--or)}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:block;padding-block:12px}.stack td,.stack tbody th{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l) ": ";color:var(--pm)}.stack tbody th{font-size:18px}.row{padding-inline:12px}}
+.skip{position:absolute;inset-inline-start:16px;top:-100px;z-index:9;padding:10px 14px;background:var(--pi);color:var(--pg);border-radius:8px;font-weight:700}.skip:focus{top:16px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.badge{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid var(--pl);color:var(--pm)}
+.badge.proto{border-color:var(--or);color:var(--or)}.badge.ship{background:light-dark(#ecfdf3,#153a24);border-color:light-dark(#86efac,#2d5a3d);color:light-dark(#166534,#a7f3d0)}
+.lead{font-size:18px;color:var(--pi);max-width:62ch;margin:0 0 8px;font-weight:700;line-height:1.35}
+.toc{margin:22px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px}.toc a{color:var(--or);font-weight:700;text-decoration:none}.toc a:hover{text-decoration:underline}
+.doc{margin:28px 0 0;padding:20px 0 0;border-top:1px solid var(--pl)}.doc h2{font-size:20px;margin:0 0 12px;font-weight:800}
+.doc p,.doc ul{color:var(--pm);margin:0 0 12px;max-width:72ch}.doc ul{padding-inline-start:1.25em}
+.kbd{font-size:13px;padding:2px 7px;border:1px solid var(--pl);border-radius:6px;background:var(--stage);font-family:ui-monospace,monospace}
+.scn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.scn button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--pl);font-size:14px;font-weight:700}.scn button:hover{border-color:var(--or);color:var(--or)}
+.ctl-tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}.ctl-tools button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--pl);font-weight:700}
+.st-done{color:light-dark(#166534,#86efac)}.st-part{color:light-dark(#a16207,#fcd34d)}
+#statePanel{margin-top:16px}.state-pre{font:13px/1.5 ui-monospace,monospace;background:var(--stage);padding:14px 16px;border-radius:10px;overflow:auto;max-height:200px;color:var(--pi);border:1px solid var(--pl)}
+.sw{position:fixed;bottom:22px;inset-inline:0;z-index:8;display:flex;justify-content:center;pointer-events:none}.sw .in{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:999px;background:var(--pi);color:var(--pg);box-shadow:0 8px 32px light-dark(#0003,#0008);pointer-events:auto;border:2px solid var(--or)}
+.sw button{min-width:44px;min-height:44px;border-radius:999px;display:grid;place-items:center}.sw span{font-size:14px;font-weight:700;padding:0 10px;white-space:nowrap}
+body.focus .doc-shell,body.focus .rv,body.focus .map,body.focus .note-wrap{display:none}body.focus .top{padding-bottom:8px}body.focus .stage{padding-block:8px 40px}
+body.focus .sw{bottom:14px}
+@media print{.ctl,.scn,.ctl-tools,.stage,.sw,#statePanel,.skip,.toc{display:none!important}.top{padding:0}.rv,.map,.doc{break-inside:avoid}}
 </style>
 </head>
 <body>
-<header class="wrap top">
+<a class="skip" href="#proto">Skip to prototype</a>
+<header class="wrap top doc-shell" lang="en" dir="ltr">
+  <div class="badges">
+    <span class="badge proto">Prototype</span>
+    <span class="badge ship">Production: Direction B (Day line)</span>
+    <span class="badge">Updated 2026-12-28</span>
+  </div>
   <h1>Three directions for Smart Planner</h1>
-  <p>Everything inside the screens works: tick a task, run the timer, add an item, open a project. All three share the same sample data, so a change in one shows in the others.</p>
+  <p class="lead">Which Today shell should Smart Planner use on phone versus desktop?</p>
+  <p>Everything inside the screens works: tick a task, run the timer, add an item, open a project. All three share the same sample data, so a change in one shows in the others. This mock is for hierarchy and density—not a pixel-perfect match to the Flutter app.</p>
+  <ul class="toc" aria-label="On this page">
+    <li><a href="#how-to">How to use</a></li>
+    <li><a href="#proto">Interactive prototype</a></li>
+    <li><a href="#decision">Decision record</a></li>
+    <li><a href="#status">Implementation status</a></li>
+    <li><a href="#compare">Compare directions</a></li>
+    <li><a href="#mapping">Flutter mapping</a></li>
+  </ul>
+  <section class="doc" id="how-to">
+    <h2>How to use</h2>
+    <p>Open <code>index.html</code> in a browser, or from this folder run <code>python3 -m http.server 8765</code> and visit <code>http://localhost:8765/</code> (recommended so Almarai loads reliably). <b>Copy shareable link</b> needs that local server. A double-clicked <code>file://</code> page cannot write the clipboard.</p>
+    <ul>
+      <li><b>Direction</b> — All shows A, B, and C side by side; pick one to review full width.</li>
+      <li><b>Device / language / theme</b> — Phone vs desktop frame, English vs Arabic, light vs dark.</li>
+      <li><b>Scenarios</b> — Presets jump to a representative screen state.</li>
+      <li>Sample clients and amounts are invented. The demo day is fixed at <b>13:20</b> so Direction B’s timeline always has a “now” marker.</li>
+    </ul>
+    <p><b>Keyboard:</b> <span class="kbd">←</span> / <span class="kbd">→</span> cycle direction (single-view only); <span class="kbd">Esc</span> close sheets; <span class="kbd">⌘/Ctrl K</span> quick find in Workbench.</p>
+  </section>
   <div class="ctl" id="ctl"></div>
+  <div class="scn" id="scn" aria-label="Scenarios"></div>
+  <div class="ctl-tools">
+    <button type="button" id="copyLink">Copy shareable link</button>
+    <button type="button" id="resetData">Reset demo data</button>
+    <button type="button" id="focusToggle">Focus prototype</button>
+  </div>
+  <details id="statePanel">
+    <summary>Live shared state (all directions use this)</summary>
+    <pre class="state-pre" id="stateOut" aria-live="polite"></pre>
+  </details>
 </header>
 <main>
-  <section class="stage" aria-label="Prototype"><div class="row" id="row"></div>
-    <div class="wrap"><p class="note">Projects, clients and amounts are invented. The sample day is fixed at 13:20 so the timeline always has something to show.</p></div>
+  <section class="stage doc-shell" id="proto" lang="en" dir="ltr" aria-label="Prototype"><div class="row" id="row"></div>
+    <div class="wrap note-wrap"><p class="note">Projects, clients and amounts are invented. The sample day is fixed at 13:20 so the timeline always has something to show.</p></div>
   </section>
-  <section class="wrap rv">
-    <h2>What holds the current design back</h2>
-    <p>From the source code and the saved screenshots, not from measured frame times. The tokens, light and dark themes, Arabic layout and morning brief logic are solid and stay.</p>
-    <div class="two">
-      <div><h3>Everyday use</h3><ul>
-        <li><b>Today’s work is buried</b><span>On a phone, greeting, exchange rates and four money cards fill the first screen. Running timers come second to last.</span></li>
-        <li><b>Navigation is out of thumb reach</b><span>Six modules sit at the top with 10px labels, and inner pages stack a second header below.</span></li>
-        <li><b>White on orange is hard to read</b><span>Contrast is 2.8:1 and the minimum is 4.5:1. Near-black on the same orange passes, so all three directions use it.</span></li>
-        <li><b>Bold text is faked</b><span>Only Almarai Regular ships with the app. Bundling the real Bold sharpens every heading and amount.</span></li>
-        <li><b>Everything asks for attention</b><span>Gradients, tinted borders, shadows and five accents give each card the same weight.</span></li>
-        <li><b>Text gets cut off</b><span>Module labels, project totals and the voice button all end in “…” on phones.</span></li>
-      </ul></div>
-      <div><h3>Speed</h3><ul>
-        <li><b>Home builds everything at once</b><span>All sections sit in one column, so parts far below the screen are built and laid out before you scroll.</span></li>
-        <li><b>One task change refreshes every project card</b><span>Each card listens to all project data and counts its tasks again.</span></li>
-        <li><b>Changing module throws the page away</b><span>It is rebuilt on return, and the search and filters you set are lost.</span></li>
-        <li><b>What the new design changes</b><span>Fewer items on screen, flat colour, lists that build as you scroll, and pages that stay alive. The gain must be measured in the real app.</span></li>
-      </ul></div>
-    </div>
-    <h2>Pick A unless your day is ruled by meetings or long lists</h2>
-    <p>You can also mix them. A on phones with C on desktop is a sensible pair, at the cost of building two layouts.</p>
+  <section class="wrap rv doc-shell" id="decision" lang="en" dir="ltr">
+    <h2>Decision record</h2>
+    <p><b>Shipped in the app (2026-12-28):</b> Direction <b>B. Day line</b> on Today — week strip, hour-based timeline with a “now” card, tasks without a time listed below. Shell navigation uses a bottom bar on phone and side rail on desktop; money is on its own tab. See <a href="../../lib/screens/home/home_screen.dart"><code>home_screen.dart</code></a>.</p>
+    <p><b>Alternatives not chosen:</b> <b>A. Focus</b> puts one task and its timer first, and shows fewer items at once. <b>C. Workbench</b> packs a long list with quick find and a details pane, which is denser on a phone. A split of A on phone and C on desktop was set aside so Today stays one layout.</p>
+    <p id="status">The tables below track fixes applied while building B. They describe the real codebase, not the HTML mock.</p>
+  </section>
+  <section class="wrap rv doc-shell" lang="en" dir="ltr">
+    <h2>What held the previous home screen back</h2>
+    <p>From source review and screenshots before the redesign—not measured frame times in this file. Tokens, themes, Arabic layout, and morning brief logic were kept.</p>
+    <h3 style="font-size:18px;margin:24px 0 10px;font-weight:800">Everyday use</h3>
+    <p class="s m" style="margin:-4px 0 12px">Automated: <a href="../../test/today_screen_test.dart"><code>today_screen_test.dart</code></a>, <a href="../../test/home_dashboard_test.dart"><code>home_dashboard_test.dart</code></a> — 320–1440px, EN/AR, up to 2.0 text scale.</p>
+    <table class="stack"><thead><tr><th>Concern</th><th>Status</th></tr></thead><tbody>
+      <tr><th>Today’s work buried</th><td data-l="Status"><span class="st-done">Done</span> — Today timeline + now card; money moved to Money tab.</td></tr>
+      <tr><th>Navigation thumb reach</th><td data-l="Status"><span class="st-done">Done</span> — bottom bar / side rail + center Add.</td></tr>
+      <tr><th>White on orange</th><td data-l="Status"><span class="st-done">Done</span> — <code>AppColors.onPrimary</code> on timer/now UI.</td></tr>
+      <tr><th>Bold text faked</th><td data-l="Status"><span class="st-done">Done</span> — bundled Almarai Bold (<code>app_font_test</code>).</td></tr>
+      <tr><th>Everything asks for attention</th><td data-l="Status"><span class="st-part">Partial</span> — Today/shell flattened; Projects detail voice row still accent-tinted.</td></tr>
+      <tr><th>Text gets cut off</th><td data-l="Status"><span class="st-done">Done (automated)</span> — ellipsis + clamped nav text scale; long-title regression tests.</td></tr>
+    </tbody></table>
+    <h3 style="font-size:18px;margin:28px 0 10px;font-weight:800">Speed</h3>
+    <p class="s m" style="margin:-4px 0 12px">Profile: <code>flutter run --profile -d macos -t tool/frame_bench.dart</code> — see <a href="../DESKTOP_UI_PERFORMANCE.md">DESKTOP_UI_PERFORMANCE.md</a> (“Today redesign bench”).</p>
+    <table class="stack"><thead><tr><th>Concern</th><th>Status</th></tr></thead><tbody>
+      <tr><th>Home builds everything at once</th><td data-l="Status"><span class="st-done">Done (Today)</span> — <code>CustomScrollView</code> + sliver builders; minute “now” via <code>ValueListenableBuilder</code>.</td></tr>
+      <tr><th>One task change refreshes every project card</th><td data-l="Status"><span class="st-done">Done</span> — <a href="../../lib/screens/projects/widgets/project_card.dart"><code>ProjectCard</code></a> selects <code>projectRevision(id)</code> only.</td></tr>
+      <tr><th>Changing module throws the page away</th><td data-l="Status"><span class="st-done">Done</span> — <a href="../../lib/core/widgets/kept_pages.dart"><code>KeptPages</code></a> in the shell and Money tabs.</td></tr>
+      <tr><th>Measure in the real app</th><td data-l="Status"><span class="st-done">Done</span> — documented in DESKTOP_UI_PERFORMANCE.md.</td></tr>
+    </tbody></table>
+  </section>
+  <section class="wrap rv doc-shell" id="compare" lang="en" dir="ltr">
+    <h2>Compare directions</h2>
+    <p>Direction B is what the app ships. The frames above still show A and C on the same sample data. This table records why those two were set aside.</p>
     <table class="stack"><thead><tr><th>Direction</th><th>Best for</th><th>Trade-off</th><th>Rendering load</th><th>Work to build</th></tr></thead><tbody>
-      <tr><th>A. Focus</th><td data-l="Best for">Knowing what to do now, and tracking time on it</td><td data-l="Trade-off">Fewer tasks visible at once</td><td data-l="Rendering load">Lowest expected</td><td data-l="Work to build">Smallest</td></tr>
-      <tr><th>B. Day line</th><td data-l="Best for">Days shaped by meetings and deadlines</td><td data-l="Trade-off">Looks sparse on days without meetings, as tasks have no hour</td><td data-l="Rendering load">Low to medium</td><td data-l="Work to build">Medium, with a new timeline</td></tr>
-      <tr><th>C. Workbench</th><td data-l="Best for">Many tasks, mostly on macOS or Windows</td><td data-l="Trade-off">Denser, so slower to learn on a phone</td><td data-l="Rendering load">Medium, more rows on screen</td><td data-l="Work to build">Largest, with quick find and a details pane</td></tr>
+      <tr><th>A. Focus</th><td data-l="Best for">Knowing what to do now, and tracking time on it</td><td data-l="Trade-off">Fewer tasks visible at once</td><td data-l="Rendering load">Lowest expected</td><td data-l="Work to build">Not in the app. The hero timer lives only in this prototype.</td></tr>
+      <tr><th>B. Day line</th><td data-l="Best for">Days shaped by meetings and deadlines</td><td data-l="Trade-off">Looks sparse on days without meetings, as tasks have no hour</td><td data-l="Rendering load">Low to medium</td><td data-l="Work to build">In the app. Week strip, hour timeline, and now card.</td></tr>
+      <tr><th>C. Workbench</th><td data-l="Best for">Many tasks, mostly on macOS or Windows</td><td data-l="Trade-off">Denser, so slower to learn on a phone</td><td data-l="Rendering load">Medium, more rows on screen</td><td data-l="Work to build">Not in the app. Quick find and the dense grid stay in this prototype.</td></tr>
+    </tbody></table>
+  </section>
+  <section class="wrap rv map doc-shell" id="mapping" lang="en" dir="ltr">
+    <h2>Prototype → Flutter mapping</h2>
+    <p>Where production implements ideas shown in this mock (Direction B unless noted).</p>
+    <table class="stack"><thead><tr><th>Prototype area</th><th>Production</th></tr></thead><tbody>
+      <tr><th>B — week strip + day timeline</th><td data-l="Production"><a href="../../lib/screens/home/widgets/week_strip.dart"><code>week_strip.dart</code></a>, <a href="../../lib/screens/home/widgets/day_items.dart"><code>day_items.dart</code></a></td></tr>
+      <tr><th>Task details (side / sheet)</th><td data-l="Production"><a href="../../lib/screens/home/widgets/task_details.dart"><code>task_details.dart</code></a></td></tr>
+      <tr><th>Bottom / side navigation</th><td data-l="Production"><a href="../../lib/screens/shell/app_navigation.dart"><code>app_navigation.dart</code></a></td></tr>
+      <tr><th>A — hero timer + “now” (not shipped as primary)</th><td data-l="Production">Influences now-marker styling; full A layout remains exploratory in this file only.</td></tr>
+      <tr><th>C — dense grid + quick find (not shipped as primary)</th><td data-l="Production">Projects list density; global quick find remains a future experiment.</td></tr>
     </tbody></table>
   </section>
 </main>
+<div class="sw" id="sw" lang="en" dir="ltr" hidden><div class="in"><button type="button" id="swPrev" aria-label="Previous direction"></button><span id="swLbl"></span><button type="button" id="swNext" aria-label="Next direction"></button></div></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -217,9 +296,21 @@ let tasks=[
  {n:['Home page','الصفحة الرئيسية'],p:1,d:-8,c:260,s:14400,e:4,done:1,paid:1}
 ].map((t,i)=>({id:i,...t}));
 let extra=[{n:['Support retainer','عقد دعم شهري'],c:400,k:1},{n:['Hosting','استضافة'],c:35},{n:['Design tool','أداة تصميم'],c:20},{n:['Internet','إنترنت'],c:40}];
+const INIT={tasks:JSON.parse(JSON.stringify(tasks)),extra:JSON.parse(JSON.stringify(extra))};
 const past=[[720,190],[540,160],[880,240],[610,130],[930,210]];
-const S={view:innerWidth>=1180?'all':'A',dev:'ph',lang:1,dark:matchMedia('(prefers-color-scheme:dark)').matches,scr:'today',pid:0,sel:null,tab:'open',mt:'income',hide:false,run:0,t0:Date.now(),day:0,sheet:null,in:'A',ty:'task',q:'',msg:''};
+const S={view:innerWidth>=1180?'all':'A',dev:'ph',lang:1,dark:matchMedia('(prefers-color-scheme:dark)').matches,scr:'today',pid:0,sel:null,tab:'open',mt:'income',hide:false,run:0,t0:Date.now(),day:0,sheet:null,in:'A',ty:'task',q:'',msg:'',lastAct:''};
 if(document.documentElement.dataset.theme)S.dark=document.documentElement.dataset.theme=='dark';
+const DIR_ORDER=['A','B','C'];
+const readUrl=()=>{const p=new URLSearchParams(location.search),ok=(k,v,allowed)=>allowed.includes(v)&&(S[k]=v);
+ if(p.has('view'))ok('view',p.get('view'),['all','A','B','C']);
+ if(p.has('dev'))ok('dev',p.get('dev'),['ph','pc']);
+ if(p.has('lang')){const n=+p.get('lang');if(n===0||n===1)S.lang=n}
+ if(p.has('dark'))S.dark=p.get('dark')==='true';
+ if(p.has('scr'))ok('scr',p.get('scr'),['today','projects','project','money','more']);
+ if(p.has('focus'))document.body.classList.toggle('focus',p.get('focus')==='1');
+ if(S.view!=='all')S.in=S.view};
+const pushUrl=()=>{const p=new URLSearchParams();p.set('view',S.view);p.set('dev',S.dev);p.set('lang',S.lang);p.set('dark',S.dark);p.set('scr',S.scr);if(document.body.classList.contains('focus'))p.set('focus','1');history.replaceState(null,'',location.pathname+'?'+p.toString())};
+readUrl();
 const t=k=>L[k][S.lang], nm=o=>esc(o.n[S.lang]);
 const loc=()=>S.lang?'ar-EG-u-nu-latn':'en-GB';
 const day=(d,o)=>{const x=new Date();x.setHours(12,0,0,0);x.setDate(x.getDate()+d);return x.toLocaleDateString(loc(),o)};
@@ -312,21 +403,43 @@ function draw(focus){
  const F=R.querySelector(`.f[data-d=${S.in}]`),dlg=F&&F.querySelector('.sh');
  if(focus&&dlg)(dlg.querySelector('input')||dlg.querySelector('button')).focus({preventScroll:true});
  else if(was){const e=[...R.querySelectorAll(`.f[data-d=${was[0]}] [data-a]`)].find(e=>e.dataset.a==was[1]&&e.dataset.v==was[2]);e&&e.focus({preventScroll:true})}
+ syncDocLang();renderState();renderSwitcher();pushUrl();
 }
+const syncDocLang=()=>{const root=document.documentElement;root.lang=S.lang?'ar':'en';root.dir=S.lang?'rtl':'ltr'};
+const renderState=()=>{const o=$('#stateOut');if(!o)return;const open=tasks.filter(x=>!x.done).length,done=tasks.filter(x=>x.done).length,over=tasks.filter(x=>!x.done&&x.d<0).length,r=live();
+ o.textContent=JSON.stringify({view:S.view,device:S.dev,screen:S.scr,language:S.lang?'ar':'en',theme:S.dark?'dark':'light',timerTask:r?r.id:null,tasks:{open,done,overdue:over,total:tasks.length},awaitingPayment:wait().length,hideAmounts:S.hide,dayOffset:S.day,workbenchTab:S.tab,lastAction:S.lastAct||null},null,2)};
+const renderSwitcher=()=>{const sw=$('#sw');if(!sw)return;if(S.view==='all'){sw.hidden=true;return}sw.hidden=false;$('#swLbl').textContent=names[S.view][0]};
+const cycleView=d=>{if(S.view==='all')return;const i=(DIR_ORDER.indexOf(S.view)+d+3)%3;S.view=DIR_ORDER[i];S.in=S.view;S.lastAct=`direction→${S.view}`;ctl();draw()};
+const resetDemo=()=>{stop();shut();tasks=JSON.parse(JSON.stringify(INIT.tasks));extra=JSON.parse(JSON.stringify(INIT.extra));Object.assign(S,{scr:'today',pid:0,sel:null,tab:'open',mt:'income',hide:false,run:null,sheet:null,day:0,q:'',msg:'',lastAct:'reset demo data'});ctl();draw();say('Demo data reset')};
+const scenarios=[
+ {id:'timerA',label:'Start timer — Focus (A)',run(){S.view='A';S.in='A';S.scr='today';shut();stop();go.run(0);S.lastAct='scenario:timerA'}},
+ {id:'timelineB',label:'Timeline at 13:20 — Day line (B)',run(){S.view='B';S.in='B';S.scr='today';S.day=0;shut();stop();S.lastAct='scenario:timelineB'}},
+ {id:'findC',label:'Quick find — Workbench (C)',run(){S.view='C';S.in='C';S.scr='today';shut();stop();go.find();S.lastAct='scenario:findC'}},
+ {id:'money',label:'Awaiting payment — Money',run(){S.scr='money';shut();stop();S.lastAct='scenario:money'}},
+];
+const initChrome=()=>{$('#swPrev').innerHTML=I('back',20,'flip');$('#swNext').innerHTML=I('next',20,'flip');
+ $('#scn').innerHTML=scenarios.map(s=>`<button type="button" data-sc="${s.id}">${s.label}</button>`).join('');
+ const ft=$('#focusToggle');const syncFocus=()=>{ft.textContent=document.body.classList.contains('focus')?'Show documentation':'Focus prototype'};syncFocus();
+ ft.addEventListener('click',()=>{document.body.classList.toggle('focus');syncFocus();pushUrl()});
+ $('#copyLink').addEventListener('click',async()=>{pushUrl();try{await navigator.clipboard.writeText(location.href);say('Link copied')}catch{say(location.href)}});
+ $('#resetData').addEventListener('click',resetDemo);
+ $('#swPrev').addEventListener('click',()=>cycleView(-1));$('#swNext').addEventListener('click',()=>cycleView(1));
+ document.getElementById('scn').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b)return;scenarios.find(s=>s.id===b.dataset.sc).run();ctl();draw(b.dataset.sc==='findC'?1:0)});
+};
 const stop=()=>{const r=live();if(r)r.s=sec(r);S.run=null};
 let tm;const say=m=>{S.msg=m;clearTimeout(tm);tm=setTimeout(()=>{S.msg='';document.querySelectorAll('.st').forEach(e=>e.remove())},1800)};
 const addTask=(n,o)=>tasks.push({id:tasks.length,n:[n,n],p:0,d:0,c:0,s:0,e:1,...o});
 const shut=()=>{S.sheet=null;S.q=''};
 const go={
- go(v){S.scr=v;shut()},proj(v){S.pid=+v;S.scr='project';shut()},hide(){S.hide=!S.hide},day(v){S.day=+v},tab(v){S.tab=v},mt(v){S.mt=v},
- done(v){const x=tasks[v];if(S.run===x.id)stop();x.done=!x.done},
- run(v){v=+v;if(S.run===v)stop();else{stop();S.run=v;S.t0=Date.now();tasks[v].st='inProgress'}},
- sel(v){S.sel=+v;S.q='';S.sheet='task';return 1},add(){S.sheet='add';S.ty='task';S.q='';return 1},ty(v){const i=$('.sh [name=n]');S.q=i?i.value:'';S.ty=v},find(){S.sheet='find';S.q='';return 1},close(){shut()},
- addq(){addTask(S.q.trim(),{});say(t('added'));shut()},pay(v){tasks[v].paid=1}
+ go(v){S.scr=v;S.lastAct='nav:'+v;shut()},proj(v){S.pid=+v;S.scr='project';S.lastAct='project:'+v;shut()},hide(){S.hide=!S.hide;S.lastAct='toggle hide amounts'},day(v){S.day=+v;S.lastAct='day:'+v},tab(v){S.tab=v;S.lastAct='tab:'+v},mt(v){S.mt=v;S.lastAct='money tab:'+v},
+ done(v){const x=tasks[v];if(S.run===x.id)stop();x.done=!x.done;S.lastAct='toggle done:'+v},
+ run(v){v=+v;if(S.run===v){stop();S.lastAct='pause:'+v}else{stop();S.run=v;S.t0=Date.now();tasks[v].st='inProgress';S.lastAct='run:'+v}},
+ sel(v){S.sel=+v;S.q='';S.sheet='task';S.lastAct='select:'+v;return 1},add(){S.sheet='add';S.ty='task';S.q='';S.lastAct='add sheet';return 1},ty(v){const i=$('.sh [name=n]');S.q=i?i.value:'';S.ty=v},find(){S.sheet='find';S.q='';S.lastAct='find';return 1},close(){shut()},
+ addq(){addTask(S.q.trim(),{});say(t('added'));shut();S.lastAct='add task from find'},pay(v){tasks[v].paid=1;S.lastAct='mark paid:'+v}
 };
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-set]');
- if(s){let v=s.dataset.v;S[s.dataset.set]=v=='true'?true:v=='false'?false:s.dataset.set=='lang'?+v:v;shut();const k=s.dataset.set;ctl();draw();document.querySelector(`[data-set=${k}][data-v="${v}"]`).focus();return}
+ if(s){let v=s.dataset.v;S[s.dataset.set]=v=='true'?true:v=='false'?false:s.dataset.set==='lang'?+v:v;if(s.dataset.set==='view'&&v!=='all')S.in=v;S.lastAct='control:'+s.dataset.set+'='+v;shut();const k=s.dataset.set;ctl();draw();document.querySelector(`[data-set=${k}][data-v="${v}"]`).focus();return}
  const b=e.target.closest('[data-a]');
  if(b){S.in=b.closest('.f').dataset.d;draw(go[b.dataset.a](b.dataset.v));return}
  if(e.target.classList.contains('ov')){shut();draw()}
@@ -336,14 +449,16 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');i
  if(S.ty=='income'||S.ty=='expense')extra.push({n:[n,n],c,k:S.ty=='income'?1:0});else addTask(n,{p:+d.get('p'),c,...(S.ty=='meeting'?{at:d.get('at')}:{})});
  say(t('added'));shut();draw()});
 document.addEventListener('input',e=>{if(e.target.matches('[data-q]')){S.q=e.target.value;e.target.nextElementSibling.innerHTML=res()}});
+const typing=()=>{const t=document.activeElement;return t&&(t.matches('input,textarea,select')||t.isContentEditable)};
 document.addEventListener('keydown',e=>{
  if(e.key=='Escape'&&S.sheet){shut();draw()}
+ if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!typing()&&S.view!=='all'){e.preventDefault();cycleView(e.key==='ArrowRight'?1:-1)}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'&&(S.view=='C'||S.view=='all')){e.preventDefault();S.in='C';go.find();draw(1)}
  if(e.key=='Tab'){const d=$('.sh');if(d&&d.contains(document.activeElement)){const a=[...d.querySelectorAll('button,input,select')],i=a.indexOf(document.activeElement);if(e.shiftKey?i==0:i==a.length-1){e.preventDefault();a[e.shiftKey?a.length-1:0].focus()}}}
 });
 setInterval(()=>{const r=live();if(r)document.querySelectorAll(`[data-tick="${r.id}"]`).forEach(e=>e.textContent=hms(sec(r)))},1000);
 addEventListener('resize',fit);
-ctl();draw();
+initChrome();ctl();draw();
 }
 </script>
 </body>
