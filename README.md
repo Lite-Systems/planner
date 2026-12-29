@@ -1,13 +1,13 @@
-# Smart Planner
+# Planner AI
 
 [**التوثيق بالعربية / Documentation in Arabic**](./docs/DOCUMENTATION_AR.md)
 
-Smart Planner is a comprehensive freelance, project, task, and finance management app built with Flutter. It combines project tracking, time billing, income/expense management, wallets, reminders, PDF invoicing, voice input, backup/restore, and full Arabic/English localization in one offline-first app.
+Planner AI is a comprehensive freelance, project, task, and finance management app built with Flutter. It combines project tracking, time billing, income/expense management, wallets, reminders, PDF invoicing, voice input, backup/restore, and full Arabic/English localization in one offline-first app.
 
-- **App name:** Smart Planner
+- **App name:** Planner AI
 - **Package:** `planner` · **Version:** 1.4.0+14
 - **Bundle ID (iOS):** `com.litesystems.smartplanner`
-- **UI:** Responsive Cupertino with one ink teal style in light and dark themes. Phones use a bottom bar, tablets a narrow rail and wide windows a labelled sidebar, with Today, Tasks (from 600px), Projects, Add, Money and More
+- **UI:** Responsive Cupertino in light and dark themes, with an indigo primary color that can be changed in Settings. Phones use a bottom bar, tablets a narrow rail and wide windows a labelled sidebar, with Today, Tasks (from 600px), Projects, Add, Money and More
 - **Platforms:** Android, iOS, Web, macOS, Windows, Linux
 
 ## Optional accounts and sync
@@ -64,6 +64,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 ### Assistant (macOS, optional)
 - Asks the AI agents already signed in on your Mac: Claude Code, Cursor, Codex (GPT), OpenCode, or one you add. No API keys
 - Morning brief, project status with GitHub activity, and free questions, on demand or on a schedule
+- The latest results show on Today, under the task meter
 - Suggests new tasks and notes; nothing is saved until you add it
 - Off by default. Needs a small helper on the Mac: see [the assistant guide](docs/ASSISTANT.md)
 - Results sync with your account and can be read on other devices
@@ -128,7 +129,7 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 
 - Optional biometric/PIN app lock with auto-lock when the app goes to background (`AppLockGate`)
 - Compact splash screen with settings preload and saved-locale restore; no artificial animation delay
-- Settings is one page with headed groups: General (language, dark mode), Money (currencies, hourly cost), Privacy (app lock, hide amounts), Reminders (morning brief, on-time reminders), Modules (expenses, tasks), Invoices (print options), Desktop (compact density, which sets lists and cards closer together, last section, shortcuts, macOS widget), Backup, and Reset
+- Settings is one page with headed groups: General (language, dark mode, primary color), Money (currencies, hourly cost), Privacy (app lock, hide amounts), Reminders (morning brief, on-time reminders), Modules (expenses, tasks), Invoices (print options), Desktop (compact density, which sets lists and cards closer together, last section, shortcuts, macOS widget), Backup, and Reset
 - Wallets, Archive and Account open from More
 - The bottom bar or side rail stays visible in editors; leaving an editor with unsaved changes asks first
 - Honours the system's reduced-motion setting

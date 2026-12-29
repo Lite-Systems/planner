@@ -16,13 +16,14 @@ import '../../core/widgets/app_ui.dart';
 import '../../models/project_task.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../assistant/widgets/assistant_brief_card.dart';
+import '../assistant/widgets/assistant_home_panel.dart';
 import '../money/widgets/awaiting_payment.dart';
 import '../shell/add_sheet.dart';
 import '../shell/app_search.dart';
 import '../shell/app_sections.dart';
 import '../todos/todos_screen.dart';
 import 'widgets/day_items.dart';
+import 'widgets/day_summary.dart';
 import 'widgets/sticky_notes_section.dart';
 import 'widgets/task_details.dart';
 import 'widgets/task_meter.dart';
@@ -233,7 +234,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 _week(),
                 const SizedBox(height: _gap),
                 _meetings(plan, split: true),
-                const AwaitingPayment(padding: EdgeInsets.only(top: _gap)),
+                const AwaitingPayment(
+                  padding: EdgeInsets.only(top: _gap),
+                  panel: true,
+                ),
                 const SizedBox(height: _gap),
                 const StickyNotesSection(),
               ],
@@ -245,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  static const _gap = 32.0;
+  static const _gap = 20.0;
 
   Widget _dayView(
     DayPlan plan, {
@@ -260,12 +264,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       padding: padding.add(EdgeInsets.only(top: top)),
       sliver: SliverToBoxAdapter(child: child),
     );
-    // Rows are a little wider than the page, so that their boxes and buttons
-    // line up with the text around them.
-    final rowPadding = EdgeInsetsDirectional.only(
-      start: start - 10,
-      end: end - 10,
-    );
 
     List<Widget> section(
       String title,
@@ -279,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               title: title,
               tasks: tasks,
               danger: danger,
-              padding: rowPadding,
+              padding: padding,
               shownId: shown?.id,
               onOpen: open,
             ),
@@ -291,6 +289,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       controller: _scrollController,
       slivers: [
         if (!split) block(_week(), top: 0),
+        if (!plan.isEmpty)
+          block(DaySummary(plan: plan), top: split ? 8 : AppSpacing.md),
         for (final (index, task) in plan.now.indexed)
           block(
             index == 0
@@ -304,11 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     task: task,
                     onOpen: () => open(task),
                   ),
-            top: index > 0
-                ? 10
-                : split
-                ? 8
-                : 20,
+            top: index > 0 ? 10 : AppSpacing.md,
           ),
         if (empty != null)
           block(
@@ -325,13 +321,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : () => addEntry(context, AddKind.task, dueDate: plan.day),
               ),
             ),
-            top: split ? 8 : 20,
+            top: !plan.isEmpty
+                ? AppSpacing.md
+                : split
+                ? 8
+                : AppSpacing.md,
           ),
         if (plan.isToday)
           SliverPadding(
             padding: padding,
             sliver: const SliverToBoxAdapter(
-              child: AssistantBriefCard(padding: EdgeInsets.only(top: 16)),
+              child: AssistantHomePanel(padding: EdgeInsets.only(top: 16)),
             ),
           ),
         if (!split) block(_meetings(plan, split: false)),
@@ -348,7 +348,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           SliverPadding(
             padding: padding,
             sliver: const SliverToBoxAdapter(
-              child: AwaitingPayment(padding: EdgeInsets.only(top: 20)),
+              child: AwaitingPayment(
+                padding: EdgeInsets.only(top: 20),
+                panel: true,
+              ),
             ),
           ),
           block(const StickyNotesSection()),
@@ -406,13 +409,14 @@ class _DaySectionState extends State<_DaySection> {
   Map<String, DayTaskRow> _rows = const {};
   Locale? _locale;
 
-  DayTaskRow _row(ProjectTask task) {
+  DayTaskRow _row(ProjectTask task, {required bool divider}) {
     final selected = task.id == widget.shownId;
     final old = _rows[task.id];
     if (old != null &&
         identical(old.task, task) &&
         old.selected == selected &&
-        old.showDueDate == widget.danger) {
+        old.showDueDate == widget.danger &&
+        old.divider == divider) {
       return old;
     }
     return DayTaskRow(
@@ -420,6 +424,7 @@ class _DaySectionState extends State<_DaySection> {
       task: task,
       selected: selected,
       showDueDate: widget.danger,
+      divider: divider,
       onOpen: () => widget.onOpen(task),
     );
   }
@@ -434,44 +439,62 @@ class _DaySectionState extends State<_DaySection> {
       _locale = context.locale;
       _rows = const {};
     }
-    _rows = {for (final task in tasks.take(rows)) task.id: _row(task)};
+    _rows = {
+      for (final (index, task) in tasks.take(rows).indexed)
+        task.id: _row(task, divider: fold || index < rows - 1),
+    };
     final color = widget.danger ? AppColors.danger(context) : null;
     return SliverPadding(
-      padding: widget.padding,
-      sliver: SliverList.builder(
-        itemCount: rows + (fold ? 2 : 1),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(10, 28, 10, 2),
+      padding: widget.padding.add(const EdgeInsets.only(top: 20)),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            sliver: SliverToBoxAdapter(
               child: CountedHeading(
                 title: widget.title.tr(),
                 count: tasks.length,
                 color: color,
               ),
-            );
-          }
-          if (index > rows) {
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: CupertinoButton(
-                key: ValueKey('show-all-${widget.title}'),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(44, 48),
-                onPressed: () => setState(() => _expanded = true),
-                child: Text(
-                  'showAllCount'.tr(args: ['${tasks.length}']),
-                  style: AppText.body(context).copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryText(context),
-                  ),
+            ),
+          ),
+          DecoratedSliver(
+            decoration: AppCard.container(context, radius: AppRadius.lg),
+            sliver: SliverPadding(
+              padding: const EdgeInsets.all(6),
+              sliver: _list(rows, fold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(int rows, bool fold) {
+    final tasks = widget.tasks;
+    return SliverList.builder(
+      itemCount: rows + (fold ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == rows) {
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CupertinoButton(
+              key: ValueKey('show-all-${widget.title}'),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(44, 48),
+              onPressed: () => setState(() => _expanded = true),
+              child: Text(
+                'showAllCount'.tr(args: ['${tasks.length}']),
+                style: AppText.body(context).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryText(context),
                 ),
               ),
-            );
-          }
-          return _rows[tasks[index - 1].id];
-        },
-      ),
+            ),
+          );
+        }
+        return _rows[tasks[index].id];
+      },
     );
   }
 }

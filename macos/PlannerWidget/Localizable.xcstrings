@@ -15,7 +15,7 @@
         }
       }
     },
-    "Enable the macOS widget in Planner Settings." : {
+    "Enable the macOS widget in Planner AI Settings." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -25,7 +25,7 @@
         }
       }
     },
-    "Open Planner to view your tasks" : {
+    "Open Planner AI to view your tasks" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -36,13 +36,13 @@
         }
       }
     },
-    "Smart Planner" : {
+    "Planner AI" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "المخطط الذكي"
+            "value" : "Planner AI"
           }
         }
       }

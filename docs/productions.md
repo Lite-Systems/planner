@@ -1,4 +1,4 @@
-# Smart Planner — Google Play production pack
+# Planner AI — Google Play production pack
 
 Version 1.0.0.
 

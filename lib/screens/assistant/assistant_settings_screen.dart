@@ -130,6 +130,32 @@ class AssistantSettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+        if (supported && provider.isEnabled)
+          AppListSection(
+            title: 'assistantNotifications'.tr(),
+            children: [
+              AppSwitchRow(
+                title: 'assistantNotify'.tr(),
+                subtitle: 'assistantNotifyInfo'.tr(),
+                switchKey: const ValueKey('assistant-notify'),
+                value: provider.notifies,
+                onChanged: provider.setNotifies,
+              ),
+              if (provider.notifies)
+                for (final (notice, label) in const [
+                  (AgentNotice.brief, 'assistantNotifyBriefs'),
+                  (AgentNotice.project, 'assistantNotifyProjects'),
+                  (AgentNotice.ask, 'assistantNotifyQuestions'),
+                  (AgentNotice.failed, 'assistantNotifyFailed'),
+                ])
+                  AppSwitchRow(
+                    title: label.tr(),
+                    switchKey: ValueKey('assistant-notify-${notice.name}'),
+                    value: provider.notifiesAbout(notice),
+                    onChanged: (on) => provider.setNotifiesAbout(notice, on),
+                  ),
+            ],
+          ),
         if (provider.isReady || provider.runs.isNotEmpty)
           AppListSection(
             children: [

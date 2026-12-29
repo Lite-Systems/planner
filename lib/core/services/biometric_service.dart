@@ -17,7 +17,7 @@ class BiometricService {
       }
 
       return await auth.authenticate(
-        localizedReason: 'Please authenticate to access Smart Planner',
+        localizedReason: 'Please authenticate to access Planner AI',
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

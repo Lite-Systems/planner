@@ -7,6 +7,8 @@ import '../../../providers/locale_provider.dart';
 import '../../../providers/project_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/wallet_provider.dart';
+import '../../../core/utils/app_colors.dart';
+import 'primary_color_sheet.dart';
 import 'setting_choice.dart';
 import '../../../core/widgets/app_alert.dart';
 
@@ -31,6 +33,29 @@ class SettingsGeneralSection extends StatelessWidget {
           title: 'darkMode'.tr(),
           value: darkMode,
           onChanged: context.read<SettingsProvider>().setDarkMode,
+        ),
+        AppOptionRow(
+          key: const ValueKey('primary-color'),
+          title: 'primaryColor'.tr(),
+          onTap: () => showPrimaryColorSheet(context),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: context.select<SettingsProvider, Color>(
+                    (s) => s.primaryColor,
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.separator(context)),
+                ),
+              ),
+              const CupertinoListTileChevron(),
+            ],
+          ),
         ),
       ],
     );

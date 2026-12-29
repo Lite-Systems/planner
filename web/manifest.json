@@ -1,11 +1,11 @@
 {
-    "name": "Planner",
-    "short_name": "Planner",
+    "name": "Planner AI",
+    "short_name": "Planner AI",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#ffffff",
-    "theme_color": "#17565F",
-    "description": "A new Flutter project.",
+    "theme_color": "#4F46E5",
+    "description": "Plan projects, tasks and money with an AI assistant.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

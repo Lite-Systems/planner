@@ -4,10 +4,10 @@ import 'package:planner_agent_helper/planner_agent_helper.dart';
 
 const _usage =
     '''
-Smart Planner helper $helperVersion
+Planner AI helper $helperVersion
 
   serve   Wait for the app (started for you at login)
-  pair    Show a code to type into Smart Planner
+  pair    Show a code to type into Planner AI
 ''';
 
 Future<void> main(List<String> arguments) async {
@@ -39,7 +39,7 @@ Future<void> main(List<String> arguments) async {
       final code = await HelperServer.newPairingCode(store, DateTime.now());
       stdout.writeln(
         'Code: $code\n'
-        'Type it in Smart Planner: More, Assistant. It works for 10 minutes.',
+        'Type it in Planner AI: More, Assistant. It works for 10 minutes.',
       );
     default:
       stdout.write(_usage);

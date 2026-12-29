@@ -462,6 +462,46 @@ void main() {
     );
   });
 
+  test('notifications can be turned off, all or by kind', () async {
+    await connect();
+    final ask = AgentRun.fromMap({...result(), 'scheduleId': 's'})!;
+    final project = AgentRun.fromMap({
+      ...result(),
+      'kind': 'project',
+      'scheduleId': 's',
+    })!;
+    final failed = AgentRun.fromMap({
+      ...result(),
+      'scheduleId': 's',
+      'status': 'failed',
+      'error': 'limit',
+      'result': null,
+    })!;
+    bool tells(AgentRun run) => agent.announces(run, watching: true);
+    expect([ask, project, failed].every(tells), isTrue);
+    expect(
+      agent.announces(AgentRun.fromMap(result())!, watching: true),
+      isFalse,
+    );
+
+    await agent.setNotifiesAbout(AgentNotice.ask, false);
+    expect(tells(ask), isFalse);
+    expect(tells(project), isTrue);
+    expect(tells(failed), isTrue);
+    await agent.setNotifiesAbout(AgentNotice.failed, false);
+    expect(tells(failed), isFalse);
+
+    await agent.setNotifies(false);
+    expect(tells(project), isFalse);
+    agent = await create();
+    expect(agent.notifies, isFalse);
+    await agent.setNotifies(true);
+    expect(tells(project), isTrue);
+    expect(tells(ask), isFalse);
+    await agent.setNotifiesAbout(AgentNotice.ask, true);
+    expect(tells(ask), isTrue);
+  });
+
   test('on other systems nothing is sent and results still show', () async {
     await helper.setAccountPreference(
       'agentRun:x',

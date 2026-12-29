@@ -1,13 +1,13 @@
 # Google Play Store Listing Text
 
 ## Title (Max 30 characters)
-Smart Planner - مهام ومالية
+Planner AI - مهام ومالية
 
 ## Short Description (Max 80 characters)
 أدِر مشاريعك ووقتك وإيراداتك ومصروفاتك محلياً على جهازك، بالعربية والإنجليزية.
 
 ## Full Description (Max 4000 characters)
-Smart Planner تطبيق محلي لإدارة المشاريع والمهام وتتبع الوقت والإيرادات والمصروفات في مكان واحد. بياناتك تبقى على جهازك.
+Planner AI تطبيق محلي لإدارة المشاريع والمهام وتتبع الوقت والإيرادات والمصروفات في مكان واحد. بياناتك تبقى على جهازك.
 
 المميزات:
 
@@ -24,7 +24,7 @@ Smart Planner تطبيق محلي لإدارة المشاريع والمهام �
 - تصدير فاتورة المشروع PDF
 - العربية والإنجليزية والوضع الداكن
 
-حمّل Smart Planner وابدأ بتنظيم عملك ومالك على جهازك.
+حمّل Planner AI وابدأ بتنظيم عملك ومالك على جهازك.
 
 ## Existing visual assets
 - Screenshots: `home.jpg`, `expenses.jpg`, `settings.jpg`

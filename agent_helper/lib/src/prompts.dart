@@ -30,7 +30,7 @@ String buildPrompt({
   final cut = data.length > _maxData;
   if (cut) data = data.substring(0, _maxData);
   return '''
-You are the assistant inside Smart Planner, an app where one person plans client projects, tasks and money.
+You are the assistant inside Planner AI, an app where one person plans client projects, tasks and money.
 Today is $weekday $day, $time local time.
 
 # Your job

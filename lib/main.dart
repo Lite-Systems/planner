@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:upgrader/upgrader.dart';
 
 import 'core/utils/app_layout.dart';
+import 'core/utils/app_palette.dart';
 import 'core/utils/app_thems.dart';
 import 'providers/settings_provider.dart';
 import 'providers/account_provider.dart';
@@ -225,6 +226,9 @@ class PlannerApp extends StatelessWidget {
     final isDarkMode = context.select<SettingsProvider, bool>(
       (s) => s.isDarkMode,
     );
+    final palette = AppPalette(
+      context.select<SettingsProvider, Color>((s) => s.primaryColor),
+    );
     final accountId = context.select<AccountProvider, String?>(
       (a) => a.workspaceId,
     );
@@ -233,15 +237,20 @@ class PlannerApp extends StatelessWidget {
       navigatorKey: plannerNavigatorKey,
       title: 'appName'.tr(),
       debugShowCheckedModeBanner: false,
-      theme: isDarkMode ? AppThems.darkTheme() : AppThems.lightTheme(),
+      theme: isDarkMode
+          ? AppThems.darkTheme(palette)
+          : AppThems.lightTheme(palette),
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
       home: const SplashScreen(),
       scrollBehavior: const AppScrollBehavior(),
-      builder: (context, child) => AppLayoutHost(
-        child: AccountGuard(
-          child: AppLockGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppPaletteScope(
+        palette: palette,
+        child: AppLayoutHost(
+          child: AccountGuard(
+            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

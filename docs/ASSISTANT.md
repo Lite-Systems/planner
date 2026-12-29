@@ -8,8 +8,8 @@ It runs on macOS. Other devices show the results.
 
 1. Sign in to at least one agent in Terminal: `claude`, `cursor-agent`,
    `codex` or `opencode`. For GitHub, run `gh auth login`.
-2. In Smart Planner on the same Mac, open **More → Assistant** and press
-   **Turn on**, then **Run in Terminal**. macOS asks once whether Smart Planner
+2. In Planner AI on the same Mac, open **More → Assistant** and press
+   **Turn on**, then **Run in Terminal**. macOS asks once whether Planner AI
    may control Terminal. The installer needs Dart, which comes with Flutter.
 3. Enter the code that Terminal shows. **Show a new code** gives another one.
 
@@ -28,7 +28,10 @@ removes the helper and all its data.
   project page has the same status button.
 - **GitHub repositories** are part of the project form, as `owner/name`.
 - **Schedules** run on chosen days. The morning brief uses the days and time in
-  Settings, starts 15 minutes earlier, and shows on Today.
+  Settings and starts 15 minutes earlier.
+- **Today** shows the latest results under the task meter.
+- **Notifications** for results are turned on or off, all together or by
+  kind, in the assistant's settings. Results are saved either way.
 - **Suggestions** are new tasks and notes. Nothing is saved until you add it.
   The assistant cannot change, finish, delete or pay anything.
 
@@ -44,7 +47,7 @@ removes the helper and all its data.
 ## How it works
 
 ```
-Smart Planner (Mac)  <-- 127.0.0.1:47615 -->  helper  -->  claude / cursor-agent / codex / opencode
+Planner AI (Mac)     <-- 127.0.0.1:47615 -->  helper  -->  claude / cursor-agent / codex / opencode
       |                                          '------>  gh (reads GitHub)
       '-- account sync --> results on other devices
 ```
@@ -97,7 +100,7 @@ Add it to
 ```
 
 The request arrives on standard input, and the answer is read from standard
-output. Smart Planner cannot switch off the tools of such an agent, so it may
+output. Planner AI cannot switch off the tools of such an agent, so it may
 read files or use the web. The app says so next to its name.
 
 ## Tests

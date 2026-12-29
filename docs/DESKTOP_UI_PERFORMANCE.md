@@ -228,7 +228,7 @@ keeps the switch off. Restart the app to load its new native signature before
 trying the switch again.
 
 After installing/running the signed app, enable the switch, right-click the
-desktop > Edit Widgets > Smart Planner, and choose a size. macOS requires the
+desktop > Edit Widgets > Planner AI, and choose a size. macOS requires the
 user to place the widget; the app provides setup instructions and a shortcut
 to Desktop settings.
 

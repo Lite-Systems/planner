@@ -49,7 +49,7 @@ typedef HelperStatus = ({
   bool? github,
 });
 
-/// Talks to the Smart Planner helper, a small program on this Mac that starts
+/// Talks to the Planner AI helper, a small program on this Mac that starts
 /// AI agents. The app is sandboxed and cannot start them itself. See
 /// docs/ASSISTANT.md.
 class AgentService {

@@ -344,9 +344,13 @@ class AppTextField extends StatelessWidget {
     this.semanticLabel,
     this.onChanged,
     this.error = false,
+    this.fill,
   });
 
   final TextEditingController controller;
+
+  /// The field's background, for fields that sit on a card.
+  final Color? fill;
   final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final int maxLines;
@@ -371,6 +375,7 @@ class AppTextField extends StatelessWidget {
         decoration: AppCard.container(
           context,
           radius: AppRadius.md,
+          color: fill,
           border: error
               ? Border.all(color: AppColors.danger(context), width: 1.5)
               : null,

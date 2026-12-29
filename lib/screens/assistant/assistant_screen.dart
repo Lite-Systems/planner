@@ -8,19 +8,17 @@ import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/widgets/app_form.dart';
-import '../../core/widgets/app_list_section.dart';
 import '../../core/widgets/app_pickers.dart';
 import '../../core/widgets/app_ui.dart';
 import '../../models/agent_run.dart';
 import '../../models/project.dart';
 import '../../providers/agent_provider.dart';
 import '../../providers/project_provider.dart';
-import '../../providers/settings_provider.dart';
 import '../more/more_page.dart';
 import 'assistant_actions.dart';
-import 'assistant_run_screen.dart';
 import 'assistant_schedules_screen.dart';
 import 'assistant_settings_screen.dart';
+import 'widgets/assistant_result.dart';
 
 /// Ask an AI agent about the planner, and read what it answered before.
 class AssistantScreen extends StatelessWidget {
@@ -69,12 +67,27 @@ class AssistantScreen extends StatelessWidget {
         },
         if (runs.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xxxl),
-          AppListSection(
-            title: 'assistantResults'.tr(),
-            children: [
-              for (final run in runs)
-                _RunRow(key: ValueKey('run-${run.id}'), run: run),
-            ],
+          CountedHeading(title: 'assistantResults'.tr(), count: runs.length),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: AppCard.container(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, run) in runs.indexed) ...[
+                  if (index > 0) const AppDivider(),
+                  AgentRunTile(
+                    key: ValueKey('run-${run.id}'),
+                    run: run,
+                    preview: true,
+                  ),
+                ],
+              ],
+            ),
           ),
         ] else if (provider.isReady)
           Padding(
@@ -104,7 +117,26 @@ class _Panel extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppText.heading(context)),
+        Row(
+          spacing: AppSpacing.md,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.selected(context),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(
+                CupertinoIcons.sparkles,
+                size: 17,
+                color: AppColors.primaryText(context),
+              ),
+            ),
+            Expanded(child: Text(title, style: AppText.heading(context))),
+          ],
+        ),
         if (text != null) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(text!, style: AppText.body(context).copyWith(height: 1.45)),
@@ -465,152 +497,197 @@ class _ComposerState extends State<_Composer> {
       );
     }
     final known = provider.agentById(agent);
+    final actions = [
+      (
+        'brief',
+        CupertinoIcons.sun_max,
+        'assistantBriefNow',
+        _busy ? null : () => _start(AgentRunKind.brief),
+      ),
+      (
+        'project',
+        CupertinoIcons.briefcase,
+        'projectStatusSummary',
+        _busy ? null : _pickProject,
+      ),
+      (
+        'schedules',
+        CupertinoIcons.clock,
+        'assistantSchedules',
+        () => Navigator.of(context).push(
+          NoAnimationPageRoute(
+            builder: (_) => const AssistantSchedulesScreen(),
+          ),
+        ),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
-          key: const ValueKey('assistant-question'),
-          controller: _question,
-          maxLines: 3,
-          placeholder: 'assistantAskHint'.tr(),
-          semanticLabel: 'assistantQuestion'.tr(),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: CupertinoButton(
-                  key: const ValueKey('assistant-agent'),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(44, 44),
-                  onPressed: () => pickDefaultAgent(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          provider.agentName(agent),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(context),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: AppCard.container(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.md,
+            children: [
+              AppTextField(
+                key: const ValueKey('assistant-question'),
+                controller: _question,
+                maxLines: 3,
+                fill: AppColors.backgroundColor(context),
+                placeholder: 'assistantAskHint'.tr(),
+                semanticLabel: 'assistantQuestion'.tr(),
+              ),
+              Row(
+                spacing: AppSpacing.sm,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: CupertinoButton(
+                        key: const ValueKey('assistant-agent'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        color: AppColors.backgroundColor(context),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        minimumSize: const Size(44, 44),
+                        onPressed: () => pickDefaultAgent(context),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            Icon(
+                              CupertinoIcons.sparkles,
+                              size: 15,
+                              color: AppColors.primaryText(context),
+                            ),
+                            Flexible(
+                              child: Text(
+                                provider.agentName(agent),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.body(context).copyWith(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              CupertinoIcons.chevron_down,
+                              size: 13,
+                              color: AppColors.secondaryLabel(context),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        CupertinoIcons.chevron_down,
-                        size: 14,
-                        color: AppColors.secondaryLabel(context),
-                      ),
-                    ],
+                    ),
                   ),
+                  AppButton(
+                    key: const ValueKey('assistant-ask'),
+                    icon: CupertinoIcons.arrow_up,
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            final question = _question.text.trim();
+                            if (question.isEmpty) return;
+                            _start(AgentRunKind.ask, question: question);
+                          },
+                    label: 'assistantAsk'.tr(),
+                  ),
+                ],
+              ),
+              if (known?.signedIn == false)
+                Text(
+                  agentErrorText('signedOut', provider.agentName(agent)),
+                  style: AppText.bodySecondary(context),
                 ),
-              ),
-            ),
-            AppButton(
-              key: const ValueKey('assistant-ask'),
-              onPressed: _busy
-                  ? null
-                  : () {
-                      final question = _question.text.trim();
-                      if (question.isEmpty) return;
-                      _start(AgentRunKind.ask, question: question);
-                    },
-              label: 'assistantAsk'.tr(),
-            ),
-          ],
+            ],
+          ),
         ),
-        if (known?.signedIn == false)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text(
-              agentErrorText('signedOut', provider.agentName(agent)),
-              style: AppText.bodySecondary(context),
-            ),
-          ),
-        const SizedBox(height: AppSpacing.lg),
-        for (final (name, icon, label, onTap) in [
-          (
-            'brief',
-            CupertinoIcons.sun_max,
-            'assistantBriefNow',
-            _busy ? null : () => _start(AgentRunKind.brief),
-          ),
-          (
-            'project',
-            CupertinoIcons.briefcase,
-            'projectStatusSummary',
-            _busy ? null : _pickProject,
-          ),
-          (
-            'schedules',
-            CupertinoIcons.clock,
-            'assistantSchedules',
-            () => Navigator.of(context).push(
-              NoAnimationPageRoute(
-                builder: (_) => const AssistantSchedulesScreen(),
+        const SizedBox(height: AppSpacing.md),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final tiles = [
+              for (final (name, icon, label, onTap) in actions)
+                _ActionTile(
+                  key: ValueKey('assistant-$name'),
+                  icon: icon,
+                  label: label.tr(),
+                  onTap: onTap,
+                ),
+            ];
+            final roomy =
+                constraints.maxWidth >=
+                MediaQuery.textScalerOf(context).scale(420);
+            if (!roomy) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.sm,
+                children: tiles,
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.sm,
+                children: [for (final tile in tiles) Expanded(child: tile)],
               ),
-            ),
-          ),
-        ])
-          AppRow(
-            key: ValueKey('assistant-$name'),
-            leading: AppRowIcon(icon),
-            title: label.tr(),
-            trailing: const CupertinoListTileChevron(),
-            divider: name != 'schedules',
-            onTap: onTap,
-          ),
+            );
+          },
+        ),
       ],
     );
   }
 }
 
-class _RunRow extends StatelessWidget {
-  const _RunRow({super.key, required this.run});
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
-  final AgentRun run;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    // A title may name an amount.
-    final hidden = context.select<SettingsProvider, bool>((s) => s.hideAmounts);
-    final provider = context.read<AgentProvider>();
-    final title = run.kind == AgentRunKind.ask && !hidden
-        ? run.question
-        : run.title.isEmpty || hidden
-        ? agentRunKindLabel(run.kind)
-        : run.title;
-    final open = run.suggestions
-        .where((s) => s.state == SuggestionState.open)
-        .length;
-    final details = [
-      if (!run.isFinished)
-        (run.status == 'waiting' ? 'assistantWaiting' : 'assistantWorking').tr(
-          namedArgs: {'agent': provider.agentName(run.agent)},
-        )
-      else ...[
-        agentRunTime(context, run),
-        if (run.failed)
-          'assistantFailed'.tr()
-        else if (open > 0)
-          'assistantOpenSuggestions'.tr(namedArgs: {'count': '$open'}),
-      ],
-    ];
-    return AppRow(
-      title: title,
-      subtitle: Wrap(
-        spacing: AppSpacing.md,
-        children: [for (final text in details) Text(text)],
+  Widget build(BuildContext context) => CupertinoButton(
+    padding: EdgeInsets.zero,
+    minimumSize: const Size(44, 44),
+    onPressed: onTap,
+    child: Container(
+      width: double.infinity,
+      alignment: AlignmentDirectional.centerStart,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: AppCard.container(context, radius: AppRadius.lg),
+      child: Row(
+        spacing: AppSpacing.sm,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.selected(context),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(icon, size: 16, color: AppColors.primaryText(context)),
+          ),
+          Expanded(
+            child: Text(
+              label,
+              style: AppText.body(
+                context,
+              ).copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
-      trailing: run.isFinished
-          ? const CupertinoListTileChevron()
-          : const CupertinoActivityIndicator(radius: 8),
-      divider: false,
-      onTap: () => Navigator.of(context).push(
-        NoAnimationPageRoute(builder: (_) => AssistantRunScreen(id: run.id)),
-      ),
-    );
-  }
+    ),
+  );
 }

@@ -90,10 +90,10 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "Planner" "\0"
+            VALUE "FileDescription", "Planner AI" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "planner" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2025 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2025 Lite Systems. All rights reserved." "\0"
             VALUE "OriginalFilename", "planner.exe" "\0"
             VALUE "ProductName", "Planner" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

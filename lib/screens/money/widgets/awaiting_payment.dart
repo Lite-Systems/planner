@@ -47,7 +47,14 @@ Future<void> markPaid(BuildContext context, ProjectTask task) async {
 }
 
 class AwaitingPayment extends StatefulWidget {
-  const AwaitingPayment({super.key, this.padding = EdgeInsets.zero});
+  const AwaitingPayment({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    this.panel = false,
+  });
+
+  /// Draws the section in a card, as on Today.
+  final bool panel;
 
   /// Around the section, and gone with it when nothing is waiting.
   final EdgeInsetsGeometry padding;
@@ -130,7 +137,16 @@ class _AwaitingPaymentState extends State<AwaitingPayment> {
           ),
       ],
     );
-    return Padding(padding: widget.padding, child: rows);
+    return Padding(
+      padding: widget.padding,
+      child: widget.panel
+          ? Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              decoration: AppCard.container(context, radius: AppRadius.lg),
+              child: rows,
+            )
+          : rows,
+    );
   }
 }
 

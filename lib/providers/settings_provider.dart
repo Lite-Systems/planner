@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import '../core/services/currency_service.dart';
 import '../core/services/database_helper.dart';
+import '../core/utils/app_palette.dart';
 import '../core/utils/currency_helper.dart';
 
 class SettingsProvider with ChangeNotifier {
@@ -12,6 +13,8 @@ class SettingsProvider with ChangeNotifier {
   bool _hasUnlockedOnce = false;
   bool _areSettingsLoaded = false;
   bool _isDarkMode = false;
+  Color _primaryColor = AppPalette.defaultSeed;
+  bool _assistantPromptHidden = false;
   String _currency = CurrencyHelper.egp;
   String _expensesCurrency = CurrencyHelper.usd;
   double _hourCost = 5.0;
@@ -43,6 +46,12 @@ class SettingsProvider with ChangeNotifier {
   bool get isAppLocked => _isAppLocked && _isBiometricEnabled;
   bool get areSettingsLoaded => _areSettingsLoaded;
   bool get isDarkMode => _isDarkMode;
+
+  /// The colour the app's accents are made from.
+  Color get primaryColor => _primaryColor;
+
+  /// Whether the offer on Today to set up the assistant was dismissed.
+  bool get assistantPromptHidden => _assistantPromptHidden;
 
   String get currency => _currency;
   String get expensesCurrency => _expensesCurrency;
@@ -132,6 +141,11 @@ class SettingsProvider with ChangeNotifier {
     _isBiometricEnabled = prefs.getBool('isBiometricEnabled') ?? false;
     _hideAmounts = prefs.getBool('hideAmounts') ?? false;
     _isDarkMode = prefs.getBool('isDarkMode') ?? false;
+    final primary = prefs.getInt('primaryColor');
+    _primaryColor = primary == null
+        ? AppPalette.defaultSeed
+        : Color(primary | 0xFF000000);
+    _assistantPromptHidden = prefs.getBool('assistantPromptHidden') ?? false;
     _currency = CurrencyHelper.normalize(prefs.getString('currency') ?? 'EGP');
     _expensesCurrency = CurrencyHelper.normalize(
       prefs.getString('expensesCurrency') ?? 'USD',
@@ -260,6 +274,23 @@ class SettingsProvider with ChangeNotifier {
     _isDarkMode = value;
     await prefs.setBool('isDarkMode', value);
     notifyListeners();
+  }
+
+  Future<void> setPrimaryColor(Color value) async {
+    final color = Color(value.toARGB32() | 0xFF000000);
+    if (_primaryColor.toARGB32() == color.toARGB32()) return;
+    _primaryColor = color;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('primaryColor', color.toARGB32());
+  }
+
+  Future<void> hideAssistantPrompt() async {
+    if (_assistantPromptHidden) return;
+    _assistantPromptHidden = true;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('assistantPromptHidden', true);
   }
 
   Future<void> setCurrency(String value) async {

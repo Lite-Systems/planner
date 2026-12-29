@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Smart Planner</string>
+	<string>Planner AI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Smart Planner</string>
+	<string>Planner AI</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,11 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Smart Planner uses Face ID to protect your projects and finances.</string>
+	<string>Planner AI uses Face ID to protect your projects and finances.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app requires microphone access to record tasks using your voice.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Smart Planner uses your photo library to attach project cover images.</string>
+	<string>Planner AI uses your photo library to attach project cover images.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>This app requires speech recognition access to transcribe spoken tasks and subtasks.</string>
 	<key>UIApplicationSceneManifest</key>

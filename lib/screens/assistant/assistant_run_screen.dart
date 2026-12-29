@@ -13,6 +13,7 @@ import '../../providers/settings_provider.dart';
 import '../more/more_page.dart';
 import 'assistant_actions.dart';
 import 'widgets/agent_markdown.dart';
+import 'widgets/assistant_result.dart';
 import 'widgets/suggestion_card.dart';
 
 String agentRunTime(BuildContext context, AgentRun run) {
@@ -85,20 +86,36 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
           : null,
       children: [
         if (run != null) ...[
-          if (run.kind == AgentRunKind.ask) ...[
-            Text(run.question, style: AppText.heading(context)),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          Wrap(
+          Row(
             spacing: AppSpacing.md,
             children: [
-              for (final text in [
-                provider.agentName(run.agent),
-                agentRunTime(context, run),
-              ])
-                Text(text, style: AppText.bodySecondary(context)),
+              AgentRunIcon(run),
+              Expanded(
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    AppBadge(
+                      provider.agentName(run.agent),
+                      icon: CupertinoIcons.sparkles,
+                      color: AppColors.primaryText(context),
+                    ),
+                    AppBadge(
+                      agentRunTime(context, run),
+                      icon: CupertinoIcons.clock,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
+          if (run.kind == AgentRunKind.ask && (!hidden || _shown)) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              run.question,
+              style: AppText.heading(context).copyWith(height: 1.35),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           if (!run.isFinished)
             ..._progress(provider, run)
@@ -113,51 +130,72 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
     );
   }
 
+  Widget _card(List<Widget> children, {bool centered = false}) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    decoration: AppCard.container(context),
+    child: Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
+
   List<Widget> _progress(AgentProvider provider, AgentRun run) => [
-    const SizedBox(height: AppSpacing.xxxl),
-    const CupertinoActivityIndicator(radius: 14),
-    const SizedBox(height: AppSpacing.lg),
-    Text(
-      (run.status == 'waiting' ? 'assistantWaiting' : 'assistantWorking').tr(
-        namedArgs: {'agent': provider.agentName(run.agent)},
+    _card(centered: true, [
+      const SizedBox(height: AppSpacing.md),
+      const CupertinoActivityIndicator(radius: 14),
+      const SizedBox(height: AppSpacing.lg),
+      Text(
+        (run.status == 'waiting' ? 'assistantWaiting' : 'assistantWorking').tr(
+          namedArgs: {'agent': provider.agentName(run.agent)},
+        ),
+        textAlign: TextAlign.center,
+        style: AppText.cardTitle(context),
       ),
-      textAlign: TextAlign.center,
-      style: AppText.body(context),
-    ),
-    const SizedBox(height: AppSpacing.xs),
-    Text(
-      'assistantWorkingInfo'.tr(),
-      textAlign: TextAlign.center,
-      style: AppText.bodySecondary(context),
-    ),
-    const SizedBox(height: AppSpacing.lg),
-    Center(
-      child: AppTextButton(
+      const SizedBox(height: AppSpacing.xs),
+      Text(
+        'assistantWorkingInfo'.tr(),
+        textAlign: TextAlign.center,
+        style: AppText.bodySecondary(context),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      AppButton(
         key: const ValueKey('run-cancel'),
         label: 'assistantStop'.tr(),
+        icon: CupertinoIcons.stop_fill,
+        secondary: true,
+        compact: true,
         onPressed: _cancel,
       ),
-    ),
+    ]),
   ];
 
   List<Widget> _failure(AgentProvider provider, AgentRun run) => [
-    Text(
-      agentErrorText(
-        run.message == 'projectMissing' ? run.message : run.error,
-        provider.agentName(run.agent),
+    _card([
+      AppBadge(
+        'assistantFailed'.tr(),
+        icon: CupertinoIcons.exclamationmark_triangle,
+        color: AppColors.danger(context),
       ),
-      style: AppText.body(context),
-    ),
-    if (run.message != null && run.message != 'projectMissing') ...[
-      const SizedBox(height: AppSpacing.sm),
-      Text(run.message!, style: AppText.bodySecondary(context)),
-    ],
-    if (provider.isReady) ...[
-      const SizedBox(height: AppSpacing.lg),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppButton(
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        agentErrorText(
+          run.message == 'projectMissing' ? run.message : run.error,
+          provider.agentName(run.agent),
+        ),
+        style: AppText.body(context).copyWith(height: 1.45),
+      ),
+      if (run.message != null && run.message != 'projectMissing') ...[
+        const SizedBox(height: AppSpacing.sm),
+        Text(run.message!, style: AppText.bodySecondary(context)),
+      ],
+      if (provider.isReady) ...[
+        const SizedBox(height: AppSpacing.lg),
+        AppButton(
           key: const ValueKey('run-retry'),
+          icon: CupertinoIcons.arrow_clockwise,
           onPressed: () => startAssistantRun(
             context,
             run.kind,
@@ -167,34 +205,47 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
           ),
           label: 'retry'.tr(),
         ),
-      ),
-    ],
+      ],
+    ]),
   ];
 
   /// The agent's text can name amounts, which the eye button hides everywhere.
   List<Widget> _cover() => [
-    Text('assistantHidden'.tr(), style: AppText.body(context)),
-    const SizedBox(height: AppSpacing.lg),
-    Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: AppButton(
+    _card([
+      Icon(
+        CupertinoIcons.eye_slash,
+        size: 22,
+        color: AppColors.secondaryLabel(context),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      Text('assistantHidden'.tr(), style: AppText.body(context)),
+      const SizedBox(height: AppSpacing.lg),
+      AppButton(
         key: const ValueKey('run-show'),
         onPressed: () => setState(() => _shown = true),
         label: 'assistantShow'.tr(),
       ),
-    ),
+    ]),
   ];
 
   List<Widget> _result(AgentRun run) => [
-    if (run.title.isNotEmpty) ...[
-      Text(run.title, style: AppText.sectionTitle(context)),
+    _card([
+      if (run.title.isNotEmpty) ...[
+        Text(
+          run.title,
+          style: AppText.sectionTitle(context).copyWith(height: 1.35),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      AgentMarkdown(run.summary),
       const SizedBox(height: AppSpacing.md),
-    ],
-    AgentMarkdown(run.summary),
-    Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: AppTextButton(
+      const AppDivider(),
+      const SizedBox(height: AppSpacing.xs),
+      AppTextButton(
         label: (_copied ? 'copied' : 'copyText').tr(),
+        icon: _copied
+            ? CupertinoIcons.checkmark_alt
+            : CupertinoIcons.doc_on_doc,
         onPressed: () async {
           await Clipboard.setData(
             ClipboardData(text: '${run.title}\n\n${run.summary}'.trim()),
@@ -202,10 +253,13 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
           if (mounted) setState(() => _copied = true);
         },
       ),
-    ),
+    ]),
     if (run.suggestions.isNotEmpty) ...[
       const SizedBox(height: AppSpacing.lg),
-      SectionHeading(title: 'assistantSuggestions'.tr()),
+      CountedHeading(
+        title: 'assistantSuggestions'.tr(),
+        count: run.suggestions.length,
+      ),
       const SizedBox(height: AppSpacing.xs),
       Text(
         'assistantSuggestionsInfo'.tr(),

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the Smart Planner helper for the current Mac user and starts it at
+# Installs the Planner AI helper for the current Mac user and starts it at
 # login. Run again to update it.
 #
 #   tool/install_agent_helper.sh              install or update

@@ -16,10 +16,10 @@ import 'app_colors.dart';
 abstract final class AppRadius {
   static const double xs = 6;
   static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 20;
-  static const double xxl = 24;
+  static const double md = 10;
+  static const double lg = 12;
+  static const double xl = 16;
+  static const double xxl = 20;
 }
 
 // ── Spacing ──────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ abstract final class AppText {
   static TextStyle timer(BuildContext context, {required bool wide}) =>
       TextStyle(
         fontFamily: family,
-        fontSize: wide ? 68 : 50,
+        fontSize: wide ? 52 : 40,
         height: 1.15,
         fontWeight: FontWeight.w500,
         fontFeatures: const [FontFeature.tabularFigures()],
@@ -153,17 +153,8 @@ abstract final class AppText {
   /// [color] as text or an icon on a regular surface or on its own tint.
   /// Colors picked by the user are deepened on light surfaces and lightened
   /// on dark ones where they need it; the app's own colors stay as they are.
-  static Color readable(BuildContext context, Color color) {
-    final luminance = color.computeLuminance();
-    if (AppColors.isDark(context)) {
-      return luminance > 0.34
-          ? color
-          : Color.lerp(color, CupertinoColors.white, 0.45)!;
-    }
-    return luminance < 0.15
-        ? color
-        : Color.lerp(color, CupertinoColors.black, 0.42)!;
-  }
+  static Color readable(BuildContext context, Color color) =>
+      AppColors.readableOn(color, dark: AppColors.isDark(context));
 
   /// The total above a list of records.
   static TextStyle total(BuildContext context) => TextStyle(
@@ -189,8 +180,7 @@ abstract final class AppMotion {
 // ── Card decoration ──────────────────────────────────────────────────────────
 
 abstract final class AppCard {
-  /// Standard flat surface. The fill sets it apart from the page, so it has
-  /// no border of its own.
+  /// Standard flat surface with a hairline border.
   static BoxDecoration container(
     BuildContext context, {
     double radius = AppRadius.xl,
@@ -199,7 +189,7 @@ abstract final class AppCard {
   }) => BoxDecoration(
     color: color ?? AppColors.cardBackground(context),
     borderRadius: BorderRadius.circular(radius),
-    border: border,
+    border: border ?? Border.all(color: AppColors.separator(context)),
   );
 }
 

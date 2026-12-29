@@ -43,56 +43,61 @@ class WeekStrip extends StatelessWidget {
         final forward = (velocity < 0) != rtl;
         onSelect(addDays(day, forward ? 7 : -7));
       },
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    start == weekStartOf(today)
-                        ? 'thisWeek'.tr()
-                        : DateFormat.yMMMM(
-                            context.locale.toString(),
-                          ).format(day),
-                    style: AppText.cardTitle(context),
-                  ),
-                ),
-              ),
-              _WeekButton(
-                key: const ValueKey('week-previous'),
-                icon: CupertinoIcons.chevron_back,
-                label: 'previousWeek'.tr(),
-                onTap: () => onSelect(addDays(day, -7)),
-              ),
-              _WeekButton(
-                key: const ValueKey('week-next'),
-                icon: CupertinoIcons.chevron_forward,
-                label: 'nextWeek'.tr(),
-                onTap: () => onSelect(addDays(day, 7)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        decoration: AppCard.container(context, radius: AppRadius.lg),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const SizedBox(width: 8),
                 Expanded(
-                  child: _Day(
-                    date: addDays(start, i),
-                    selected: DateUtils.isSameDay(addDays(start, i), day),
-                    today: DateUtils.isSameDay(addDays(start, i), today),
-                    colors: [
-                      for (var c = 0; c < weekColorBits; c++)
-                        if (openWork & 1 << (i * weekColorBits + c) != 0) c,
-                    ],
-                    onSelect: onSelect,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      start == weekStartOf(today)
+                          ? 'thisWeek'.tr()
+                          : DateFormat.yMMMM(
+                              context.locale.toString(),
+                            ).format(day),
+                      style: AppText.cardTitle(context),
+                    ),
                   ),
                 ),
-            ],
-          ),
-        ],
+                _WeekButton(
+                  key: const ValueKey('week-previous'),
+                  icon: CupertinoIcons.chevron_back,
+                  label: 'previousWeek'.tr(),
+                  onTap: () => onSelect(addDays(day, -7)),
+                ),
+                _WeekButton(
+                  key: const ValueKey('week-next'),
+                  icon: CupertinoIcons.chevron_forward,
+                  label: 'nextWeek'.tr(),
+                  onTap: () => onSelect(addDays(day, 7)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: _Day(
+                      date: addDays(start, i),
+                      selected: DateUtils.isSameDay(addDays(start, i), day),
+                      today: DateUtils.isSameDay(addDays(start, i), today),
+                      colors: [
+                        for (var c = 0; c < weekColorBits; c++)
+                          if (openWork & 1 << (i * weekColorBits + c) != 0) c,
+                      ],
+                      onSelect: onSelect,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

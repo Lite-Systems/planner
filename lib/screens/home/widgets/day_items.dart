@@ -205,6 +205,7 @@ class DayTaskRow extends StatelessWidget {
     this.showPaid = false,
     this.showProject = true,
     this.picked,
+    this.divider = true,
   });
 
   final ProjectTask task;
@@ -225,6 +226,9 @@ class DayTaskRow extends StatelessWidget {
 
   /// Off on the project's own page.
   final bool showProject;
+
+  /// The line under the row.
+  final bool divider;
   final VoidCallback onOpen;
 
   @override
@@ -239,7 +243,7 @@ class DayTaskRow extends StatelessWidget {
         borderRadius: selected || picked == true
             ? BorderRadius.circular(AppRadius.md)
             : null,
-        border: selected || picked == true
+        border: selected || picked == true || !divider
             ? null
             : Border(bottom: BorderSide(color: AppColors.separator(context))),
       ),
@@ -535,31 +539,27 @@ class DayMeetings extends StatelessWidget {
   final ValueChanged<ProjectTask> onOpen;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(
-        header: true,
-        child: Text('meetings'.tr(), style: AppText.cardTitle(context)),
-      ),
-      const SizedBox(height: 10),
-      if (meetings.isEmpty)
-        Text('noMeetings'.tr(), style: AppText.bodySecondary(context))
-      else
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: AppCard.container(context, radius: AppRadius.lg),
-          child: Column(
-            children: [
-              for (final task in meetings) ...[
-                if (task != meetings.first)
-                  Container(height: 1, color: AppColors.separator(context)),
-                _meeting(context, task),
-              ],
-            ],
-          ),
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(16, 14, 16, meetings.isEmpty ? 14 : 4),
+    decoration: AppCard.container(context, radius: AppRadius.lg),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('meetings'.tr(), style: AppText.cardTitle(context)),
         ),
-    ],
+        const SizedBox(height: 6),
+        if (meetings.isEmpty)
+          Text('noMeetings'.tr(), style: AppText.bodySecondary(context))
+        else
+          for (final task in meetings) ...[
+            if (task != meetings.first)
+              Container(height: 1, color: AppColors.separator(context)),
+            _meeting(context, task),
+          ],
+      ],
+    ),
   );
 
   Widget _meeting(BuildContext context, ProjectTask task) => CupertinoButton(

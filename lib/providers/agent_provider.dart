@@ -41,6 +41,9 @@ enum AgentLink {
   ready,
 }
 
+/// What the assistant can notify about. The names are saved.
+enum AgentNotice { brief, project, ask, failed }
+
 /// The assistant: AI agents that read the planner and answer with a summary and
 /// suggestions. The helper on the Mac runs them; this keeps its copy of the
 /// planner fresh, saves results with the account, and applies suggestions the
@@ -109,6 +112,8 @@ class AgentProvider extends ChangeNotifier {
   String? _chosenAgent;
   Map<String, String> _models = {};
   bool _briefOn = true;
+  bool _notifies = true;
+  Set<AgentNotice> _muted = const {};
   bool _mustClear = false;
   String? _sent;
   List<AgentRun> _runs = const [];
@@ -129,6 +134,9 @@ class AgentProvider extends ChangeNotifier {
   AgentLink get link => _link;
   bool get isReady => _link == AgentLink.ready;
   bool get isEnabled => _enabled;
+
+  /// Whether the open account's records have been read.
+  bool get isLoaded => _isCurrent;
   List<HelperAgent> get agents => _agents;
   bool? get github => _github;
 
@@ -141,6 +149,11 @@ class AgentProvider extends ChangeNotifier {
 
   /// Whether an agent also writes the morning brief of Settings.
   bool get writesBrief => _briefOn;
+
+  /// Whether the assistant sends notifications at all.
+  bool get notifies => _notifies;
+
+  bool notifiesAbout(AgentNotice notice) => !_muted.contains(notice);
 
   /// The data copy could not be deleted yet, because the helper is not running.
   bool get mustClear => _mustClear;
@@ -223,6 +236,12 @@ class AgentProvider extends ChangeNotifier {
       };
       _chosenAgent = prefs.getString('assistantAgent');
       _briefOn = prefs.getBool('assistantBrief') ?? true;
+      _notifies = prefs.getBool('assistantNotifies') ?? true;
+      final muted = prefs.getStringList('assistantMuted') ?? const [];
+      _muted = {
+        for (final notice in AgentNotice.values)
+          if (muted.contains(notice.name)) notice,
+      };
       _mustClear = prefs.getBool('assistantMustClear') ?? false;
       final models = jsonDecode(prefs.getString('assistantModels') ?? '{}');
       _models = {
@@ -617,16 +636,31 @@ class AgentProvider extends ChangeNotifier {
   void _announce(AgentRun run) {
     final watching =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (run.scheduleId == briefScheduleId ||
-        (run.scheduleId == null && watching)) {
-      return;
-    }
+    if (!announces(run, watching: watching)) return;
     unawaited(
       NotificationService().showNotification(
         id: _notificationId,
         title: 'assistant'.tr(),
         body: notificationText(run, protected: settings.isBiometricEnabled),
       ),
+    );
+  }
+
+  /// Whether a notification tells of [run].
+  bool announces(AgentRun run, {required bool watching}) {
+    if (!_notifies ||
+        run.scheduleId == briefScheduleId ||
+        (run.scheduleId == null && watching)) {
+      return false;
+    }
+    return notifiesAbout(
+      run.failed
+          ? AgentNotice.failed
+          : switch (run.kind) {
+              AgentRunKind.brief => AgentNotice.brief,
+              AgentRunKind.project => AgentNotice.project,
+              AgentRunKind.ask => AgentNotice.ask,
+            },
     );
   }
 
@@ -752,6 +786,23 @@ class AgentProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('assistantBrief', value);
     _settingsChanged();
+  }
+
+  Future<void> setNotifies(bool value) async {
+    _notifies = value;
+    _notify();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('assistantNotifies', value);
+  }
+
+  Future<void> setNotifiesAbout(AgentNotice notice, bool value) async {
+    _muted = {..._muted}..remove(notice);
+    if (!value) _muted.add(notice);
+    _notify();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('assistantMuted', [
+      for (final each in _muted) each.name,
+    ]);
   }
 
   void _settingsChanged() {

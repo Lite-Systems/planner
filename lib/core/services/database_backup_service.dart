@@ -117,7 +117,7 @@ class DatabaseBackupService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(backup.path, mimeType: 'application/x-sqlite3')],
-        text: 'Smart Planner Database Backup',
+        text: 'Planner AI Database Backup',
       ),
     );
   }
@@ -211,7 +211,7 @@ class DatabaseBackupService {
       }
       if (await testDb.getVersion() > 25) {
         throw Exception(
-          'This Smart Planner backup requires a newer app version',
+          'This Planner AI backup requires a newer app version',
         );
       }
       final tables = await testDb.rawQuery(
@@ -219,7 +219,7 @@ class DatabaseBackupService {
       );
       final names = tables.map((row) => row['name']).toSet();
       if (!names.contains('projects') || !names.contains('tasks')) {
-        throw Exception('Selected file is not a Smart Planner database');
+        throw Exception('Selected file is not a Planner AI database');
       }
       for (final table in ['projects', 'tasks']) {
         final columns = (await testDb.rawQuery(
@@ -230,11 +230,11 @@ class DatabaseBackupService {
           'name',
           if (table == 'tasks') 'projectId',
         ])) {
-          throw Exception('Selected file is not a Smart Planner database');
+          throw Exception('Selected file is not a Planner AI database');
         }
       }
     } catch (e) {
-      if (e.toString().contains('Smart Planner')) rethrow;
+      if (e.toString().contains('Planner AI')) rethrow;
       throw Exception('Selected file is not a valid SQLite database');
     } finally {
       await testDb?.close();

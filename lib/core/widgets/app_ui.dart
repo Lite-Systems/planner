@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_layout.dart';
 import '../utils/app_tokens.dart';
+import 'app_logo.dart';
 
 /// Small shared building blocks used by the dashboard, project and task
 /// surfaces so badges, icon tiles and progress bars look identical
@@ -18,19 +19,11 @@ class AppMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: AppColors.meter(context),
-      borderRadius: BorderRadius.circular(
-        size > 40 ? AppRadius.lg : AppRadius.sm,
-      ),
-    ),
-    child: Icon(
-      CupertinoIcons.checkmark_alt,
-      size: size * 2 / 3,
-      color: AppColors.live,
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: AppLogoPainter(
+      background: AppColors.primary(context),
+      foreground: AppColors.onPrimary(context),
     ),
   );
 }
@@ -158,15 +151,56 @@ class CountedHeading extends StatelessWidget {
           ),
         ),
       ),
-      Text(
-        '$count',
-        style: AppText.cardTitle(context).copyWith(
-          fontWeight: FontWeight.w400,
-          color: AppColors.secondaryLabel(context),
-        ),
-      ),
+      AppBadge('$count', color: color),
     ],
   );
+}
+
+/// A short label in a tinted pill: a count, a status or a fact.
+class AppBadge extends StatelessWidget {
+  const AppBadge(this.label, {super.key, this.color, this.icon});
+
+  final String label;
+
+  /// Grey when null.
+  final Color? color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color;
+    final foreground = color == null
+        ? AppColors.secondaryLabel(context)
+        : AppText.readable(context, color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color:
+            color?.withValues(alpha: 0.1) ??
+            AppColors.elevatedBackground(context),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          if (icon != null) Icon(icon, size: 12, color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption(context).copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Rounded, animated linear progress bar.
@@ -395,33 +429,67 @@ class AppTextButton extends StatelessWidget {
 
 /// The main action of a page or panel.
 class AppButton extends StatelessWidget {
-  const AppButton({super.key, required this.label, required this.onPressed});
+  const AppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.secondary = false,
+    this.compact = false,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
+
+  /// A quieter, tinted button for the action beside the main one.
+  final bool secondary;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.xl,
-      vertical: AppSpacing.md,
-    ),
-    minimumSize: const Size(44, 44),
-    color: AppColors.primary(context),
-    disabledColor: AppColors.elevatedBackground(context),
-    borderRadius: BorderRadius.circular(AppRadius.md),
-    onPressed: onPressed,
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: AppText.body(context).copyWith(
-        fontWeight: FontWeight.w600,
-        color: onPressed == null
-            ? AppColors.secondaryLabel(context)
-            : AppColors.onPrimary(context),
+  Widget build(BuildContext context) {
+    final foreground = onPressed == null
+        ? AppColors.secondaryLabel(context)
+        : secondary
+        ? AppColors.primaryText(context)
+        : AppColors.onPrimary(context);
+    return CupertinoButton(
+      padding: compact
+          ? const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            )
+          : const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.md,
+            ),
+      minimumSize: const Size(44, 44),
+      color: secondary
+          ? AppColors.selected(context)
+          : AppColors.primary(context),
+      disabledColor: AppColors.elevatedBackground(context),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          if (icon != null) Icon(icon, size: 16, color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AppText.body(context).copyWith(
+                fontSize: compact ? 14 : null,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A large amount under its label, always on one line.

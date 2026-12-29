@@ -227,7 +227,7 @@ class NotificationService {
   static const NotificationDetails _details = NotificationDetails(
     android: AndroidNotificationDetails(
       'planner_channel',
-      'Smart Planner Notifications',
+      'Planner AI Notifications',
       importance: Importance.max,
       priority: Priority.high,
     ),

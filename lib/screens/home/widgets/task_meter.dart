@@ -52,13 +52,11 @@ class TaskMeter extends StatelessWidget {
     ).copyWith(fontSize: 14, color: AppColors.onMeterMuted(context));
     return Container(
       padding: wide
-          ? const EdgeInsets.fromLTRB(32, 26, 32, 26)
-          : const EdgeInsets.all(20),
+          ? const EdgeInsets.fromLTRB(24, 20, 24, 20)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
         color: AppColors.meter(context),
-        borderRadius: BorderRadius.circular(
-          wide ? AppRadius.xxl : AppRadius.xl,
-        ),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,7 +104,7 @@ class TaskMeter extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.sectionTitle(context).copyWith(
-                  fontSize: wide ? 24 : 21,
+                  fontSize: wide ? 22 : 19,
                   height: 1.3,
                   color: AppColors.onMeter,
                 ),
@@ -119,11 +117,11 @@ class TaskMeter extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: muted,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           _Figures(task: task, wide: wide),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           _Ruler(task: task),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _actions(context, muted, wide: wide),
         ],
       ),
@@ -137,7 +135,7 @@ class TaskMeter extends StatelessWidget {
       icon: running ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
       label: (running ? 'pauseTimer' : 'startTimer').tr(),
       background: running ? AppColors.live : AppColors.onMeter,
-      foreground: running ? AppColors.onLive : AppColors.meterFill.color,
+      foreground: running ? AppColors.onLive : AppColors.meter(context),
       onTap: () => context.read<ProjectProvider>().toggleTaskTimer(
         task.id,
         task.projectId,
@@ -321,7 +319,7 @@ class _Figures extends StatelessWidget {
                     key: const ValueKey('now-earned'),
                     textDirection: TextDirection.ltr,
                     style: AppText.total(context).copyWith(
-                      fontSize: 24,
+                      fontSize: 20,
                       fontWeight: FontWeight.w500,
                       color: AppColors.onMeter,
                     ),

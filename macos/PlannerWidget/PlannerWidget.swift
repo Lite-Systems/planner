@@ -32,24 +32,24 @@ struct PlannerWidgetView: View {
   @Environment(\.widgetFamily) private var family
   @Environment(\.colorScheme) private var colorScheme
 
-  /// The app's ink teal, `primaryTextColor` in lib/core/utils/app_colors.dart.
+  /// The app's default primary colour, from lib/core/utils/app_palette.dart.
   private var accent: Color {
     colorScheme == .dark
-      ? Color(red: 143 / 255, green: 211 / 255, blue: 221 / 255)
-      : Color(red: 23 / 255, green: 86 / 255, blue: 95 / 255)
+      ? Color(red: 136 / 255, green: 130 / 255, blue: 237 / 255)
+      : Color(red: 79 / 255, green: 70 / 255, blue: 229 / 255)
   }
 
   var body: some View {
     let snapshot = entry.snapshot
     VStack(alignment: .leading, spacing: 10) {
-      Label("Smart Planner", systemImage: "checklist")
+      Label("Planner AI", systemImage: "checklist")
         .font(.headline)
         .foregroundStyle(accent)
       if !snapshot.enabled {
-        Text("Enable the macOS widget in Planner Settings.")
+        Text("Enable the macOS widget in Planner AI Settings.")
           .font(.caption).foregroundStyle(.secondary)
       } else if snapshot.protected {
-        Label("Open Planner to view your tasks", systemImage: "lock.fill")
+        Label("Open Planner AI to view your tasks", systemImage: "lock.fill")
           .font(.caption).foregroundStyle(.secondary)
       } else {
         let total = max(0, snapshot.total ?? 0)
@@ -91,7 +91,7 @@ struct SmartPlannerWidget: Widget {
     StaticConfiguration(kind: "SmartPlannerWidget", provider: PlannerTimelineProvider()) { entry in
       PlannerWidgetView(entry: entry)
     }
-    .configurationDisplayName("Smart Planner")
+    .configurationDisplayName("Planner AI")
     .description("Task progress and upcoming work at a glance.")
     .supportedFamilies([.systemSmall, .systemMedium])
   }

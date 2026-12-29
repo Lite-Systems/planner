@@ -122,31 +122,69 @@ class _SuggestionCardState extends State<SuggestionCard> {
         AppSpacing.lg,
         AppSpacing.lg,
         AppSpacing.lg,
-        AppSpacing.sm,
+        AppSpacing.md,
       ),
       decoration: AppCard.container(context, radius: AppRadius.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_suggestion.name, style: AppText.cardTitle(context)),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpacing.md,
             children: [
-              for (final text in where)
-                Text(text, style: AppText.bodySecondary(context)),
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.selected(context),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Icon(
+                  _suggestion.isTask
+                      ? CupertinoIcons.checkmark_square
+                      : CupertinoIcons.doc_text,
+                  size: 16,
+                  color: AppColors.primaryText(context),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Text(_suggestion.name, style: AppText.cardTitle(context)),
+                    Wrap(
+                      spacing: AppSpacing.md,
+                      children: [
+                        for (final text in where)
+                          Text(text, style: AppText.bodySecondary(context)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           if (_suggestion.details.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(_suggestion.details, style: AppText.body(context)),
           ],
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.md),
           if (open)
             Wrap(
               spacing: AppSpacing.lg,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (!missing) _button('add', 'add', _add, strong: true),
+                if (!missing)
+                  AppButton(
+                    key: ValueKey('suggestion-add-${_suggestion.id}'),
+                    label: 'add'.tr(),
+                    icon: CupertinoIcons.add,
+                    compact: true,
+                    onPressed: _busy ? null : _add,
+                  ),
                 if (!missing && _suggestion.isTask)
                   _button('edit', 'edit', _edit),
                 _button('dismiss', 'assistantDismiss', _dismiss),
@@ -177,16 +215,12 @@ class _SuggestionCardState extends State<SuggestionCard> {
     );
   }
 
-  Widget _button(
-    String name,
-    String label,
-    VoidCallback onPressed, {
-    bool strong = false,
-  }) => AppTextButton(
-    key: ValueKey('suggestion-$name-${_suggestion.id}'),
-    label: label.tr(),
-    alignment: AlignmentDirectional.centerStart,
-    color: _busy || !strong ? AppColors.secondaryLabel(context) : null,
-    onPressed: _busy ? null : onPressed,
-  );
+  Widget _button(String name, String label, VoidCallback onPressed) =>
+      AppTextButton(
+        key: ValueKey('suggestion-$name-${_suggestion.id}'),
+        label: label.tr(),
+        alignment: AlignmentDirectional.centerStart,
+        color: AppColors.secondaryLabel(context),
+        onPressed: _busy ? null : onPressed,
+      );
 }

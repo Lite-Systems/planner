@@ -17,4 +17,4 @@ CODE_SIGN_IDENTITY = Apple Development
 PLANNER_APP_GROUP = $(DEVELOPMENT_TEAM).com.litesystems.smartplanner
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2025 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2025 Lite Systems. All rights reserved.

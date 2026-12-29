@@ -345,7 +345,7 @@ class OpenCodeAgent extends Agent {
   }
 }
 
-/// An agent the user added to `agents.json` by hand. Smart Planner cannot know
+/// An agent the user added to `agents.json` by hand. Planner AI cannot know
 /// what its command may do, and the app says so.
 class CustomAgent extends Agent {
   const CustomAgent(super.id, super.name, super.program, this.arguments);

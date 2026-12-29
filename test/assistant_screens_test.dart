@@ -15,7 +15,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/services/agent_service.dart';
 import 'package:planner/core/services/database_helper.dart';
+import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_layout.dart';
+import 'package:planner/core/utils/app_palette.dart';
 import 'package:planner/core/utils/app_thems.dart';
 import 'package:planner/models/agent_run.dart';
 import 'package:planner/models/project.dart';
@@ -36,6 +38,7 @@ import 'package:planner/screens/assistant/assistant_settings_screen.dart';
 import 'package:planner/screens/home/home_screen.dart';
 import 'package:planner/screens/more/more_screen.dart';
 import 'package:planner/screens/projects/widgets/project_dialog.dart';
+import 'package:planner/screens/settings/widgets/settings_general_section.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -242,6 +245,189 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('Today shows the latest results', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pump(tester, const HomeScreen(), 1280, 'en', false, ready: true);
+    expect(_key('assistant-home'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _key('assistant-brief-card'),
+        matching: find.text('Start with the Android build'),
+      ),
+      findsOneWidget,
+    );
+    expect(_key('home-run-project'), findsOneWidget);
+    expect(_key('home-run-failed'), findsOneWidget);
+    expect(_key('assistant-home-brief'), findsOneWidget);
+
+    await _tap(tester, 'home-run-project');
+    expect(find.byType(AssistantRunScreen), findsOneWidget);
+    await _tap(tester, 'nav-back');
+    await _tap(tester, 'assistant-home-all');
+    expect(_key('assistant-question'), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('the Today results fit 320 with large text', (tester) async {
+    for (final language in ['en', 'ar']) {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await _pump(
+        tester,
+        const HomeScreen(),
+        320,
+        language,
+        false,
+        ready: true,
+        scale: 1.6,
+      );
+      await tester.scrollUntilVisible(
+        _key('assistant-home-brief'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull, reason: language);
+      await _capture(tester, 'large-today-results-$language');
+      await _close(tester);
+    }
+  });
+
+  testWidgets('Today features the newest result without a brief', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await _pump(tester, const HomeScreen(), 1280, 'en', false, ready: true);
+    await tester.runAsync(() => _agent.deleteRun('brief'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: _key('assistant-brief-card'),
+        matching: find.text('Release is close, Android is stuck'),
+      ),
+      findsOneWidget,
+    );
+    expect(_key('assistant-home-ask'), findsNothing);
+    await _close(tester);
+  });
+
+  testWidgets('hidden amounts cover results on Today', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pump(
+      tester,
+      const HomeScreen(),
+      1280,
+      'en',
+      false,
+      ready: true,
+      hideAmounts: true,
+    );
+    expect(_key('assistant-home'), findsOneWidget);
+    for (final text in [
+      'Start with the Android build',
+      '1,200',
+      'Release is close',
+      'Which client',
+    ]) {
+      expect(find.textContaining(text), findsNothing, reason: text);
+    }
+    await _tap(tester, 'home-run-failed');
+    expect(find.byType(AssistantRunScreen), findsOneWidget);
+    expect(find.textContaining('Which client'), findsNothing);
+    await _close(tester);
+  });
+
+  testWidgets('a Mac offers to set up the assistant until dismissed', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pump(tester, const HomeScreen(), 1280, 'en', false);
+    expect(_key('assistant-home-setup'), findsOneWidget);
+    await _capture(tester, 'today-setup-1280-en-light');
+    await _tap(tester, 'assistant-home-dismiss');
+    expect(_key('assistant-home-setup'), findsNothing);
+    expect(_settings.assistantPromptHidden, isTrue);
+    await _close(tester);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await _pump(tester, const HomeScreen(), 390, 'en', false);
+    expect(_key('assistant-home-setup'), findsNothing);
+    expect(_key('assistant-home'), findsNothing);
+    await _close(tester);
+  });
+
+  for (final (width, language, dark) in [
+    (390.0, 'en', false),
+    (320.0, 'ar', true),
+    (1280.0, 'en', false),
+  ]) {
+    testWidgets('the primary color is picked and saved at $width', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await _pump(
+        tester,
+        const CupertinoPageScaffold(
+          child: SingleChildScrollView(child: SettingsGeneralSection()),
+        ),
+        width,
+        language,
+        dark,
+      );
+      await _tap(tester, 'primary-color');
+      expect(tester.takeException(), isNull);
+      await _tap(tester, 'primary-color-#E11D48');
+      expect(_settings.primaryColor.toARGB32(), 0xFFE11D48);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('primaryColor'), 0xFFE11D48);
+      final reopened = SettingsProvider();
+      await tester.pump();
+      expect(reopened.primaryColor.toARGB32(), 0xFFE11D48);
+      reopened.dispose();
+      await _capture(tester, 'primary-color-${width.toInt()}-$language');
+
+      await tester.ensureVisible(_key('primary-color-hex'));
+      await tester.enterText(_key('primary-color-hex'), '#0EA5E9');
+      await tester.pumpAndSettle();
+      expect(_settings.primaryColor.toARGB32(), 0xFF0EA5E9);
+      expect(
+        AppColors.primary(tester.element(find.byType(SettingsGeneralSection))),
+        AppPalette(
+          const Color(0xFF0EA5E9),
+        ).of(dark ? Brightness.dark : Brightness.light).primary,
+      );
+
+      await tester.ensureVisible(_key('primary-color-reset'));
+      await _tap(tester, 'primary-color-reset');
+      expect(_settings.primaryColor.toARGB32(), 0xFF4F46E5);
+      await _tap(tester, 'primary-color-done');
+      expect(_key('primary-color-preview'), findsNothing);
+      await _close(tester);
+    });
+  }
+
+  testWidgets('notifications are switched in the assistant settings', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pump(
+      tester,
+      const AssistantSettingsScreen(),
+      390,
+      'en',
+      false,
+      ready: true,
+    );
+    await tester.ensureVisible(_key('assistant-notify-project'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'assistant-notify-project');
+    expect(_agent.notifiesAbout(AgentNotice.project), isFalse);
+    await tester.ensureVisible(_key('assistant-notify'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'assistant-notify');
+    expect(_agent.notifies, isFalse);
+    expect(_key('assistant-notify-project'), findsNothing);
+    await _close(tester);
+  });
+
   testWidgets('pages fit 320 with large text', (tester) async {
     for (final (name, page) in [
       ('intro', const AssistantScreen()),
@@ -432,23 +618,33 @@ Future<void> _pump(
         path: 'assets/translations',
         assetLoader: _Translations(),
         child: Builder(
-          builder: (context) => CupertinoApp(
-            debugShowCheckedModeBanner: false,
-            theme: dark ? AppThems.darkTheme() : AppThems.lightTheme(),
-            locale: context.locale,
-            supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
-            scrollBehavior: const AppScrollBehavior(),
-            builder: (context, child) => RepaintBoundary(
-              key: _captureKey,
-              child: MediaQuery.withClampedTextScaling(
-                minScaleFactor: scale,
-                maxScaleFactor: scale,
-                child: AppLayoutHost(child: child!),
+          builder: (context) {
+            final palette = AppPalette(
+              context.select<SettingsProvider, Color>((s) => s.primaryColor),
+            );
+            return CupertinoApp(
+              debugShowCheckedModeBanner: false,
+              theme: dark
+                  ? AppThems.darkTheme(palette)
+                  : AppThems.lightTheme(palette),
+              locale: context.locale,
+              supportedLocales: context.supportedLocales,
+              localizationsDelegates: context.localizationDelegates,
+              scrollBehavior: const AppScrollBehavior(),
+              builder: (context, child) => RepaintBoundary(
+                key: _captureKey,
+                child: MediaQuery.withClampedTextScaling(
+                  minScaleFactor: scale,
+                  maxScaleFactor: scale,
+                  child: AppPaletteScope(
+                    palette: palette,
+                    child: AppLayoutHost(child: child!),
+                  ),
+                ),
               ),
-            ),
-            home: page,
-          ),
+              home: page,
+            );
+          },
         ),
       ),
     ),

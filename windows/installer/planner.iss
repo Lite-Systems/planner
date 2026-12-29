@@ -1,9 +1,9 @@
-; Inno Setup script for the Smart Planner Windows release.
+; Inno Setup script for the Planner AI Windows release.
 ; The build workflow compiles this with:
 ;   ISCC.exe /DAppVersion=<x.y.z> windows/installer/planner.iss
 ; Paths below are relative to this script (windows/installer/).
 
-#define AppName "Smart Planner"
+#define AppName "Planner AI"
 #define AppExeName "planner.exe"
 
 #ifndef AppVersion

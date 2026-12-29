@@ -18,7 +18,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Planner AI</string>
+	<key>CFBundleDisplayName</key>
+	<string>Planner AI</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -34,10 +36,10 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Smart Planner uses speech recognition to turn your dictation into task names and details.</string>
+	<string>Planner AI uses speech recognition to turn your dictation into task names and details.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Smart Planner opens Terminal to install the assistant's helper or show a new code, when you press the button for it.</string>
+	<string>Planner AI opens Terminal to install the assistant's helper or show a new code, when you press the button for it.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Smart Planner uses the microphone when you choose to dictate a task.</string>
+	<string>Planner AI uses the microphone when you choose to dictate a task.</string>
 </dict>
 </plist>
