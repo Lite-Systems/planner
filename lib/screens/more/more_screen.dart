@@ -9,6 +9,7 @@ import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/widgets/app_navigation_bar.dart';
 import '../account/account_screen.dart';
+import '../assistant/assistant_screen.dart';
 import '../settings/archive_screen.dart';
 import '../settings/payment_methods_screen.dart';
 import '../settings/settings_screen.dart';
@@ -30,11 +31,18 @@ class MoreScreen extends StatelessWidget {
           children: [
             for (final (name, icon, title, subtitle, page) in [
               (
+                'assistant',
+                CupertinoIcons.sparkles,
+                'assistant',
+                'assistantSubtitle',
+                const AssistantScreen() as Widget,
+              ),
+              (
                 'wallets',
                 CupertinoIcons.creditcard,
                 'paymentMethods',
                 'paymentMethodsSubtitle',
-                const PaymentMethodsScreen() as Widget,
+                const PaymentMethodsScreen(),
               ),
               (
                 'archive',

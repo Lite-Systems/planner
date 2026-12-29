@@ -10,6 +10,7 @@
 analyzer:
   exclude:
     - build/**
+    - agent_helper/** # its own package, with its own options
     - android/**
     - ios/**
     - web/**

@@ -62,6 +62,13 @@ security rules, project configuration, and verification. Free hosting has quotas
 - On Android, on-time delivery of briefs and task/meeting reminders needs the "Alarms & reminders" permission (Settings → On-time reminders); without it Android can deliver up to an hour late
 - Text is prepared for the next 7 days and refreshed when data changes or the app opens, so briefs stop if the app stays closed for a week
 
+### Assistant (macOS, optional)
+- Asks the AI agents already signed in on your Mac: Claude Code, Cursor, Codex (GPT), OpenCode, or one you add. No API keys
+- Morning brief, project status with GitHub activity, and free questions, on demand or on a schedule
+- Suggests new tasks and notes; nothing is saved until you add it
+- Off by default. Needs a small helper on the Mac: see [the assistant guide](docs/ASSISTANT.md)
+- Results sync with your account and can be read on other devices
+
 ### Voice Task Creation
 - Speech-to-text sheet with one mic button that becomes Stop while listening; closing it asks before discarding a draft
 - Bilingual parsing (English + Arabic): detects subtask markers (`with subtasks`, `مع المهام الفرعية`, …) and delimiters (`,`, `،`, `and`, `then`, `ثم`, `و`)
@@ -207,6 +214,11 @@ flutter build web --release
 ### Release signing
 
 Release builds read `android/key.properties`, which is not in git; without it they use the debug key. See [`docs/ANDROID_SIGNING.md`](./docs/ANDROID_SIGNING.md) for local setup and the GitHub secrets.
+
+### Assistant helper
+`agent_helper/` is a separate Dart program for macOS. Install it with
+`./tool/install_agent_helper.sh` and test it with `cd agent_helper && dart test`.
+See [docs/ASSISTANT.md](docs/ASSISTANT.md).
 
 ### Backup & PDF docs
 - Production/store listing pack: [`docs/productions.md`](./docs/productions.md), [`docs/google-play/`](./docs/google-play/)

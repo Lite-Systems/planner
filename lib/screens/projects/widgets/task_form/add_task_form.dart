@@ -27,6 +27,7 @@ class AddTaskScreen extends StatefulWidget {
     required this.projectId,
     this.initialType,
     this.initialDueDate,
+    this.draft,
   });
   final ProjectTask? task;
   final String projectId;
@@ -38,6 +39,10 @@ class AddTaskScreen extends StatefulWidget {
 
   /// Preset for new tasks added to a chosen day on Today.
   final DateTime? initialDueDate;
+
+  /// A new task to start from, such as a suggestion of the assistant. It is
+  /// saved under the same id.
+  final ProjectTask? draft;
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -151,7 +156,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       }
     } else {
       hourlyRateController.text = settingsProvider.hourCost.toString();
-      endDate = widget.initialDueDate;
+      endDate = widget.draft?.endDate ?? widget.initialDueDate;
+      nameController.text = widget.draft?.name ?? '';
+      detailsController.text = widget.draft?.details ?? '';
       final preset = widget.initialType;
       if (preset != null && typeMap.containsKey(preset)) {
         type = preset;
@@ -471,7 +478,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       if (!mounted) return;
       final provider = Provider.of<ProjectProvider>(context, listen: false);
       final newTask = ProjectTask(
-        id: widget.task?.id ?? const Uuid().v4(),
+        id: widget.task?.id ?? widget.draft?.id ?? const Uuid().v4(),
         projectId: widget.projectId,
         name: nameController.text.trim(),
         details: detailsController.text,

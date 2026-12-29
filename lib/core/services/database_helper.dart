@@ -24,6 +24,11 @@ class DatabaseHelper {
   static const dbFileName = 'planner.db';
   static const legacyDbFileName = 'masrofy.db';
 
+  /// Setting that holds a project's GitHub repositories. Like every assistant
+  /// record it is a setting and not a column, because an older version of the
+  /// app cannot sync a row with a column it does not know.
+  static const projectRepositoriesKey = 'projectRepo:';
+
   DatabaseHelper._init();
 
   String? _accountId;
@@ -51,6 +56,11 @@ class DatabaseHelper {
       'id': key,
       'value': jsonEncode(value),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteAccountPreference(String key) async {
+    final db = await database;
+    await db.delete('account_settings', where: 'id=?', whereArgs: [key]);
   }
 
   Future<Map<String, dynamic>> accountPreferences() async {
@@ -706,6 +716,11 @@ CREATE TABLE tasks (
   Future<int> deleteProject(String id) async {
     final db = await database;
     return db.transaction((tx) async {
+      await tx.delete(
+        'account_settings',
+        where: 'id=?',
+        whereArgs: ['$projectRepositoriesKey$id'],
+      );
       final tasks = await tx.query(
         'tasks',
         columns: ['id'],

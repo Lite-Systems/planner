@@ -19,6 +19,7 @@ import 'package:planner/models/payment_method.dart';
 import 'package:planner/models/project.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/models/sticky_note.dart';
+import 'package:planner/providers/agent_provider.dart';
 import 'package:planner/providers/expenses_provider.dart';
 import 'package:planner/providers/income_provider.dart';
 import 'package:planner/providers/locale_provider.dart';
@@ -65,6 +66,17 @@ Future<void> main() async {
         ChangeNotifierProvider<WalletProvider>(create: (_) => _Wallet()),
         ChangeNotifierProvider<StickyNotesProvider>(create: (_) => _Notes()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider(
+          create: (context) => AgentProvider(
+            projects: context.read(),
+            settings: context.read(),
+            income: context.read(),
+            expenses: context.read(),
+            wallets: context.read(),
+            notes: context.read(),
+            locale: context.read(),
+          )..loadData(),
+        ),
       ],
       child: EasyLocalization(
         supportedLocales: const [Locale('ar'), Locale('en')],

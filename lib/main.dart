@@ -18,6 +18,7 @@ import 'core/sync/local_workspace.dart';
 import 'screens/account/account_guard.dart';
 import 'providers/sticky_notes_provider.dart';
 import 'providers/wallet_provider.dart';
+import 'providers/agent_provider.dart';
 import 'providers/project_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/expenses_provider.dart';
@@ -60,6 +61,17 @@ void main() async {
           ChangeNotifierProvider(create: (_) => ExpensesProvider()),
           ChangeNotifierProvider(create: (_) => IncomeProvider()),
           ChangeNotifierProvider(create: (_) => StickyNotesProvider()),
+          ChangeNotifierProvider(
+            create: (context) => AgentProvider(
+              projects: context.read<ProjectProvider>(),
+              settings: context.read<SettingsProvider>(),
+              income: context.read<IncomeProvider>(),
+              expenses: context.read<ExpensesProvider>(),
+              wallets: context.read<WalletProvider>(),
+              notes: context.read<StickyNotesProvider>(),
+              locale: context.read<LocaleProvider>(),
+            ),
+          ),
           Provider(
             lazy: false,
             create: (context) => MacosWidgetService(
@@ -137,6 +149,8 @@ class _ProviderWiringState extends State<ProviderWiring> {
     expenses.addListener(() => unawaited(wallet.refreshFlowTotals()));
     final account = context.read<AccountProvider>();
     final brief = context.read<MorningBriefService>();
+    final agents = context.read<AgentProvider>();
+    agents.onSaved = account.localChanged;
     Future<void> reloadData() async {
       await Future.wait([
         wallet.loadData(),
@@ -149,6 +163,9 @@ class _ProviderWiringState extends State<ProviderWiring> {
       // Clears every notification, so the briefs are scheduled again after it.
       await projects.refreshReminders();
       await brief.refresh();
+      // Last: it sends what the others have loaded. Not awaited, because it
+      // may have to wait for a helper that does not answer.
+      unawaited(agents.loadData());
     }
 
     for (final provider in [

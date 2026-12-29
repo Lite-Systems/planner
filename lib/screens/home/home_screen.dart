@@ -14,6 +14,7 @@ import '../../core/widgets/app_navigation_bar.dart';
 import '../../models/project_task.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../assistant/widgets/assistant_brief_card.dart';
 import '../shell/add_sheet.dart';
 import '../todos/todos_screen.dart';
 import 'widgets/day_items.dart';
@@ -239,6 +240,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       controller: _scrollController,
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 18)),
+        if (plan.isToday)
+          SliverToBoxAdapter(
+            child: AssistantBriefCard(
+              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 18),
+            ),
+          ),
         if (plan.isEmpty)
           SliverToBoxAdapter(
             child: AppEmptyState(

@@ -8,10 +8,13 @@ import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/file_persist.dart';
 import 'package:planner/core/utils/icon_utils.dart';
+import 'package:planner/core/utils/repositories.dart';
 import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/core/widgets/app_pickers.dart';
 import 'package:planner/models/project.dart';
+import 'package:planner/providers/agent_provider.dart';
 import 'package:planner/providers/project_provider.dart';
+import 'package:planner/screens/assistant/widgets/repositories_field.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -65,6 +68,7 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _customerController;
+  late final TextEditingController _repositoriesController;
   final _scrollController = ScrollController();
   final _nameFocus = FocusNode();
   final _nameKey = GlobalKey();
@@ -74,11 +78,13 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
   late int _icon;
   bool _isSaving = false;
   String? _nameError;
+  String? _repositoriesError;
   late final String _snapshot;
   late final _changes = Listenable.merge([
     _nameController,
     _descriptionController,
     _customerController,
+    _repositoriesController,
   ]);
 
   @override
@@ -90,6 +96,15 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
       text: project?.description ?? '',
     );
     _customerController = TextEditingController(text: project?.customer ?? '');
+    _repositoriesController = TextEditingController(
+      text: project == null
+          ? ''
+          : context
+                    .read<AgentProvider?>()
+                    ?.repositoriesOf(project.id)
+                    .join('\n') ??
+                '',
+    );
     _endDate = project?.endDate;
     _imagePath = project?.imagePath;
     _coverType = project?.coverType ?? Project.coverImage;
@@ -102,6 +117,7 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     _nameController.dispose();
     _descriptionController.dispose();
     _customerController.dispose();
+    _repositoriesController.dispose();
     _scrollController.dispose();
     _nameFocus.dispose();
     super.dispose();
@@ -111,6 +127,7 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     _nameController.text,
     _descriptionController.text,
     _customerController.text,
+    _repositoriesController.text,
     _endDate?.toIso8601String() ?? '',
     _coverType,
     _imagePath ?? '',
@@ -135,6 +152,11 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
         _nameKey,
         _nameFocus,
       );
+      return;
+    }
+    final repositories = parseRepositories(_repositoriesController.text);
+    if (repositories == null) {
+      setState(() => _repositoriesError = 'repositoriesInvalid'.tr());
       return;
     }
     setState(() {
@@ -169,6 +191,11 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
       } else {
         await provider.updateProject(newProject);
       }
+      if (!mounted) return;
+      await context.read<AgentProvider?>()?.setRepositories(
+        newProject.id,
+        repositories,
+      );
       if (!mounted) return;
       Navigator.pop(context);
     } catch (_) {
@@ -245,6 +272,12 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
                 maxLines: 3,
               ),
             ),
+            if (context.read<AgentProvider?>() != null)
+              RepositoriesField(
+                controller: _repositoriesController,
+                error: _repositoriesError,
+                onChanged: () => setState(() => _repositoriesError = null),
+              ),
             AppField(
               label: 'coverImage'.tr(),
               child: AppSegmented<String>(
