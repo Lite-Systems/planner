@@ -6,14 +6,15 @@ import 'package:planner/core/services/pdf_service.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
 import 'package:planner/core/utils/task_grouping.dart';
+import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
+import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/providers/project_provider.dart';
-import 'package:planner/screens/projects/screens/add_task_screen.dart';
-import 'package:planner/screens/projects/widgets/task_card.dart';
+import 'package:planner/screens/home/widgets/day_items.dart';
+import 'package:planner/screens/home/widgets/task_details.dart';
 import 'package:planner/screens/todos/widgets/task_board.dart';
 import 'package:planner/screens/todos/widgets/task_calendar.dart';
 import 'package:provider/provider.dart';
@@ -32,6 +33,7 @@ class _TodosScreenState extends State<TodosScreen> {
   final _collapsed = {TaskGroup.done};
   _TodoView _view = _TodoView.list;
   String _statusFilter = 'all';
+  ProjectTask? _selected;
   bool _generatingReport = false;
 
   @override
@@ -55,14 +57,40 @@ class _TodosScreenState extends State<TodosScreen> {
   bool _matchesStatus(ProjectTask task) =>
       !_filtersByStatus || taskStatusKey(task) == _statusFilter;
 
-  void _openTask(ProjectTask task) => Navigator.of(context).push(
-    NoAnimationPageRoute(
-      builder: (_) => AddTaskScreen(task: task, projectId: task.projectId),
-    ),
-  );
+  /// Wide pages show details beside the list and the calendar. The board needs
+  /// the width for its columns.
+  bool _showsPane(BuildContext context) =>
+      _view != _TodoView.board && AppLayout.of(context).isExpanded;
+
+  void _openTask(ProjectTask task) {
+    if (_showsPane(context)) {
+      setState(() => _selected = task);
+    } else {
+      showTaskDetails(context, task);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Both compare by content, so other changes in the provider do not rebuild
+    // the page. Rows count their own running timers.
+    final all = context.select<ProjectProvider, List<ProjectTask>>(
+      (p) => [for (final project in p.projects) ...p.activeTasks(project.id)],
+    );
+    final projectNames = context.select<ProjectProvider, Map<String, String>>(
+      (p) => {for (final project in p.projects) project.id: project.name},
+    );
+    final shown = [
+      for (final task in all)
+        if (_matchesStatus(task) &&
+            taskMatchesQuery(
+              task,
+              _searchController.text,
+              projectNames[task.projectId] ?? '',
+            ))
+          task,
+    ];
+    final selected = all.where((t) => t.id == _selected?.id).firstOrNull;
     return CupertinoPageScaffold(
       navigationBar: AppNavigationBar(
         middle: Text('allTasks'.tr()),
@@ -81,62 +109,67 @@ class _TodosScreenState extends State<TodosScreen> {
         ),
       ),
       child: SafeArea(
-        child: Consumer<ProjectProvider>(
-          builder: (context, provider, _) {
-            final projectNames = {
-              for (final p in provider.projects) p.id: p.name,
-            };
-            final tasks = provider.projects
-                .expand((p) => provider.activeTasks(p.id))
-                .where(
-                  (t) => taskMatchesQuery(
-                    t,
-                    _searchController.text,
-                    projectNames[t.projectId] ?? '',
-                  ),
-                )
-                .toList();
-            final maxWidth = _view == _TodoView.list
-                ? 880.0
-                : AppLayout.maxContentWidth;
-            return Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final page = _page(context, shown);
+            if (!_showsPane(context)) return page;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppLayout.constrain(
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Row(
-                      children: [
-                        Expanded(child: _searchField(context)),
-                        const SizedBox(width: 10),
-                        _viewControl(context),
-                      ],
-                    ),
-                  ),
-                  maxWidth: maxWidth,
-                ),
-                if (_view == _TodoView.board)
-                  const SizedBox(height: 12)
-                else
-                  AppLayout.constrain(
-                    _statusControl(context),
-                    maxWidth: maxWidth,
-                  ),
-                Expanded(
-                  child: AppLayout.constrain(
-                    _tasksView(
-                      context,
-                      provider,
-                      tasks.where(_matchesStatus).toList(),
-                      projectNames,
-                    ),
-                    maxWidth: maxWidth,
-                  ),
+                Expanded(child: page),
+                TaskDetailsPane(
+                  task: selected,
+                  width: TaskDetailsPane.widthFor(constraints.maxWidth),
                 ),
               ],
             );
           },
         ),
       ),
+    );
+  }
+
+  Widget _page(BuildContext context, List<ProjectTask> tasks) {
+    final maxWidth = _view == _TodoView.list
+        ? 880.0
+        : AppLayout.maxContentWidth;
+    final search = _searchField(context);
+    final views = _viewControl(context);
+    return Column(
+      children: [
+        AppLayout.constrain(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: AppLayout.of(context).isCompact
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      search,
+                      const SizedBox(height: AppSpacing.md),
+                      views,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: search),
+                      const SizedBox(width: AppSpacing.md),
+                      views,
+                    ],
+                  ),
+          ),
+          maxWidth: maxWidth,
+        ),
+        if (_view == _TodoView.board)
+          const SizedBox(height: AppSpacing.md)
+        else
+          AppLayout.constrain(_statusChips(), maxWidth: maxWidth),
+        Expanded(
+          child: AppLayout.constrain(
+            _tasksView(context, tasks),
+            maxWidth: maxWidth,
+          ),
+        ),
+      ],
     );
   }
 
@@ -150,60 +183,59 @@ class _TodosScreenState extends State<TodosScreen> {
     onChanged: (_) => setState(() {}),
   );
 
-  Widget _viewControl(BuildContext context) =>
-      CupertinoSlidingSegmentedControl<_TodoView>(
-        backgroundColor: AppColors.elevatedBackground(context),
-        thumbColor: AppColors.cardBackground(context),
-        groupValue: _view,
-        children: {
-          for (final (view, icon, label) in const [
-            (_TodoView.list, CupertinoIcons.list_bullet, 'viewList'),
-            (_TodoView.board, CupertinoIcons.rectangle_split_3x1, 'viewBoard'),
-            (_TodoView.calendar, CupertinoIcons.calendar, 'viewCalendar'),
-          ])
-            view: Icon(
-              icon,
-              key: ValueKey('todo-view-${view.name}'),
-              size: 18,
-              color: _view == view
-                  ? AppColors.primaryText(context)
-                  : AppColors.secondaryLabel(context),
-              semanticLabel: label.tr(),
+  Widget _viewControl(BuildContext context) => AppSegmented<_TodoView>(
+    groupValue: _view,
+    onValueChanged: (view) => setState(() => _view = view),
+    children: {
+      for (final (view, label) in const [
+        (_TodoView.list, 'viewList'),
+        (_TodoView.board, 'viewBoard'),
+        (_TodoView.calendar, 'viewCalendar'),
+      ])
+        view: Container(
+          key: ValueKey('todo-view-${view.name}'),
+          constraints: const BoxConstraints(minHeight: 40),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label.tr(),
+              style: AppText.body(context).copyWith(
+                fontWeight: _view == view ? FontWeight.w700 : null,
+                color: _view == view ? null : AppColors.secondaryLabel(context),
+              ),
             ),
-        },
-        onValueChanged: (view) {
-          if (view != null) setState(() => _view = view);
-        },
-      );
+          ),
+        ),
+    },
+  );
 
-  Widget _statusControl(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-    child: SizedBox(
-      width: double.infinity,
-      child: CupertinoSlidingSegmentedControl<String>(
-        backgroundColor: AppColors.elevatedBackground(context),
-        thumbColor: AppColors.cardBackground(context),
-        groupValue: _statusFilter,
-        children: {
-          'all': Text('allStatuses'.tr()),
-          'toDo': Text('toDo'.tr()),
-          'inProgress': Text('inProgress'.tr()),
-          'done': Text('done'.tr()),
-        },
-        onValueChanged: (value) {
-          if (value == null) return;
-          setState(() => _statusFilter = value);
-        },
+  Widget _statusChips() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          for (final (status, label) in const [
+            ('all', 'allStatuses'),
+            ('toDo', 'toDo'),
+            ('inProgress', 'inProgress'),
+            ('done', 'done'),
+          ])
+            AppFilterChip(
+              key: ValueKey('todo-status-$status'),
+              label: label.tr(),
+              selected: _statusFilter == status,
+              onTap: () => setState(() => _statusFilter = status),
+            ),
+        ],
       ),
     ),
   );
 
-  Widget _tasksView(
-    BuildContext context,
-    ProjectProvider provider,
-    List<ProjectTask> tasks,
-    Map<String, String> projectNames,
-  ) {
+  Widget _tasksView(BuildContext context, List<ProjectTask> tasks) {
     if (tasks.isEmpty) {
       return SingleChildScrollView(
         child: AppEmptyState(
@@ -217,52 +249,33 @@ class _TodosScreenState extends State<TodosScreen> {
       );
     }
     return switch (_view) {
-      _TodoView.list => _taskList(context, provider, tasks, projectNames),
+      _TodoView.list => _taskList(tasks),
       _TodoView.board => TaskBoard(
         tasks: tasks,
-        projectNames: projectNames,
         onOpen: _openTask,
-        onMove: provider.setTaskStatus,
+        onMove: context.read<ProjectProvider>().setTaskStatus,
       ),
       _TodoView.calendar => TaskCalendar(
         tasks: tasks,
         query: _searchController.text.trim(),
-        taskBuilder: (task) => _taskRow(context, provider, task, projectNames),
+        taskBuilder: _taskRow,
       ),
     };
   }
 
-  Widget _taskRow(
-    BuildContext context,
-    ProjectProvider provider,
-    ProjectTask task,
-    Map<String, String> projectNames,
-  ) => Column(
+  Widget _taskRow(ProjectTask task) => Padding(
     key: ValueKey('todo-${task.id}'),
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-        child: Text(
-          projectNames[task.projectId] ?? '',
-          style: AppText.caption(context),
-        ),
-      ),
-      TaskCard(
-        task: task,
-        onTap: () => _openTask(task),
-        onToggleDone: () =>
-            provider.setTaskStatus(task, task.isDone ? 'toDo' : 'done'),
-      ),
-    ],
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+    child: DayTaskRow(
+      task: task,
+      selected: task.id == _selected?.id && _showsPane(context),
+      showDueDate: true,
+      showProgress: true,
+      onOpen: () => _openTask(task),
+    ),
   );
 
-  Widget _taskList(
-    BuildContext context,
-    ProjectProvider provider,
-    List<ProjectTask> tasks,
-    Map<String, String> projectNames,
-  ) {
+  Widget _taskList(List<ProjectTask> tasks) {
     final groups = groupTasks(tasks, DateTime.now());
     // A filter that hides its own results behind a closed header looks broken.
     bool isOpen(TaskGroup group) => _hasFilters || !_collapsed.contains(group);
@@ -290,7 +303,7 @@ class _TodosScreenState extends State<TodosScreen> {
                   }),
           );
         }
-        return _taskRow(context, provider, row as ProjectTask, projectNames);
+        return _taskRow(row as ProjectTask);
       },
     );
   }

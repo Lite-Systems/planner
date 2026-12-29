@@ -38,8 +38,12 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
   ExpenseCategory _categoryFor(String id) {
     return widget.categories.firstWhere(
       (c) => c.id == id,
-      orElse: () =>
-          ExpenseCategory(id: id, name: id, color: 0xFF64748B, icon: 0xe8b8),
+      orElse: () => ExpenseCategory(
+        id: id,
+        name: id,
+        color: AppColors.uncategorized.toARGB32(),
+        icon: 0xe8b8,
+      ),
     );
   }
 
@@ -47,7 +51,6 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
   Widget build(BuildContext context) {
     if (widget.expensesByCategory.isEmpty) return const SizedBox.shrink();
 
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
     final sortedEntries = _sortedEntries;
 
     return Column(
@@ -80,9 +83,13 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                     sectionsSpace: 3,
                     startDegreeOffset: -90,
                   ),
+                  duration: AppMotion.of(
+                    context,
+                    const Duration(milliseconds: 150),
+                  ),
                 ),
               ),
-              _buildCenterLabel(sortedEntries, isDark),
+              _buildCenterLabel(sortedEntries),
             ],
           ),
         ),
@@ -90,7 +97,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
         const SizedBox(height: 20),
 
         // ── Legend ───────────────────────────────────────────────────────
-        _buildLegend(sortedEntries, isDark),
+        _buildLegend(sortedEntries),
       ],
     );
   }
@@ -103,23 +110,18 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
     return List.generate(entries.length, (i) {
       final entry = entries[i];
       final cat = _categoryFor(entry.key);
-      final pct = widget.total > 0 ? (entry.value / widget.total * 100) : 0.0;
       final isTouched = i == _touchedIndex;
 
       return PieChartSectionData(
         color: Color(cat.color),
         value: entry.value,
-        title: pct >= 10 ? '${pct.toStringAsFixed(0)}%' : '',
+        // The legend carries the percentages: text on a category colour can be
+        // unreadable.
+        showTitle: false,
         radius: isTouched ? 50 : 44,
-        titleStyle: TextStyle(
-          fontSize: isTouched ? 14 : 12,
-          fontWeight: FontWeight.bold,
-          color: CupertinoColors.white,
-          shadows: const [Shadow(color: CupertinoColors.black, blurRadius: 4)],
-        ),
         borderSide: isTouched
             ? BorderSide(
-                color: CupertinoColors.white.withValues(alpha: 0.8),
+                color: AppColors.label.resolveFrom(context),
                 width: 2.5,
               )
             : const BorderSide(width: 0),
@@ -136,24 +138,17 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
       decoration: BoxDecoration(
         color: Color(color),
         shape: BoxShape.circle,
-        border: Border.all(color: CupertinoColors.white, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: Color(color).withValues(alpha: 0.6),
-            blurRadius: 8,
-            spreadRadius: 2,
-          ),
-        ],
+        border: Border.all(
+          color: AppColors.label.resolveFrom(context),
+          width: 2,
+        ),
       ),
     );
   }
 
   // ── Center Label ───────────────────────────────────────────────────────────
 
-  Widget _buildCenterLabel(
-    List<MapEntry<String, double>> entries,
-    bool isDark,
-  ) {
+  Widget _buildCenterLabel(List<MapEntry<String, double>> entries) {
     // Rebuild the chart only when hide-amounts changes, not on unrelated
     // settings churn (e.g. the twice-per-refresh isFetchingRates flag).
     context.select<SettingsProvider, bool>((s) => s.hideAmounts);
@@ -167,7 +162,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
         : null;
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.of(context, const Duration(milliseconds: 200)),
       child: hasTouched && cat != null
           ? Column(
               key: ValueKey('touched_$_touchedIndex'),
@@ -191,12 +186,9 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                 const SizedBox(height: 6),
                 Text(
                   cat.name,
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppText.bodySecondary(context).copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? CupertinoColors.white
-                        : CupertinoColors.black,
+                    color: AppColors.label.resolveFrom(context),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -204,19 +196,15 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                 const SizedBox(height: 2),
                 Text(
                   settings.formatMoney(entry!.value, widget.currency),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(cat.color),
+                  style: AppText.amount(
+                    context,
+                    AppColors.label.resolveFrom(context),
                   ),
                 ),
                 if (pct != null)
                   Text(
                     '${pct.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.secondaryLabel(context),
-                    ),
+                    style: AppText.caption(context),
                   ),
               ],
             )
@@ -224,21 +212,13 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
               key: const ValueKey('total'),
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'total'.tr(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.secondaryLabel(context),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+                Text('total'.tr(), style: AppText.caption(context)),
                 const SizedBox(height: 2),
                 Text(
                   settings.formatMoney(widget.total, widget.currency),
-                  style: AppText.amount(
-                    context,
-                    AppColors.label.resolveFrom(context),
-                  ).copyWith(fontSize: 18),
+                  style: AppText.heading(context).copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -247,7 +227,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
 
   // ── Legend ─────────────────────────────────────────────────────────────────
 
-  Widget _buildLegend(List<MapEntry<String, double>> entries, bool isDark) {
+  Widget _buildLegend(List<MapEntry<String, double>> entries) {
     context.select<SettingsProvider, bool>((s) => s.hideAmounts);
     final settings = context.read<SettingsProvider>();
     return Column(
@@ -261,22 +241,18 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
         final row = GestureDetector(
           onTap: () => setState(() => _touchedIndex = isSelected ? -1 : i),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AppMotion.of(context, const Duration(milliseconds: 200)),
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: isSelected
                   ? Color(cat.color).withValues(alpha: 0.08)
-                  : (isDark
-                        ? AppColors.cardDark
-                        : AppColors.cardBackground(context)),
-              borderRadius: BorderRadius.circular(12),
+                  : AppColors.cardBackground(context),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: isSelected
                     ? Color(cat.color).withValues(alpha: 0.4)
-                    : (isDark
-                          ? AppColors.cardBorderDark
-                          : const Color(0xFFE2E8F0)),
+                    : AppColors.separator(context),
                 width: isSelected ? 1.5 : 0.8,
               ),
             ),
@@ -289,7 +265,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                       height: 34,
                       decoration: BoxDecoration(
                         color: Color(cat.color).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       child: Center(
                         child: Icon(
@@ -313,8 +289,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                                 cat.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
+                                style: AppText.bodySecondary(context).copyWith(
                                   fontWeight: isSelected
                                       ? FontWeight.w700
                                       : FontWeight.w600,
@@ -326,10 +301,9 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                                   entry.value,
                                   widget.currency,
                                 ),
-                                style: TextStyle(
-                                  fontSize: 13,
+                                style: AppText.bodySecondary(context).copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: Color(cat.color),
+                                  color: AppColors.label.resolveFrom(context),
                                 ),
                               ),
                               Container(
@@ -341,14 +315,15 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                                   color: Color(
                                     cat.color,
                                   ).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.xs,
+                                  ),
                                 ),
                                 child: Text(
                                   '${pct.toStringAsFixed(1)}%',
-                                  style: TextStyle(
-                                    fontSize: 12,
+                                  style: AppText.caption(context).copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: Color(cat.color),
+                                    color: AppColors.label.resolveFrom(context),
                                   ),
                                 ),
                               ),
@@ -356,7 +331,7 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                           ),
                           const SizedBox(height: 6),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
                             child: Stack(
                               children: [
                                 Container(
@@ -366,21 +341,15 @@ class _ExpenseSummaryChartState extends State<ExpenseSummaryChart> {
                                   ).withValues(alpha: 0.12),
                                 ),
                                 AnimatedFractionallySizedBox(
-                                  duration: const Duration(milliseconds: 600),
+                                  duration: AppMotion.of(
+                                    context,
+                                    const Duration(milliseconds: 600),
+                                  ),
                                   curve: Curves.easeOutCubic,
                                   widthFactor: barWidth.clamp(0.0, 1.0),
                                   child: Container(
                                     height: 4,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Color(
-                                            cat.color,
-                                          ).withValues(alpha: 0.7),
-                                          Color(cat.color),
-                                        ],
-                                      ),
-                                    ),
+                                    color: Color(cat.color),
                                   ),
                                 ),
                               ],

@@ -5,7 +5,7 @@
 Smart Planner is a comprehensive freelance, project, task, and finance management app built with Flutter. It combines project tracking, time billing, income/expense management, wallets, reminders, PDF invoicing, voice input, backup/restore, and full Arabic/English localization in one offline-first app.
 
 - **App name:** Smart Planner
-- **Package:** `planner` · **Version:** 1.3.0+12
+- **Package:** `planner` · **Version:** 1.4.0+14
 - **Bundle ID (iOS):** `com.litesystems.smartplanner`
 - **UI:** Responsive Cupertino with shared plum/orange styling and light/dark themes. Phones use a bottom bar and wider windows a side rail, both with Today, Projects, Add, Money and More
 - **Platforms:** Android, iOS, Web, macOS, Windows, Linux
@@ -28,7 +28,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Week strip with a dot under days that have open work; arrows and swipes move by a week, and "Today" returns
 - Details with timer, done, edit and project: a sheet on phones, beside the timeline on wide windows
 - An empty day offers to add a task due that day; "All tasks" opens the full list, board and calendar
-- Sticky notes at the end of the page
+- Sticky notes at the end of the page: flat paper tiles; tap one to edit or delete it
 
 ### Money
 - Net balance, income, expenses and wallet totals above the income and expense tabs; the wallet total opens the wallets
@@ -63,16 +63,17 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Text is prepared for the next 7 days and refreshed when data changes or the app opens, so briefs stop if the app stays closed for a week
 
 ### Voice Task Creation
-- Speech-to-text bottom sheet with pulsing mic and waveform animation
+- Speech-to-text sheet with one mic button that becomes Stop while listening; closing it asks before discarding a draft
 - Bilingual parsing (English + Arabic): detects subtask markers (`with subtasks`, `مع المهام الفرعية`, …) and delimiters (`,`, `،`, `and`, `then`, `ثم`, `و`)
 - Live transcript plus parsed task/subtask preview with manual editing before saving
 - Locale-aware recognition (`ar-EG` / `en-US`)
 
 ### To-Do Aggregator (optional module)
-- **List**: active tasks from every project, grouped into Overdue / Today / Upcoming / No due date / Done, with one-tap complete
-- **Board**: To Do / In Progress / Done columns; drag a card to change its status (long-press first on phones)
+- **List**: active tasks from every project, grouped into Overdue / Today / Upcoming / No due date / Done, with one-tap complete. Rows show the project, due date, running timer and checklist progress
+- Tapping a task opens its details (timer, done, edit, project): a sheet on phones, beside the list and calendar from 1024px
+- **Board**: To Do / In Progress / Done columns; drag a card to change its status (long-press first on phones) or use its "Move to" button
 - **Calendar**: Monday-first month grid; tasks sit on their end date (or start date), tap a day to list its tasks
-- Search by task or project name in every view; status filter in List and Calendar
+- Search by task or project name in every view; status chips in List and Calendar
 - Weekly PDF report of completed tasks
 - Can be toggled on/off in Settings
 
@@ -91,6 +92,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 - Pie-chart breakdown by category (`fl_chart`)
 
 ### Wallets / Payment Methods
+- Total balance at the top, then one row per wallet; tap a row to edit or delete it
 - Wallet types: `cash` / `visa` / `bank` with name, color, auto icon, card number, starting balance
 - Live per-wallet balance = starting balance + income − expenses (with currency conversion)
 - Delete blocked when the wallet is referenced by tasks, income, or expenses
@@ -119,8 +121,10 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 
 - Optional biometric/PIN app lock with auto-lock when the app goes to background (`AppLockGate`)
 - Compact splash screen with settings preload and saved-locale restore; no artificial animation delay
-- Settings screen: language, dark mode, biometric lock, hide amounts, module toggles (expenses, todos), currencies, hourly cost, USD rates, print-content toggles, desktop options (compact density, remember last section, keyboard shortcuts), backup/restore/reset
-- Top-bar icons switch modules on phones and desktops and stay available in editors; disabled modules are omitted
+- Settings is one page with headed groups: General (language, dark mode), Money (currencies, hourly cost), Privacy (app lock, hide amounts), Reminders (morning brief, on-time reminders), Modules (expenses, tasks), Invoices (print options), Desktop (density, last section, shortcuts, macOS widget), Backup, and Reset
+- Wallets, Archive and Account open from More
+- The bottom bar or side rail stays visible in editors; leaving an editor with unsaved changes asks first
+- Honours the system's reduced-motion setting
 - Desktop keyboard shortcuts: `Ctrl/Cmd + N` (Add sheet), `Ctrl/Cmd + 1..4` (Today, Projects, Money, More), `Esc` (back/close local popup)
 - Update prompt via `upgrader`, version footer in Settings
 

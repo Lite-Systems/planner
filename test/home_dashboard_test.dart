@@ -550,6 +550,7 @@ void main() {
         const AddTaskScreen(projectId: 'p1'),
         const SettingsScreen(),
         const WalletEditorScreen(),
+        const TodosScreen(),
       ]) {
         navigator.push(CupertinoPageRoute<void>(builder: (_) => page));
         await tester.pumpAndSettle();

@@ -246,10 +246,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             Text(
               settings.formatMoney(totalAmount, settings.expensesCurrency),
               textDirection: ui.TextDirection.ltr,
-              style: AppText.amount(
-                context,
-                AppColors.label.resolveFrom(context),
-              ).copyWith(fontSize: 22),
+              style: AppText.total(context),
             ),
             Text(
               '$recordCount ${'expenseRecords'.tr()}',

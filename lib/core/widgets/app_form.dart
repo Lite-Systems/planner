@@ -563,7 +563,7 @@ Future<void> focusFirstInvalidField(
   if (target != null) {
     await Scrollable.ensureVisible(
       target,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.of(context, const Duration(milliseconds: 200)),
       curve: Curves.easeOut,
     );
   }

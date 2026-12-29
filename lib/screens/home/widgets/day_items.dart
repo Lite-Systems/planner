@@ -10,9 +10,6 @@ import '../../../core/widgets/timeline_stop.dart';
 import '../../../models/project_task.dart';
 import '../../../providers/project_provider.dart';
 
-/// Muted text on the orange "now" card.
-const _onPrimaryMuted = Color(0xFF4A2204);
-
 String projectNameOf(BuildContext context, String projectId) =>
     context.select<ProjectProvider, String>(
       (p) => p.projects.where((x) => x.id == projectId).firstOrNull?.name ?? '',
@@ -88,7 +85,7 @@ class NowCard extends StatelessWidget {
     final running = task.isTimerRunning;
     final muted = AppText.bodySecondary(
       context,
-    ).copyWith(color: _onPrimaryMuted);
+    ).copyWith(color: AppColors.onPrimaryMuted);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.primary,
@@ -143,14 +140,9 @@ class NowCard extends StatelessWidget {
                       elapsed,
                       key: const ValueKey('now-timer'),
                       textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        fontFamily: AppText.family,
-                        fontSize: 36,
-                        height: 1.3,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onPrimary,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: AppText.timer(
+                        context,
+                      ).copyWith(color: AppColors.onPrimary),
                     ),
                   ),
                 ),
@@ -167,7 +159,7 @@ class NowCard extends StatelessWidget {
                       : CupertinoIcons.play_fill,
                   label: (running ? 'pauseTimer' : 'startTimer').tr(),
                   background: AppColors.onPrimary,
-                  foreground: CupertinoColors.white,
+                  foreground: AppColors.primary,
                   onTap: () =>
                       provider.toggleTaskTimer(task.id, task.projectId),
                 ),
@@ -274,7 +266,7 @@ class MeetingCard extends StatelessWidget {
               : AppColors.cardBackground(context),
         ),
       ),
-      child: _TaskText(task: task),
+      child: TaskRowText(task: task),
     ),
   );
 }
@@ -288,11 +280,13 @@ class DayTaskRow extends StatelessWidget {
     required this.selected,
     required this.onOpen,
     this.showDueDate = false,
+    this.showProgress = false,
   });
 
   final ProjectTask task;
   final bool selected;
   final bool showDueDate;
+  final bool showProgress;
   final VoidCallback onOpen;
 
   @override
@@ -335,7 +329,12 @@ class DayTaskRow extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: _TaskText(task: task, showDueDate: showDueDate),
+                    child: TaskRowText(
+                      task: task,
+                      showDueDate: showDueDate,
+                      showStatus: showProgress,
+                      showProgress: showProgress,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   const CupertinoListTileChevron(),
@@ -350,16 +349,31 @@ class DayTaskRow extends StatelessWidget {
   }
 }
 
-class _TaskText extends StatelessWidget {
-  const _TaskText({required this.task, this.showDueDate = false});
+/// A task's name over its project, and what else the list needs to show.
+class TaskRowText extends StatelessWidget {
+  const TaskRowText({
+    super.key,
+    required this.task,
+    this.showDueDate = false,
+    this.showStatus = false,
+    this.showProgress = false,
+  });
 
   final ProjectTask task;
   final bool showDueDate;
 
+  /// Marks work in progress, for lists that mix statuses.
+  final bool showStatus;
+
+  /// The running timer and how much of the checklist is done.
+  final bool showProgress;
+
   @override
   Widget build(BuildContext context) {
     final small = AppText.bodySecondary(context);
+    final strong = small.copyWith(fontWeight: FontWeight.w700);
     final due = showDueDate ? taskDueDate(task) : null;
+    final checked = task.subTasks.where((s) => s['isDone'] == true).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -386,15 +400,45 @@ class _TaskText extends StatelessWidget {
             ),
             if (due != null)
               Text(
-                DateFormat.MMMd(context.locale.toString()).format(due),
-                style: small.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppText.amount(context, AppColors.danger).color,
+                _dueText(context, due),
+                style: isTaskOverdue(task, DateTime.now())
+                    ? strong.copyWith(
+                        color: AppText.amount(context, AppColors.danger).color,
+                      )
+                    : small,
+              ),
+            if (showStatus && taskStatusKey(task) == 'inProgress')
+              Text('inProgress'.tr(), style: strong),
+            if (showProgress && task.isTimerRunning)
+              TaskElapsed(
+                task: task,
+                builder: (context, elapsed) => Text(
+                  elapsed,
+                  textDirection: TextDirection.ltr,
+                  semanticsLabel: '${'recordedTime'.tr()} $elapsed',
+                  style: strong.copyWith(
+                    color: AppColors.primaryText(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
+              ),
+            if (showProgress && task.subTasks.isNotEmpty)
+              Text(
+                // Isolated so Arabic does not swap the two numbers.
+                '\u2066$checked/${task.subTasks.length}\u2069',
+                semanticsLabel:
+                    '${'subtasksList'.tr()} $checked/${task.subTasks.length}',
+                style: small,
               ),
           ],
         ),
       ],
     );
+  }
+
+  String _dueText(BuildContext context, DateTime due) {
+    final day = DateFormat.MMMd(context.locale.toString()).format(due);
+    if (task.type != 'meeting') return day;
+    return '$day  \u2066${DateFormat('HH:mm', 'en').format(due)}\u2069';
   }
 }

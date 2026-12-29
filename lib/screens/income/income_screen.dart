@@ -247,10 +247,7 @@ class _IncomeList extends StatelessWidget {
           child: Text(
             context.read<SettingsProvider>().formatMoney(total),
             textDirection: ui.TextDirection.ltr,
-            style: AppText.amount(
-              context,
-              AppColors.label.resolveFrom(context),
-            ).copyWith(fontSize: 22),
+            style: AppText.total(context),
           ),
         ),
       ],
@@ -334,11 +331,7 @@ class _IncomeTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: AppCard.container(
-          context,
-          radius: AppRadius.lg,
-          shadows: const [],
-        ),
+        decoration: AppCard.container(context, radius: AppRadius.lg),
         child: Row(
           children: [
             Container(
@@ -346,7 +339,7 @@ class _IncomeTile extends StatelessWidget {
               height: 32,
               decoration: BoxDecoration(
                 color: AppColors.success.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: const Icon(
                 CupertinoIcons.arrow_down_left,

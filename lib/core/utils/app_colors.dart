@@ -3,12 +3,13 @@ import 'package:flutter/cupertino.dart';
 class AppColors {
   // Primary brand
   static const Color primary = Color(0xFFF97316);
-  static const Color primaryLight = Color(0xFFFFB347);
-  static const Color primaryDark = Color(0xFFC06000);
   static const Color primaryColor = primary;
 
   /// Text and icons on [primary]. White only reaches 2.8:1 on this orange.
   static const Color onPrimary = Color(0xFF241206);
+
+  /// Supporting text on [primary].
+  static const Color onPrimaryMuted = Color(0xFF4A2204);
 
   /// Orange for text and icons on regular surfaces, readable in both themes.
   static const primaryTextColor = CupertinoDynamicColor.withBrightness(
@@ -21,46 +22,24 @@ class AppColors {
   static const Color onPlum = Color(0xFFF6ECFA);
   static const Color onPlumMuted = Color(0xFFD3BFDC);
 
+  /// The current section on plum navigation.
+  static const Color plumSelected = Color(0x24FFFFFF);
+
   // Accent
   static const Color accent = Color(0xFF6366F1);
-  static const Color accentLight = Color(0xFF818CF8);
 
   // Semantic
   static const Color success = Color(0xFF10B981);
-  static const Color successLight = Color(0xFF34D399);
   static const Color warning = Color(0xFFF59E0B);
-  static const Color warningLight = Color(0xFFFBBF24);
   static const Color danger = Color(0xFFEF4444);
-  static const Color dangerLight = Color(0xFFFCA5A5);
   static const Color info = Color(0xFF3B82F6);
 
-  // Expenses module
-  static const Color expensePrimary = primary;
-  static const Color expenseSecondary = warning;
+  /// Entries whose category no longer exists.
+  static const Color uncategorized = Color(0xFF64748B);
 
-  // Gradients
-  static const List<Color> primaryGradient = [primary, primary];
-  static const List<Color> earningsGradient = [
-    Color(0xFF6366F1),
-    Color(0xFF8B5CF6),
-  ];
-  static const List<Color> collectedGradient = [
-    Color(0xFF10B981),
-    Color(0xFF34D399),
-  ];
-  static const List<Color> pendingGradient = [
-    Color(0xFFF59E0B),
-    Color(0xFFFBBF24),
-  ];
-  static const List<Color> expenseGradient = [expensePrimary, expensePrimary];
-  static const List<Color> incomeGradient = [
-    Color(0xFF10B981),
-    Color(0xFF34D399),
-  ];
-  static const List<Color> netBalanceGradient = [
-    Color(0xFF6366F1),
-    Color(0xFF8B5CF6),
-  ];
+  // Chart bars, both at least 3:1 on light and dark panels.
+  static const Color chartIncome = Color(0xFF059669);
+  static const Color chartExpense = Color(0xFFEA580C);
 
   // Surfaces (light)
   static const Color surface = Color(0xFFF7F1FA);
@@ -115,9 +94,6 @@ class AppColors {
     Color(0xFF64748B),
   ];
 
-  static Color shadowColor(Color base, {double alpha = 0.15}) =>
-      base.withValues(alpha: alpha);
-
   static bool isDark(BuildContext context) =>
       CupertinoTheme.brightnessOf(context) == Brightness.dark;
 
@@ -137,7 +113,4 @@ class AppColors {
 
   static Color primaryText(BuildContext context) =>
       primaryTextColor.resolveFrom(context);
-
-  static Color cardShadow(BuildContext context) =>
-      CupertinoColors.black.withValues(alpha: isDark(context) ? 0.35 : 0.06);
 }

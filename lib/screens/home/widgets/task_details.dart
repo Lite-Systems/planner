@@ -4,14 +4,100 @@ import 'package:provider/provider.dart';
 
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
+import '../../../core/utils/no_animation_route.dart';
 import '../../../core/utils/task_grouping.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/task_elapsed.dart';
 import '../../../models/project_task.dart';
 import '../../../providers/project_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../projects/screens/add_task_screen.dart';
+import '../../projects/screens/project_detail_screen.dart';
 import '../../projects/widgets/task_card.dart' show buildTypeTag;
 import 'day_items.dart';
+
+void _editTask(BuildContext context, ProjectTask task) =>
+    Navigator.of(context).push(
+      NoAnimationPageRoute(
+        builder: (_) => AddTaskScreen(task: task, projectId: task.projectId),
+      ),
+    );
+
+void _openProject(BuildContext context, String id) {
+  final project = context
+      .read<ProjectProvider>()
+      .projects
+      .where((p) => p.id == id)
+      .firstOrNull;
+  if (project == null) return;
+  Navigator.of(context).push(
+    NoAnimationPageRoute(builder: (_) => ProjectDetailScreen(project: project)),
+  );
+}
+
+/// Opens [task] in a sheet, for panes too narrow for [TaskDetailsPane].
+Future<void> showTaskDetails(BuildContext context, ProjectTask task) =>
+    showAppSheet<void>(
+      context,
+      Builder(
+        builder: (sheetContext) => TaskDetails(
+          taskId: task.id,
+          projectId: task.projectId,
+          onEdit: (current) {
+            Navigator.pop(sheetContext);
+            _editTask(context, current);
+          },
+          onOpenProject: (id) {
+            Navigator.pop(sheetContext);
+            _openProject(context, id);
+          },
+        ),
+      ),
+    );
+
+/// The details beside a list of tasks on wide screens.
+class TaskDetailsPane extends StatelessWidget {
+  const TaskDetailsPane({super.key, required this.task, required this.width});
+
+  final ProjectTask? task;
+  final double width;
+
+  static double widthFor(double available) =>
+      (available * 0.36).clamp(340.0, 440.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final task = this.task;
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground(context),
+        border: BorderDirectional(
+          start: BorderSide(color: AppColors.separator(context)),
+        ),
+      ),
+      child: task == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xxl),
+                child: Text(
+                  'selectTaskForDetails'.tr(),
+                  textAlign: TextAlign.center,
+                  style: AppText.bodySecondary(context),
+                ),
+              ),
+            )
+          : TaskDetails(
+              key: ValueKey(task.id),
+              taskId: task.id,
+              projectId: task.projectId,
+              onEdit: (current) => _editTask(context, current),
+              onOpenProject: (id) => _openProject(context, id),
+            ),
+    );
+  }
+}
 
 /// What a task needs, with its actions. Shown in a sheet on phones and beside
 /// the timeline on wide screens, and always reads the task's current version.
@@ -94,6 +180,11 @@ class TaskDetails extends StatelessWidget {
             children: [
               buildTypeTag(task.type),
               AppBadge(label: status.tr(), color: taskStatusColor(status)),
+              if (task.cost > 0)
+                AppBadge(
+                  label: (task.isPaid ? 'paid' : 'unpaid').tr(),
+                  color: task.isPaid ? AppColors.success : AppColors.warning,
+                ),
             ],
           ),
           const SizedBox(height: 16),

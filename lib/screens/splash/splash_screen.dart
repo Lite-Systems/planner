@@ -57,7 +57,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
                   CupertinoIcons.square_grid_2x2,

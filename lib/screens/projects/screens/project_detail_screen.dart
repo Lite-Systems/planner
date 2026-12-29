@@ -114,10 +114,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
   /// The project as last saved; [widget.project] keeps the details it had when
   /// the page opened.
-  Project _currentProject() => context
-      .read<ProjectProvider>()
-      .projects
-      .firstWhere(
+  Project _currentProject() =>
+      context.read<ProjectProvider>().projects.firstWhere(
         (p) => p.id == widget.project.id,
         orElse: () => widget.project,
       );
@@ -354,7 +352,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
                           '$_activeFilterCount',
@@ -372,13 +370,17 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           ],
         ),
       ),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 180),
-        alignment: Alignment.topCenter,
-        child: _filtersExpanded
-            ? _buildFilterPanel(members)
-            : const SizedBox.shrink(),
-      ),
+      // AnimatedSize cannot take a zero duration, so it is left out instead.
+      if (MediaQuery.disableAnimationsOf(context)) ...[
+        if (_filtersExpanded) _buildFilterPanel(members),
+      ] else
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          alignment: Alignment.topCenter,
+          child: _filtersExpanded
+              ? _buildFilterPanel(members)
+              : const SizedBox.shrink(),
+        ),
     ],
   );
 

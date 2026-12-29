@@ -1,842 +1,542 @@
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/cupertino.dart';
-import 'package:planner/core/utils/app_colors.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:provider/provider.dart';
 
+import '../../../core/utils/app_colors.dart';
+import '../../../core/utils/app_tokens.dart';
+import '../../../core/widgets/app_form.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../models/sticky_note.dart';
 import '../../../providers/sticky_notes_provider.dart';
-import 'dashboard_style.dart';
+import '../../shell/app_sections.dart';
 
-/// "Sticky notes" block for the home dashboard.
-///
-/// Renders the saved notes as a responsive paper board plus an add tile;
-/// everything persists through [StickyNotesProvider] (local SQLite).
+/// "Sticky notes" at the end of Today: the saved notes as flat paper tiles,
+/// then a tile that adds one. Tapping a note edits it; delete is in the editor.
 class StickyNotesSection extends StatelessWidget {
   const StickyNotesSection({super.key});
 
+  static const _gap = AppSpacing.md;
+
   @override
-  Widget build(BuildContext context) =>
-      Consumer<StickyNotesProvider>(
-        builder: (context, notes, _) => LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final cols = width < 560
-                ? 2
-                : width < 860
-                ? 3
-                : width < 1160
-                ? 4
-                : 5;
-            const gap = 12.0;
-            final itemWidth =
-                ((width - gap * (cols - 1)) / cols).clamp(150.0, 280.0);
-            // Larger text needs taller paper.
-            final textScale =
-                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
-            final itemHeight =
-                (itemWidth * 0.68).clamp(158.0, 204.0) * textScale;
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => Consumer<StickyNotesProvider>(
+    builder: (context, provider, _) => LayoutBuilder(
+      builder: (context, constraints) {
+        final notes = provider.notes;
+        final width = constraints.maxWidth;
+        final columns = width < 560
+            ? 2
+            : width < 860
+            ? 3
+            : width < 1160
+            ? 4
+            : 5;
+        final tileWidth = ((width - _gap * (columns - 1)) / columns).clamp(
+          0.0,
+          280.0,
+        );
+        // Larger text needs taller paper.
+        final textScale = MediaQuery.textScalerOf(
+          context,
+        ).scale(1).clamp(1.0, 1.5);
+        final size = Size(
+          tileWidth,
+          (tileWidth * 0.68).clamp(158.0, 204.0) * textScale,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('stickyNotes'.tr(), style: AppText.cardTitle(context)),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: _gap,
+              runSpacing: _gap,
               children: [
-                _SectionHeader(count: notes.notes.length),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  alignment: WrapAlignment.start,
-                  children: [
-                    for (final (index, note) in notes.notes.indexed)
-                      _StickyNoteTile(
-                        key: ValueKey(note.id),
-                        note: note,
-                        width: itemWidth,
-                        height: itemHeight,
-                        angle: const [-0.012, 0.009, -0.007, 0.014][index % 4],
-                      ),
-                    _AddNoteTile(
-                      width: itemWidth,
-                      height: itemHeight,
-                      showHint: notes.notes.isEmpty,
-                    ),
-                  ],
-                ),
+                for (final note in notes)
+                  _NoteTile(key: ValueKey(note.id), note: note, size: size),
+                _AddNoteTile(size: size, showHint: notes.isEmpty),
               ],
-            );
-          },
-        ),
-      );
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
-  static void openEditor(BuildContext context, {StickyNote? note}) {
-    showCupertinoModalPopup(
-      context: context,
-      barrierColor: DashboardStyle.dark(context)
-          ? const Color(0xB3000000)
-          : const Color(0xB31C1917),
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        child: _NoteEditorSheet(
+  static Future<void> openEditor(BuildContext context, {StickyNote? note}) =>
+      showAppSheet<void>(
+        context,
+        _NoteEditor(
           note: note,
           provider: context.read<StickyNotesProvider>(),
+          shell: AppShellScope.read(context),
         ),
-      ),
-    );
-  }
+      );
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.count});
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          'stickyNotes'.tr(),
-          style: DashboardStyle.text(
-            context,
-            size: 15,
-            weight: FontWeight.w700,
-          ),
-        ),
-      ),
-      if (count > 0) ...[
-        const SizedBox(width: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: DashboardStyle.emerald.withValues(alpha: 0.08),
-            border: Border.all(
-              color: DashboardStyle.emerald.withValues(alpha: 0.25),
-            ),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            '$count',
-            style: DashboardStyle.text(
-              context,
-              size: 12,
-              weight: FontWeight.w700,
-              color: DashboardStyle.emerald,
-            ),
-          ),
-        ),
-      ],
-    ],
-  );
+({Color paper, Color ink}) _colorsOf(BuildContext context, int index) {
+  final palette = StickyNotePalette
+      .colors[index.clamp(0, StickyNotePalette.colors.length - 1)];
+  return AppColors.isDark(context)
+      ? (paper: palette.darkPaper, ink: palette.darkInk)
+      : (paper: palette.base, ink: palette.ink);
 }
 
-class _StickyNoteTile extends StatelessWidget {
-  const _StickyNoteTile({
-    super.key,
-    required this.note,
-    required this.width,
-    required this.height,
-    required this.angle,
-  });
+class _NoteTile extends StatelessWidget {
+  const _NoteTile({super.key, required this.note, required this.size});
 
   final StickyNote note;
-  final double width;
-  final double height;
-  final double angle;
-
-  void _confirmDelete(BuildContext context) {
-    showCupertinoDialog(
-      context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
-        title: Text('stickyDeleteConfirmTitle'.tr()),
-        content: Text('stickyDeleteConfirmBody'.tr()),
-        actions: [
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: Navigator.of(dialogContext).pop,
-            child: Text('cancel'.tr()),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              context.read<StickyNotesProvider>().delete(note.id);
-            },
-            child: Text('delete'.tr()),
-          ),
-        ],
-      ),
-    );
-  }
+  final Size size;
 
   @override
   Widget build(BuildContext context) {
-    final dark = DashboardStyle.dark(context);
-    final palette = StickyNotePalette.colors[note.colorIndex
-        .clamp(0, StickyNotePalette.colors.length - 1)];
-    final paper = dark ? palette.darkPaper : palette.base;
-    final ink = dark ? palette.darkInk : palette.ink;
-    final maxLines = height >= 190
-        ? 8
-        : height >= 173
-        ? 7
-        : 6;
-    // Scale the note's type size with the card width so the text stays
-    // readable on both compact phones and wide desktop columns.
-    final noteFontSize = (width / 22).clamp(11.0, 14.0);
+    final (:paper, :ink) = _colorsOf(context, note.colorIndex);
     final now = DateTime.now();
-    final updatedLabel =
-        note.updatedAt.day == now.day &&
-            note.updatedAt.month == now.month &&
-            note.updatedAt.year == now.year
-        ? DateFormat('HH:mm').format(note.updatedAt)
+    final updated = DateUtils.isSameDay(note.updatedAt, now)
+        ? DateFormat('HH:mm', 'en').format(note.updatedAt)
         : DateFormat.MMMd(context.locale.toString()).format(note.updatedAt);
-
-    return Transform.rotate(
-      angle: angle,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          GestureDetector(
-            onTap: () => StickyNotesSection.openEditor(context, note: note),
-            child: Container(
-              width: width,
-              height: height,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: paper,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: dark
-                        ? CupertinoColors.black.withValues(alpha: 0.30)
-                        : paper.withValues(alpha: 0.55),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      note.content,
-                      maxLines: maxLines,
-                      overflow: TextOverflow.ellipsis,
-                      style: DashboardStyle.text(
-                        context,
-                        size: noteFontSize,
-                        weight: note.isBold ? FontWeight.w700 : FontWeight.w500,
-                        color: ink,
-                      ).copyWith(
-                        height: 1.45,
-                        fontStyle: note.isItalic
-                            ? FontStyle.italic
-                            : FontStyle.normal,
-                      ),
+    final footer = AppText.caption(
+      context,
+    ).copyWith(color: ink, fontWeight: FontWeight.w700);
+    return SizedBox.fromSize(
+      size: size,
+      child: CupertinoButton(
+        key: ValueKey('note-${note.id}'),
+        padding: const EdgeInsets.all(14),
+        color: paper,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        onPressed: () => StickyNotesSection.openEditor(context, note: note),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final style = AppText.note(context).copyWith(
+                    color: ink,
+                    fontWeight: note.isBold ? FontWeight.w700 : null,
+                    fontStyle: note.isItalic ? FontStyle.italic : null,
+                  );
+                  final line =
+                      MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+                      style.height!;
+                  return Text(
+                    note.content,
+                    maxLines: (constraints.maxHeight / line).floor().clamp(
+                      1,
+                      20,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (note.isImportant) ...[
-                        Icon(
-                          CupertinoIcons.exclamationmark_triangle_fill,
-                          size: 12,
-                          color: ink.withValues(alpha: 0.75),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            'stickyImportant'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: DashboardStyle.text(
-                              context,
-                              size: 12,
-                              weight: FontWeight.w700,
-                              color: ink.withValues(alpha: 0.85),
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        Icon(
-                          CupertinoIcons.pencil,
-                          size: 12,
-                          color: ink.withValues(alpha: 0.55),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            updatedLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: DashboardStyle.text(
-                              context,
-                              size: 12,
-                              weight: FontWeight.w600,
-                              color: ink.withValues(alpha: 0.60),
-                            ),
-                          ),
-                        ),
-                      ],
-                      GestureDetector(
-                        onTap: () => _confirmDelete(context),
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: Icon(
-                            CupertinoIcons.delete,
-                            size: 15,
-                            color: ink.withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  );
+                },
               ),
             ),
-          ),
-          Positioned(
-            top: -7,
-            left: width / 2 - 24,
-            width: 48,
-            height: 14,
-            child: Transform.rotate(
-              angle: -0.05,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: dark
-                      ? CupertinoColors.white.withValues(alpha: 0.16)
-                      : CupertinoColors.white.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: CupertinoColors.black.withValues(alpha: 0.08),
-                      blurRadius: 3,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (note.isImportant)
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Transform.rotate(
-                angle: 0.08,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: CupertinoColors.systemRed.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: CupertinoColors.black.withValues(alpha: 0.15),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                if (note.isImportant) ...[
+                  const Icon(
+                    CupertinoIcons.exclamationmark_circle_fill,
+                    size: 16,
+                    color: AppColors.danger,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.exclamationmark,
-                    size: 13,
-                    color: CupertinoColors.white,
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                Expanded(
+                  child: Text(
+                    note.isImportant ? 'stickyImportant'.tr() : updated,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: footer,
                   ),
                 ),
-              ),
+              ],
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _AddNoteTile extends StatelessWidget {
-  const _AddNoteTile({
-    required this.width,
-    required this.height,
-    required this.showHint,
-  });
+  const _AddNoteTile({required this.size, required this.showHint});
 
-  final double width;
-  final double height;
+  final Size size;
   final bool showHint;
 
   @override
-  Widget build(BuildContext context) {
-    final dashColor = DashboardStyle.muted(context).withValues(alpha: 0.65);
-    return GestureDetector(
-      onTap: () => StickyNotesSection.openEditor(context),
-      child: CustomPaint(
-        painter: _DashedRRectPainter(color: dashColor),
-        child: Container(
-          width: width,
-          height: height,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: DashboardStyle.orange.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: DashboardStyle.orange.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: const Icon(
-                  CupertinoIcons.add,
-                  size: 21,
-                  color: DashboardStyle.orange,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
+  Widget build(BuildContext context) => SizedBox.fromSize(
+    size: size,
+    child: CupertinoButton(
+      key: const ValueKey('note-add'),
+      padding: EdgeInsets.zero,
+      onPressed: () => StickyNotesSection.openEditor(context),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: AppCard.container(
+          context,
+          radius: AppRadius.lg,
+          color: AppColors.backgroundColor(context),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              CupertinoIcons.add,
+              size: 22,
+              color: AppColors.primaryText(context),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Flexible(
+              child: Text(
                 'stickyAddNote'.tr(),
-                style: DashboardStyle.text(
-                  context,
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: DashboardStyle.orange,
+                textAlign: TextAlign.center,
+                style: AppText.bodySecondary(context).copyWith(
+                  color: AppColors.primaryText(context),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              if (showHint) ...[
-                const SizedBox(height: 4),
-                Text(
+            ),
+            if (showHint) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Flexible(
+                child: Text(
                   'stickyEmptyHint'.tr(),
                   textAlign: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: DashboardStyle.text(
-                    context,
-                    size: 12,
-                    color: DashboardStyle.muted(context),
-                  ),
+                  style: AppText.caption(context),
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _DashedRRectPainter extends CustomPainter {
-  const _DashedRRectPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = ui.Path()..addRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0.75, 0.75, size.width - 1.5, size.height - 1.5),
-        const Radius.circular(16),
-      ),
-    );
-    const dash = 7.0;
-    const gap = 5.0;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final span = math.min(dash, metric.length - distance);
-        canvas.drawPath(
-          metric.extractPath(distance, distance + span),
-          paint,
-        );
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _FormatToggle extends StatelessWidget {
-  const _FormatToggle({
-    required this.child,
-    required this.active,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  final Widget child;
-  final bool active;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active
-              ? activeColor
-              : DashboardStyle.elevated(context),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: active
-                ? activeColor
-                : DashboardStyle.border(context),
-          ),
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _NoteEditorSheet extends StatefulWidget {
-  const _NoteEditorSheet({required this.provider, this.note});
+class _NoteEditor extends StatefulWidget {
+  const _NoteEditor({required this.provider, this.note, this.shell});
 
   final StickyNotesProvider provider;
   final StickyNote? note;
 
+  /// Asked before the navigation bar closes the sheet.
+  final AppShellScope? shell;
+
   @override
-  State<_NoteEditorSheet> createState() => _NoteEditorSheetState();
+  State<_NoteEditor> createState() => _NoteEditorState();
 }
 
-class _NoteEditorSheetState extends State<_NoteEditorSheet> {
-  late final TextEditingController _textController = TextEditingController(
-    text: widget.note?.content ?? '',
-  )..addListener(_handleTextChanged);
-  late int _colorIndex = widget.note?.colorIndex ??
+class _NoteEditorState extends State<_NoteEditor> {
+  late final _text = TextEditingController(text: widget.note?.content ?? '')
+    ..addListener(() => setState(() {}));
+  late final int _initialColor =
+      widget.note?.colorIndex ??
       widget.provider.notes.length % StickyNotePalette.colors.length;
-  late bool _isBold = widget.note?.isBold ?? false;
-  late bool _isItalic = widget.note?.isItalic ?? false;
-  late bool _isImportant = widget.note?.isImportant ?? false;
+  late int _color = _initialColor;
+  late bool _bold = widget.note?.isBold ?? false;
+  late bool _italic = widget.note?.isItalic ?? false;
+  late bool _important = widget.note?.isImportant ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.shell?.registerForm(_isDirty);
+  }
 
   @override
   void dispose() {
-    _textController.dispose();
+    widget.shell?.unregisterForm(_isDirty);
+    _text.dispose();
     super.dispose();
   }
 
-  void _handleTextChanged() {
-    if (mounted) setState(() {});
+  bool _isDirty() {
+    final content = _text.text.trim();
+    final note = widget.note;
+    // The style of a note without text is not worth a question.
+    if (note == null) return content.isNotEmpty;
+    return content != note.content.trim() ||
+        _color != _initialColor ||
+        _bold != note.isBold ||
+        _italic != note.isItalic ||
+        _important != note.isImportant;
+  }
+
+  Future<void> _close() async {
+    if (!_isDirty() || await showDiscardChangesDialog(context)) {
+      if (mounted) Navigator.pop(context);
+    }
   }
 
   void _save() {
-    final content = _textController.text.trim();
-    if (content.isEmpty) return;
     final note = widget.note;
-    if (note != null &&
-        note.content == content &&
-        note.colorIndex == _colorIndex &&
-        note.isBold == _isBold &&
-        note.isItalic == _isItalic &&
-        note.isImportant == _isImportant) {
-      Navigator.of(context).pop();
-      return;
-    }
+    final now = DateTime.now();
     widget.provider.save(
       StickyNote(
         id: note?.id ?? '',
-        content: content,
-        colorIndex: _colorIndex,
-        isBold: _isBold,
-        isItalic: _isItalic,
-        isImportant: _isImportant,
-        createdAt: note?.createdAt ?? DateTime.now(),
-        updatedAt: note?.updatedAt ?? DateTime.now(),
+        content: _text.text.trim(),
+        colorIndex: _color,
+        isBold: _bold,
+        isItalic: _italic,
+        isImportant: _important,
+        createdAt: note?.createdAt ?? now,
+        updatedAt: note?.updatedAt ?? now,
       ),
     );
-    Navigator.of(context).pop();
+    Navigator.pop(context);
   }
 
-  void _confirmDelete() {
-    final note = widget.note;
-    if (note == null) return;
-    showCupertinoDialog(
+  Future<void> _delete() async {
+    final confirmed = await showCupertinoDialog<bool>(
+      useRootNavigator: false,
       context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
+      builder: (context) => CupertinoAlertDialog(
         title: Text('stickyDeleteConfirmTitle'.tr()),
         content: Text('stickyDeleteConfirmBody'.tr()),
         actions: [
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: Navigator.of(dialogContext).pop,
+            onPressed: () => Navigator.pop(context, false),
             child: Text('cancel'.tr()),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              widget.provider.delete(note.id);
-              Navigator.of(context).pop();
-            },
+            onPressed: () => Navigator.pop(context, true),
             child: Text('delete'.tr()),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    widget.provider.delete(widget.note!.id);
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final editing = widget.note != null;
-    final dark = DashboardStyle.dark(context);
-    final canSave = _textController.text.trim().isNotEmpty &&
-        (widget.note == null ||
-            widget.note!.content != _textController.text.trim() ||
-            widget.note!.colorIndex != _colorIndex ||
-            widget.note!.isBold != _isBold ||
-            widget.note!.isItalic != _isItalic ||
-            widget.note!.isImportant != _isImportant);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: DashboardStyle.surface(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                alignment: Alignment.center,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: DashboardStyle.border(context),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      (editing ? 'stickyEdit' : 'stickyNew').tr(),
-                      style: DashboardStyle.text(
-                        context,
-                        size: 16,
-                        weight: FontWeight.w800,
-                      ),
-                    ),
+    final canSave = _text.text.trim().isNotEmpty && _isDirty();
+    final muted = AppColors.secondaryLabel(context);
+    return PopScope(
+      canPop: !_isDirty(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (editing ? 'stickyEdit' : 'stickyNew').tr(),
+                    style: AppText.heading(context),
                   ),
+                ),
+                if (editing)
                   CupertinoButton(
-                    padding: const EdgeInsets.all(6),
-                    minimumSize: const Size(30, 30),
-                    onPressed: Navigator.of(context).pop,
+                    key: const ValueKey('note-delete'),
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
+                    onPressed: _delete,
                     child: Icon(
-                      CupertinoIcons.xmark,
-                      size: 16,
-                      color: DashboardStyle.muted(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              CupertinoTextField(
-                controller: _textController,
-                minLines: 3,
-                maxLines: 8,
-                autofocus: !editing,
-                textCapitalization: TextCapitalization.sentences,
-                placeholder: 'stickyHint'.tr(),
-                padding: const EdgeInsets.all(14),
-                maxLength: 1000,
-                style: DashboardStyle.text(context, size: 13).copyWith(
-                  fontWeight: _isBold ? FontWeight.w700 : FontWeight.w500,
-                  fontStyle: _isItalic
-                      ? FontStyle.italic
-                      : FontStyle.normal,
-                ),
-                cursorColor: DashboardStyle.orange,
-                decoration: BoxDecoration(
-                  color: DashboardStyle.elevated(context),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: DashboardStyle.border(context)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Formatting toolbar: bold / italic / important markers are
-              // applied to the whole note and saved into the sticky_notes row.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _FormatToggle(
-                    active: _isBold,
-                    activeColor: DashboardStyle.orange,
-                    onTap: () => setState(() => _isBold = !_isBold),
-                    child: Text(
-                      'B',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: _isBold
-                            ? CupertinoColors.white
-                            : DashboardStyle.muted(context),
+                      CupertinoIcons.delete,
+                      size: 20,
+                      color: CupertinoColors.destructiveRed.resolveFrom(
+                        context,
                       ),
+                      semanticLabel: 'delete'.tr(),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _FormatToggle(
-                    active: _isItalic,
-                    activeColor: CupertinoColors.activeBlue,
-                    onTap: () => setState(() => _isItalic = !_isItalic),
-                    child: Text(
-                      'I',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w700,
-                        color: _isItalic
-                            ? CupertinoColors.white
-                            : DashboardStyle.muted(context),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _FormatToggle(
-                    active: _isImportant,
-                    activeColor: CupertinoColors.systemRed,
-                    onTap: () => setState(() => _isImportant = !_isImportant),
-                    child: Icon(
-                      _isImportant
-                          ? CupertinoIcons.exclamationmark_shield_fill
-                          : CupertinoIcons.exclamationmark_shield,
-                      size: 18,
-                      color: _isImportant
-                          ? CupertinoColors.white
-                          : CupertinoColors.systemRed,
-                    ),
-                  ),
-                ],
-              ),
-              if (_isImportant) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'stickyImportantHint'.tr(),
-                  textAlign: TextAlign.center,
-                  style: DashboardStyle.text(
-                    context,
-                    size: 12,
-                    color: DashboardStyle.muted(context),
+                CupertinoButton(
+                  key: const ValueKey('note-close'),
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  onPressed: _close,
+                  child: Icon(
+                    CupertinoIcons.xmark,
+                    size: 18,
+                    color: muted,
+                    semanticLabel: 'cancel'.tr(),
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < StickyNotePalette.colors.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _colorIndex = i),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _colorIndex == i
-                                  ? StickyNotePalette.colors[i].base
-                                  : CupertinoColors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                          child: Container(
-                            width: 27,
-                            height: 27,
-                            decoration: BoxDecoration(
-                              color: dark
-                                  ? StickyNotePalette.colors[i].darkPaper
-                                  : StickyNotePalette.colors[i].base,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: CupertinoColors.black.withValues(
-                                  alpha: 0.10,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            CupertinoTextField(
+              key: const ValueKey('note-text'),
+              controller: _text,
+              minLines: 3,
+              maxLines: 8,
+              autofocus: !editing,
+              textCapitalization: TextCapitalization.sentences,
+              placeholder: 'stickyHint'.tr(),
+              padding: const EdgeInsets.all(AppSpacing.md),
+              maxLength: 1000,
+              style: AppText.body(context).copyWith(
+                fontWeight: _bold ? FontWeight.w700 : null,
+                fontStyle: _italic ? FontStyle.italic : null,
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: CupertinoButton.filled(
-                      color: AppColors.primary,
-                      foregroundColor: AppColors.onPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      onPressed: canSave ? _save : null,
-                      child: Text(
-                        'save'.tr(),
-                        style: DashboardStyle.text(
-                          context,
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: canSave
-                              ? CupertinoColors.white
-                              : DashboardStyle.muted(context),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (editing) ...[
-                    const SizedBox(width: 12),
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(48, 48),
-                      onPressed: _confirmDelete,
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: CupertinoColors.destructiveRed.withValues(
-                            alpha: 0.10,
-                          ),
-                          border: Border.all(
-                            color: CupertinoColors.destructiveRed.withValues(
-                              alpha: 0.30,
-                            ),
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.delete,
-                          size: 20,
-                          color: CupertinoColors.destructiveRed,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              decoration: AppCard.container(context, radius: AppRadius.md),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Each applies to the whole note.
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _FormatToggle(
+                  icon: CupertinoIcons.bold,
+                  label: 'stickyBold'.tr(),
+                  active: _bold,
+                  onTap: () => setState(() => _bold = !_bold),
+                ),
+                _FormatToggle(
+                  icon: CupertinoIcons.italic,
+                  label: 'stickyItalic'.tr(),
+                  active: _italic,
+                  onTap: () => setState(() => _italic = !_italic),
+                ),
+                _FormatToggle(
+                  icon: CupertinoIcons.exclamationmark_circle,
+                  label: 'stickyImportant'.tr(),
+                  active: _important,
+                  onTap: () => setState(() => _important = !_important),
+                ),
+              ],
+            ),
+            if (_important) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'stickyImportantHint'.tr(),
+                textAlign: TextAlign.center,
+                style: AppText.caption(context),
               ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                for (var i = 0; i < StickyNotePalette.colors.length; i++)
+                  _PaperChoice(
+                    index: i,
+                    selected: _color == i,
+                    onTap: () => setState(() => _color = i),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            CupertinoButton(
+              key: const ValueKey('note-save'),
+              color: AppColors.primary,
+              disabledColor: AppColors.elevatedBackground(context),
+              borderRadius: BorderRadius.circular(AppRadius.xxl),
+              minimumSize: const Size(44, 48),
+              onPressed: canSave ? _save : null,
+              child: Text(
+                'save'.tr(),
+                style: AppText.cardTitle(
+                  context,
+                ).copyWith(color: canSave ? AppColors.onPrimary : muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Selected toggles fill with the text colour, like the filter chips.
+class _FormatToggle extends StatelessWidget {
+  const _FormatToggle({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: active,
+    child: CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(52, 44),
+      color: active
+          ? AppColors.label.resolveFrom(context)
+          : AppColors.elevatedBackground(context),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onPressed: onTap,
+      child: Icon(
+        icon,
+        size: 18,
+        color: active
+            ? AppColors.backgroundColor(context)
+            : AppColors.secondaryLabel(context),
+        semanticLabel: label,
+      ),
+    ),
+  );
+}
+
+class _PaperChoice extends StatelessWidget {
+  const _PaperChoice({
+    required this.index,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int index;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:paper, :ink) = _colorsOf(context, index);
+    return Semantics(
+      selected: selected,
+      label: '${'pickColor'.tr()} ${index + 1}',
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(44, 44),
+        onPressed: onTap,
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: paper,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected
+                  ? AppColors.label.resolveFrom(context)
+                  : AppColors.separator(context),
+              width: selected ? 2.5 : 1,
+            ),
           ),
+          child: selected
+              ? Icon(CupertinoIcons.check_mark, size: 16, color: ink)
+              : null,
         ),
       ),
     );

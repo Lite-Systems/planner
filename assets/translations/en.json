@@ -497,6 +497,7 @@
   "viewList": "List",
   "viewBoard": "Board",
   "viewCalendar": "Calendar",
+  "moveTo": "Move to",
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
   "noTasksOnDay": "No tasks on this day",

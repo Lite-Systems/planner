@@ -86,4 +86,5 @@ abstract class LocaleKeys {
   static const tapMicToSpeak = 'tapMicToSpeak';
   static const costCalculatedHint = 'costCalculatedHint';
   static const retry = 'retry';
+  static const moveTo = 'moveTo';
 }

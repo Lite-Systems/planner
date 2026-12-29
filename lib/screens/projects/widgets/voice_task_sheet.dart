@@ -1,8 +1,7 @@
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart'
-    show Colors, Icons, Material, Theme, ThemeData;
+import 'package:flutter/material.dart' show Colors, Material, Theme, ThemeData;
 import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:provider/provider.dart';
@@ -194,7 +193,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
           color: isDark
               ? AppColors.surfaceDarkAlt
               : AppColors.elevatedBackground(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xxl),
+          ),
         ),
         child: Theme(
           data: isDark ? ThemeData.dark() : ThemeData.light(),
@@ -209,7 +210,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                   height: 5,
                   decoration: BoxDecoration(
                     color: AppColors.separator(context),
-                    borderRadius: BorderRadius.circular(2.5),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -231,9 +232,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                         child: Text(
                           'voiceSheetTitle'.tr(),
                           textAlign: TextAlign.center,
-                          style: AppText.body(context).copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: AppText.body(
+                            context,
+                          ).copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       ValueListenableBuilder<TextEditingValue>(
@@ -307,9 +308,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                               _isListening
                                   ? 'listening'.tr()
                                   : 'tapMicToSpeak'.tr(),
-                              style: AppText.body(context).copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: AppText.body(
+                                context,
+                              ).copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 8),
                             if (_isListening)
@@ -322,9 +323,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 child: Text(
                                   'speechTip'.tr(),
                                   textAlign: TextAlign.center,
-                                  style: AppText.caption(context).copyWith(
-                                    fontStyle: FontStyle.italic,
-                                  ),
+                                  style: AppText.caption(
+                                    context,
+                                  ).copyWith(fontStyle: FontStyle.italic),
                                 ),
                               ),
                           ],
@@ -347,9 +348,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           ),
                           child: Text(
                             '"$_wordsSpoken"',
-                            style: AppText.caption(context).copyWith(
-                              fontStyle: FontStyle.italic,
-                            ),
+                            style: AppText.caption(
+                              context,
+                            ).copyWith(fontStyle: FontStyle.italic),
                           ),
                         ),
 
@@ -395,11 +396,13 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 color: isDark
                                     ? AppColors.surfaceDarkAlt
                                     : AppColors.elevatedBackground(context),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
-                              style: AppText.body(context).copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: AppText.body(
+                                context,
+                              ).copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 16),
 
@@ -449,7 +452,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                           : AppColors.elevatedBackground(
                                               context,
                                             ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
                                     ),
                                     child: Row(
                                       children: [
@@ -509,7 +514,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                           : AppColors.elevatedBackground(
                                               context,
                                             ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
                                     ),
                                     onSubmitted: (val) {
                                       _addSubtask();
@@ -573,9 +580,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 Expanded(
                                   child: Text(
                                     'permissionDenied'.tr(),
-                                    style: AppText.caption(context).copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: AppText.caption(
+                                      context,
+                                    ).copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -629,7 +636,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
           margin: const EdgeInsets.symmetric(horizontal: 3),
           decoration: BoxDecoration(
             color: barColor,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
           ),
         );
       }),
