@@ -13,6 +13,15 @@ class FakeAgentService extends AgentService {
   /// Runs the helper holds, of any workspace.
   List<Map<String, dynamic>> finished = [];
 
+  /// What Terminal answers when it is asked to run a script.
+  TerminalError? terminalError;
+
+  @override
+  Future<TerminalError?> runInTerminal({bool pair = false}) async {
+    calls.add(pair ? 'terminal-pair' : 'terminal-install');
+    return terminalError;
+  }
+
   void _call(String name) {
     calls.add(name);
     if (offline) throw const HelperOffline();

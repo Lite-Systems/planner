@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planner/core/services/agent_service.dart';
 import 'package:planner/core/services/database_helper.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
@@ -105,6 +106,41 @@ void main() {
     await _tap(tester, 'run-cancel', settle: false);
     expect(_service.finished, isEmpty);
     expect(_key('assistant-question'), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('installs the helper in Terminal and goes on by itself', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    _service.offline = true;
+    await _pump(tester, const AssistantScreen(), 390, 'en', false, ready: true);
+    _service
+      ..paired = false
+      ..token = null
+      ..terminalError = TerminalError.denied;
+    await _tap(tester, 'assistant-run-terminal');
+    expect(find.textContaining('macOS did not allow it'), findsOneWidget);
+    _service.terminalError = TerminalError.failed;
+    await _tap(tester, 'assistant-run-terminal');
+    expect(
+      find.textContaining('folder: ./tool/install_agent_helper.sh'),
+      findsOneWidget,
+    );
+    _service.terminalError = null;
+    await _tap(tester, 'assistant-run-terminal');
+    expect(find.textContaining('installer is running'), findsOneWidget);
+    expect(find.textContaining('macOS did not allow it'), findsNothing);
+    expect(_service.calls.where((c) => c == 'terminal-install'), hasLength(3));
+
+    // The helper answers; nobody presses Check again.
+    _service.offline = false;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to the helper'), findsOneWidget);
+    await _tap(tester, 'assistant-new-code');
+    expect(_service.calls, contains('terminal-pair'));
+    expect(find.text('The new code is in Terminal.'), findsOneWidget);
     await _close(tester);
   });
 
@@ -214,9 +250,11 @@ void main() {
       ('failed', const AssistantRunScreen(id: 'failed')),
       ('schedules', const AssistantSchedulesScreen()),
       ('settings', const AssistantSettingsScreen()),
+      ('install', const AssistantScreen()),
       ('today', const HomeScreen()),
     ]) {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      _service.offline = name == 'install';
       await _pump(
         tester,
         page,

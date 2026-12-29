@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/agent_service.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
@@ -175,6 +176,8 @@ class _IntroState extends State<_Intro> {
   );
 }
 
+const _installCommand = './tool/install_agent_helper.sh';
+
 class _Install extends StatefulWidget {
   const _Install();
 
@@ -183,9 +186,25 @@ class _Install extends StatefulWidget {
 }
 
 class _InstallState extends State<_Install> {
-  static const _command = './tool/install_agent_helper.sh';
   bool _busy = false;
   bool _copied = false;
+  bool _started = false;
+  TerminalError? _error;
+
+  Future<void> _run() async {
+    setState(() {
+      _busy = true;
+      _started = false;
+      _error = null;
+    });
+    final error = await context.read<AgentProvider>().runInTerminal();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _started = error == null;
+      _error = error;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => _Panel(
@@ -203,17 +222,26 @@ class _InstallState extends State<_Install> {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Text(
-            _command,
+            _installCommand,
             style: AppText.note(context).copyWith(fontFamily: 'Menlo'),
           ),
         ),
       ),
       const SizedBox(height: AppSpacing.lg),
+      if (_started || _error != null) ...[
+        _TerminalNote(error: _error, started: 'assistantInstalling'),
+        const SizedBox(height: AppSpacing.md),
+      ],
       Wrap(
-        spacing: AppSpacing.md,
+        spacing: AppSpacing.xl,
         runSpacing: AppSpacing.sm,
         children: [
           AppButton(
+            key: const ValueKey('assistant-run-terminal'),
+            label: 'assistantRunInTerminal'.tr(),
+            onPressed: _busy ? null : _run,
+          ),
+          AppTextButton(
             key: const ValueKey('assistant-check'),
             onPressed: _busy
                 ? null
@@ -227,13 +255,48 @@ class _InstallState extends State<_Install> {
           AppTextButton(
             label: (_copied ? 'copied' : 'copyCommand').tr(),
             onPressed: () async {
-              await Clipboard.setData(const ClipboardData(text: _command));
+              await Clipboard.setData(
+                const ClipboardData(text: _installCommand),
+              );
               if (mounted) setState(() => _copied = true);
             },
           ),
         ],
       ),
     ],
+  );
+}
+
+/// Says that Terminal took over, or why it did not.
+class _TerminalNote extends StatelessWidget {
+  const _TerminalNote({
+    required this.error,
+    required this.started,
+    this.command = _installCommand,
+  });
+
+  final TerminalError? error;
+
+  /// The text for when it did.
+  final String started;
+
+  /// What to run by hand when it did not.
+  final String command;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      switch (error) {
+        null => started,
+        TerminalError.denied => 'assistantTerminalDenied',
+        TerminalError.failed => 'assistantTerminalFailed',
+      }.tr(namedArgs: {'command': command}),
+      style: AppText.body(context).copyWith(
+        height: 1.45,
+        color: error == null ? null : AppColors.danger(context),
+      ),
+    ),
   );
 }
 
@@ -248,6 +311,23 @@ class _PairState extends State<_Pair> {
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
+  bool _asked = false;
+  TerminalError? _terminalError;
+
+  Future<void> _newCode() async {
+    setState(() {
+      _busy = true;
+      _asked = false;
+      _terminalError = null;
+    });
+    final error = await context.read<AgentProvider>().runInTerminal(pair: true);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _asked = error == null;
+      _terminalError = error;
+    });
+  }
 
   @override
   void dispose() {
@@ -291,10 +371,29 @@ class _PairState extends State<_Pair> {
           error: _error != null,
         ),
       ),
-      AppButton(
-        key: const ValueKey('assistant-connect'),
-        onPressed: _busy ? null : _connect,
-        label: 'assistantConnect'.tr(),
+      if (_asked || _terminalError != null) ...[
+        _TerminalNote(
+          error: _terminalError,
+          started: 'assistantCodeShown',
+          command: '$_installCommand --pair',
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      Wrap(
+        spacing: AppSpacing.xl,
+        runSpacing: AppSpacing.sm,
+        children: [
+          AppButton(
+            key: const ValueKey('assistant-connect'),
+            onPressed: _busy ? null : _connect,
+            label: 'assistantConnect'.tr(),
+          ),
+          AppTextButton(
+            key: const ValueKey('assistant-new-code'),
+            onPressed: _busy ? null : _newCode,
+            label: 'assistantNewCode'.tr(),
+          ),
+        ],
       ),
     ],
   );

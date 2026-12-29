@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// The helper did not answer: it is not installed, or not running.
 class HelperOffline implements Exception {
@@ -14,6 +15,9 @@ class HelperRefused implements Exception {
   const HelperRefused(this.code);
   final String code;
 }
+
+/// Why a script did not start in Terminal.
+enum TerminalError { denied, failed }
 
 class HelperAgent {
   const HelperAgent({
@@ -59,8 +63,25 @@ class AgentService {
   static bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
+  static const _terminal = MethodChannel('smart_planner/terminal');
+
   final int port;
   String? token;
+
+  /// Installs the helper in Terminal, or shows a new code there with [pair].
+  /// Returns null once Terminal has started it.
+  Future<TerminalError?> runInTerminal({bool pair = false}) async {
+    try {
+      await _terminal.invokeMethod<void>('run', pair ? 'pair' : 'install');
+      return null;
+    } on PlatformException catch (error) {
+      return error.code == 'denied'
+          ? TerminalError.denied
+          : TerminalError.failed;
+    } on MissingPluginException {
+      return TerminalError.failed;
+    }
+  }
 
   Future<Map<String, dynamic>> _call(
     String method,

@@ -59,7 +59,11 @@ build="$(mktemp -d)"
 trap 'rm -rf "$build"' EXIT
 
 echo "Building the helper..."
-(cd "$source_dir" && dart pub get >/dev/null &&
+# In a copy, because the source may be inside the signed app.
+mkdir "$build/source"
+cp -R "$source_dir/bin" "$source_dir/lib" "$source_dir/pubspec.yaml" \
+  "$source_dir/pubspec.lock" "$build/source/"
+(cd "$build/source" && dart pub get >/dev/null &&
   dart compile exe bin/planner_agent_helper.dart -o "$build/helper" >/dev/null)
 
 stop_helper
