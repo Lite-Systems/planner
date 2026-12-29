@@ -5,6 +5,11 @@
 abstract class LocaleKeys {
   static const appName = 'appName';
   static const settings = 'settings';
+  static const settingsGeneral = 'settingsGeneral';
+  static const settingsMoney = 'settingsMoney';
+  static const settingsPrivacy = 'settingsPrivacy';
+  static const settingsReminders = 'settingsReminders';
+  static const settingsInvoices = 'settingsInvoices';
   static const language = 'language';
   static const english = 'english';
   static const arabic = 'arabic';
@@ -73,4 +78,13 @@ abstract class LocaleKeys {
   static const keepEditing = 'keepEditing';
   static const discard = 'discard';
   static const saveFailed = 'saveFailed';
+  static const taskDue = 'taskDue';
+  static const taskFoldStartReminder = 'taskFoldStartReminder';
+  static const taskFoldCostTime = 'taskFoldCostTime';
+  static const taskFoldPeople = 'taskFoldPeople';
+  static const taskFoldPayment = 'taskFoldPayment';
+  static const tapMicToSpeak = 'tapMicToSpeak';
+  static const costCalculatedHint = 'costCalculatedHint';
+  static const retry = 'retry';
+  static const moveTo = 'moveTo';
 }

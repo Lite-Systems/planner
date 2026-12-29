@@ -102,7 +102,12 @@ class _AuthScreenState extends State<AuthScreen> {
                             color: AppColors.primary,
                             foregroundColor: AppColors.onPrimary,
                             onPressed: _checkAuth,
-                            child: Text('unlock'.tr()),
+                            child: Text(
+                              'unlock'.tr(),
+                              style: AppText.cardTitle(context).copyWith(
+                                color: AppColors.onPrimary,
+                              ),
+                            ),
                           ),
                       ],
                     ),

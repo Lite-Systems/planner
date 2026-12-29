@@ -1,3 +1,4 @@
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_empty_state.dart';
 import 'package:planner/core/widgets/app_list_section.dart';
 import 'package:planner/core/widgets/app_navigation_bar.dart';
@@ -131,9 +132,10 @@ class _ProjectArchiveSection extends StatelessWidget {
       convert: settings.convert,
     );
     return AppListSection(
-      header: Text(project.name),
+      header: Text(project.name, style: AppText.cardTitle(context)),
       footer: Text(
         '${tasks.length} • ${settings.formatMoney(totals.cost, totals.currency)}',
+        style: AppText.caption(context),
       ),
       children: [
         for (final task in tasks)

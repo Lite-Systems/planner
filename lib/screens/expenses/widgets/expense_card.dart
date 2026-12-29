@@ -34,7 +34,7 @@ class ExpenseCard extends StatelessWidget {
     final settings = context.read<SettingsProvider>();
     final categoryColor = category != null
         ? Color(category!.color)
-        : const Color(0xFF64748B);
+        : AppColors.uncategorized;
     final dateStr = DateFormat.MMMd(
       context.locale.toString(),
     ).format(expense.date);
@@ -56,7 +56,7 @@ class ExpenseCard extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: categoryColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Icon(
                   category != null
@@ -78,10 +78,9 @@ class ExpenseCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               expense.title,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: AppText.body(
+                                context,
+                              ).copyWith(fontWeight: FontWeight.w600),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -97,12 +96,13 @@ class ExpenseCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.primary.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.xs,
+                                ),
                               ),
                               child: Text(
                                 'task'.tr(),
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: AppText.caption(context).copyWith(
                                   color: AppColors.primaryText(context),
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -127,10 +127,7 @@ class ExpenseCard extends StatelessWidget {
                               '• $dateStr',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.secondaryLabel(context),
-                              ),
+                              style: AppText.caption(context),
                             ),
                           ),
                         ],
@@ -150,17 +147,18 @@ class ExpenseCard extends StatelessWidget {
                       style: AppText.amount(
                         context,
                         AppColors.label.resolveFrom(context),
-                      ).copyWith(fontSize: 15),
+                      ),
                     ),
                     if (onDelete != null)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
-                        minimumSize: const Size(28, 28),
+                        minimumSize: const Size(44, 44),
                         onPressed: onDelete,
-                        child: const Icon(
+                        child: Icon(
                           CupertinoIcons.delete,
                           size: 16,
                           color: CupertinoColors.destructiveRed,
+                          semanticLabel: 'delete'.tr(),
                         ),
                       ),
                   ],

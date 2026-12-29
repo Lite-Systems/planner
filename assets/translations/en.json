@@ -1,6 +1,11 @@
 {
   "appName": "Smart Planner",
   "settings": "Settings",
+  "settingsGeneral": "General",
+  "settingsMoney": "Money",
+  "settingsPrivacy": "Privacy",
+  "settingsReminders": "Reminders",
+  "settingsInvoices": "Invoices",
   "language": "Language",
   "english": "English",
   "arabic": "Arabic",
@@ -492,6 +497,7 @@
   "viewList": "List",
   "viewBoard": "Board",
   "viewCalendar": "Calendar",
+  "moveTo": "Move to",
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
   "noTasksOnDay": "No tasks on this day",
@@ -540,5 +546,13 @@
   "discardChangesQuestion": "Discard changes?",
   "keepEditing": "Keep editing",
   "discard": "Discard",
-  "saveFailed": "Could not save. Try again."
+  "saveFailed": "Could not save. Try again.",
+  "taskDue": "Due",
+  "taskFoldStartReminder": "Start date and reminder",
+  "taskFoldCostTime": "Cost and time",
+  "taskFoldPeople": "People",
+  "taskFoldPayment": "Payment",
+  "tapMicToSpeak": "Tap mic to speak",
+  "costCalculatedHint": "Calculated from rate and time; changing rate or time updates this value.",
+  "retry": "Retry"
 }

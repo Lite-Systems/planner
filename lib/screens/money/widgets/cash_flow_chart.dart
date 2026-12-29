@@ -12,7 +12,6 @@ import '../../../core/utils/monthly_totals.dart';
 import '../../../providers/expenses_provider.dart';
 import '../../../providers/income_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../home/widgets/dashboard_style.dart';
 
 /// Income vs. expenses for the last six months, in the app currency. Renders
 /// nothing until one of those months has a transaction.
@@ -27,11 +26,6 @@ class CashFlowChart extends StatefulWidget {
 
   /// Starts as one row that opens on tap, so a phone keeps the list in view.
   final bool foldable;
-
-  // Darker than the dashboard accents: this pair stays distinguishable for
-  // color-blind readers and keeps 3:1 contrast on light and dark cards.
-  static const incomeColor = Color(0xFF059669);
-  static const expenseColor = Color(0xFFEA580C);
 
   /// Rounds the axis step to 1, 2 or 5 × 10ⁿ, giving at most five gridlines.
   static double axisStep(double maxValue) {
@@ -72,8 +66,9 @@ class _CashFlowChartState extends State<CashFlowChart> {
           if (highest <= 0) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.only(top: AppSpacing.lg),
-            child: DashboardPanel(
+            child: Container(
               key: const ValueKey('money-cash-flow'),
+              decoration: AppCard.container(context),
               padding: widget.foldable && !_open
                   ? const EdgeInsets.symmetric(horizontal: 14)
                   : widget.foldable
@@ -97,7 +92,7 @@ class _CashFlowChartState extends State<CashFlowChart> {
 
   Widget _title(BuildContext context) => Text(
     (expensesEnabled ? 'cashFlowTitle' : 'cashFlowIncomeOnly').tr(),
-    style: DashboardStyle.text(context, size: 15, weight: FontWeight.w800),
+    style: AppText.body(context).copyWith(fontWeight: FontWeight.w700),
   );
 
   Widget _foldButton(BuildContext context) => Semantics(
@@ -133,8 +128,8 @@ class _CashFlowChartState extends State<CashFlowChart> {
           spacing: 14,
           runSpacing: 4,
           children: [
-            _legend(context, 'income'.tr(), CashFlowChart.incomeColor),
-            _legend(context, 'expenses'.tr(), CashFlowChart.expenseColor),
+            _legend(context, 'income'.tr(), AppColors.chartIncome),
+            _legend(context, 'expenses'.tr(), AppColors.chartExpense),
           ],
         ),
     ],
@@ -148,18 +143,11 @@ class _CashFlowChartState extends State<CashFlowChart> {
         height: 10,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(AppRadius.xs / 2),
         ),
       ),
       const SizedBox(width: 6),
-      Text(
-        label,
-        style: DashboardStyle.text(
-          context,
-          size: 12,
-          color: DashboardStyle.muted(context),
-        ),
-      ),
+      Text(label, style: AppText.caption(context)),
     ],
   );
 
@@ -175,18 +163,16 @@ class _CashFlowChartState extends State<CashFlowChart> {
     final shown = rtl ? months.reversed.toList() : months;
     final step = CashFlowChart.axisStep(highest);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    final axisStyle = DashboardStyle.text(
-      context,
-      size: 12,
-      color: DashboardStyle.muted(context),
-    );
+    final axisStyle = AppText.caption(context);
     final compact = NumberFormat.compact(locale: 'en');
 
     BarChartRodData rod(double value, Color color) => BarChartRodData(
       toY: value,
       color: color,
       width: 14,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadius.xs),
+      ),
     );
 
     final amountTitles = AxisTitles(
@@ -212,6 +198,7 @@ class _CashFlowChartState extends State<CashFlowChart> {
         child: SizedBox(
           height: 200 * scale,
           child: BarChart(
+            duration: AppMotion.of(context, const Duration(milliseconds: 150)),
             BarChartData(
               minY: 0,
               maxY: (highest / step).ceil() * step,
@@ -220,10 +207,8 @@ class _CashFlowChartState extends State<CashFlowChart> {
               gridData: FlGridData(
                 drawVerticalLine: false,
                 horizontalInterval: step,
-                getDrawingHorizontalLine: (_) => FlLine(
-                  color: DashboardStyle.border(context),
-                  strokeWidth: 1,
-                ),
+                getDrawingHorizontalLine: (_) =>
+                    FlLine(color: AppColors.separator(context), strokeWidth: 1),
               ),
               titlesData: FlTitlesData(
                 topTitles: const AxisTitles(),
@@ -249,18 +234,17 @@ class _CashFlowChartState extends State<CashFlowChart> {
                 touchTooltipData: BarTouchTooltipData(
                   fitInsideHorizontally: true,
                   fitInsideVertically: true,
-                  getTooltipColor: (_) => DashboardStyle.elevated(context),
+                  getTooltipColor: (_) => AppColors.elevatedBackground(context),
                   tooltipBorder: BorderSide(
-                    color: DashboardStyle.border(context),
+                    color: AppColors.separator(context),
                   ),
                   getTooltipItem: (group, _, _, _) {
                     final m = shown[group.x];
                     return BarTooltipItem(
                       DateFormat.yMMMM(locale).format(m.month),
-                      DashboardStyle.text(
-                        context,
-                        size: 12,
-                        weight: FontWeight.w800,
+                      AppText.caption(context).copyWith(
+                        color: AppColors.label.resolveFrom(context),
+                        fontWeight: FontWeight.w700,
                       ),
                       textDirection: Directionality.of(context),
                       children: [
@@ -272,7 +256,9 @@ class _CashFlowChartState extends State<CashFlowChart> {
                           TextSpan(
                             text:
                                 '\n${label.tr()}: ${settings.formatMoney(value)}',
-                            style: DashboardStyle.text(context, size: 12),
+                            style: AppText.caption(context).copyWith(
+                              color: AppColors.label.resolveFrom(context),
+                            ),
                           ),
                       ],
                     );
@@ -285,9 +271,9 @@ class _CashFlowChartState extends State<CashFlowChart> {
                     x: i,
                     barsSpace: 2,
                     barRods: [
-                      rod(shown[i].income, CashFlowChart.incomeColor),
+                      rod(shown[i].income, AppColors.chartIncome),
                       if (expensesEnabled)
-                        rod(shown[i].expense, CashFlowChart.expenseColor),
+                        rod(shown[i].expense, AppColors.chartExpense),
                     ],
                   ),
               ],

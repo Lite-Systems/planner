@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/app_colors.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/database_helper.dart';
@@ -64,10 +65,7 @@ class AccountScreen extends StatelessWidget {
               Text(
                 'accountSync'.tr(),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppText.heading(context),
               ),
               if (account.user?.email != null)
                 Padding(

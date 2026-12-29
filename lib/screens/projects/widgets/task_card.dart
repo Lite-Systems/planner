@@ -62,7 +62,7 @@ class _TaskCardState extends State<TaskCard> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.of(context, const Duration(milliseconds: 150)),
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
             color: selected
@@ -172,7 +172,7 @@ class _TaskCardState extends State<TaskCard> {
                     task.isPaid
                         ? AppColors.success
                         : AppColors.label.resolveFrom(context),
-                  ).copyWith(fontSize: 14),
+                  ),
                 ),
                 if (task.estimatedTime > 0) ...[
                   const SizedBox(height: 2),
@@ -399,7 +399,7 @@ class _TimerButton extends StatelessWidget {
               child: FaIcon(
                 running ? FontAwesomeIcons.stop : FontAwesomeIcons.play,
                 size: 12,
-                color: running ? CupertinoColors.white : color,
+                color: running ? AppColors.surfaceAlt : color,
               ),
             ),
           ),
@@ -442,23 +442,15 @@ class _TaskAssigneeChips extends StatelessWidget {
                 ),
                 child: Text(
                   m.initials,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppText.caption(context).copyWith(
                     fontWeight: FontWeight.bold,
-                    color: color,
+                    color: AppColors.label.resolveFrom(context),
                   ),
                 ),
               ),
             );
           }),
-          if (overflow > 0)
-            Text(
-              '+$overflow',
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.secondaryLabel(context),
-              ),
-            ),
+          if (overflow > 0) Text('+$overflow', style: AppText.caption(context)),
         ],
       ),
     );
@@ -506,14 +498,12 @@ class TaskTimerChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             elapsed,
-            style: TextStyle(
-              fontFamily: AppText.family,
-              fontSize: 12,
+            style: AppText.caption(context).copyWith(
               fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
               color: task.isTimerRunning
-                  ? AppColors.primary
-                  : CupertinoColors.label.resolveFrom(context),
+                  ? AppColors.primaryText(context)
+                  : AppColors.label.resolveFrom(context),
             ),
           ),
         ],

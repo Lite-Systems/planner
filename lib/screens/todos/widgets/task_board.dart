@@ -6,23 +6,22 @@ import 'package:flutter/foundation.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/task_grouping.dart';
+import 'package:planner/core/widgets/app_pickers.dart';
 import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/models/project_task.dart';
-import 'package:planner/screens/projects/widgets/task_card.dart';
+import 'package:planner/screens/home/widgets/day_items.dart';
 
-/// Kanban view of the To-Do module: dropping a card on another column moves
-/// the task to that status.
+/// Kanban view of the To-Do module: dropping a card on another column, or
+/// choosing one from the card's "Move to", changes the task's status.
 class TaskBoard extends StatefulWidget {
   const TaskBoard({
     super.key,
     required this.tasks,
-    required this.projectNames,
     required this.onOpen,
     required this.onMove,
   });
 
   final List<ProjectTask> tasks;
-  final Map<String, String> projectNames;
   final ValueChanged<ProjectTask> onOpen;
   final void Function(ProjectTask task, String status) onMove;
 
@@ -106,7 +105,6 @@ class _TaskBoardState extends State<TaskBoard> {
                       widget.tasks.where((t) => taskStatusKey(t) == status),
                       now,
                     ).values.expand((items) => items).toList(),
-                    projectNames: widget.projectNames,
                     onOpen: widget.onOpen,
                     onMove: widget.onMove,
                     onDragUpdate: _onDragUpdate,
@@ -125,7 +123,6 @@ class _BoardColumn extends StatelessWidget {
   const _BoardColumn({
     required this.status,
     required this.tasks,
-    required this.projectNames,
     required this.onOpen,
     required this.onMove,
     required this.onDragUpdate,
@@ -134,7 +131,6 @@ class _BoardColumn extends StatelessWidget {
 
   final String status;
   final List<ProjectTask> tasks;
-  final Map<String, String> projectNames;
   final ValueChanged<ProjectTask> onOpen;
   final void Function(ProjectTask task, String status) onMove;
   final DragUpdateCallback onDragUpdate;
@@ -149,7 +145,7 @@ class _BoardColumn extends StatelessWidget {
           taskStatusKey(details.data) != status,
       onAcceptWithDetails: (details) => onMove(details.data, status),
       builder: (context, candidates, _) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppMotion.of(context, const Duration(milliseconds: 150)),
         decoration: BoxDecoration(
           color: candidates.isEmpty
               ? AppColors.elevatedBackground(context)
@@ -159,7 +155,9 @@ class _BoardColumn extends StatelessWidget {
                 ),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: candidates.isEmpty ? AppColors.separator(context) : color,
+            color: candidates.isEmpty
+                ? AppColors.elevatedBackground(context)
+                : color,
           ),
         ),
         child: Column(
@@ -209,20 +207,12 @@ class _BoardColumn extends StatelessWidget {
   Widget _draggable(BuildContext context, ProjectTask task) {
     final card = _BoardCard(
       task: task,
-      projectName: projectNames[task.projectId] ?? '',
       onTap: () => onOpen(task),
+      onMove: () => _chooseStatus(context, task),
     );
-    final feedback = Builder(
-      builder: (_) => Opacity(
-        opacity: 0.92,
-        child: SizedBox(
-          width: 220,
-          child: _BoardCard(
-            task: task,
-            projectName: projectNames[task.projectId] ?? '',
-          ),
-        ),
-      ),
+    final feedback = Opacity(
+      opacity: 0.92,
+      child: SizedBox(width: 220, child: _BoardCard(task: task)),
     );
     final placeholder = Opacity(opacity: 0.35, child: card);
     final key = ValueKey('board-task-${task.id}');
@@ -254,6 +244,17 @@ class _BoardColumn extends StatelessWidget {
     };
   }
 
+  Future<void> _chooseStatus(BuildContext context, ProjectTask task) async {
+    final chosen = await showAppPicker<String>(
+      context: context,
+      title: 'moveTo'.tr(),
+      options: TaskBoard.statuses,
+      current: status,
+      label: (value) => value.tr(),
+    );
+    if (chosen is String && chosen != status) onMove(task, chosen);
+  }
+
   /// Keeps the pointer on the narrower card that follows it.
   static Offset _centerAnchor(
     Draggable<Object> draggable,
@@ -263,58 +264,50 @@ class _BoardColumn extends StatelessWidget {
 }
 
 class _BoardCard extends StatelessWidget {
-  const _BoardCard({required this.task, required this.projectName, this.onTap});
+  const _BoardCard({required this.task, this.onTap, this.onMove});
 
   final ProjectTask task;
-  final String projectName;
   final VoidCallback? onTap;
+  final VoidCallback? onMove;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground(context),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.separator(context)),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+    decoration: BoxDecoration(
+      color: AppColors.cardBackground(context),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: CupertinoButton(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 0, 12),
+            minimumSize: const Size(44, 56),
+            onPressed: onTap,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TaskRowText(
+                task: task,
+                showDueDate: !task.isDone,
+                showProgress: true,
+              ),
+            ),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              projectName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.caption(context),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              task.name,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.body(
-                context,
-              ).copyWith(fontWeight: FontWeight.w700, height: 1.25),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                buildTypeTag(task.type),
-                if (!task.isDone && taskDueDate(task) != null)
-                  TaskDueBadge(task: task),
-                if (task.isTimerRunning) TaskTimerChip(task: task),
-              ],
-            ),
-          ],
+        CupertinoButton(
+          key: ValueKey('board-move-${task.id}'),
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(44, 44),
+          onPressed: onMove,
+          child: Icon(
+            CupertinoIcons.arrow_right_arrow_left,
+            size: 16,
+            color: AppColors.secondaryLabel(context),
+            semanticLabel: 'moveTo'.tr(),
+          ),
         ),
-      ),
+      ],
     ),
   );
 }

@@ -1,4 +1,4 @@
-/// Design tokens — the single source of truth for radii, spacing, elevation
+/// Design tokens — the single source of truth for radii, spacing, motion
 /// and typography. Screens should consume these instead of hand-rolling
 /// values, so the app keeps one consistent visual language across mobile
 /// and desktop.
@@ -51,6 +51,16 @@ abstract final class AppText {
     color: _label(context),
   );
 
+  /// The running timer on Today.
+  static TextStyle timer(BuildContext context) => TextStyle(
+    fontFamily: family,
+    fontSize: 36,
+    height: 1.3,
+    fontWeight: FontWeight.bold,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    color: _label(context),
+  );
+
   /// Section titles ("Recent projects").
   static TextStyle sectionTitle(BuildContext context) => TextStyle(
     fontFamily: family,
@@ -79,6 +89,15 @@ abstract final class AppText {
   static TextStyle body(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 15,
+    fontWeight: FontWeight.w500,
+    color: _label(context),
+  );
+
+  /// Text on a sticky note.
+  static TextStyle note(BuildContext context) => TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 1.45,
     fontWeight: FontWeight.w500,
     color: _label(context),
   );
@@ -119,55 +138,40 @@ abstract final class AppText {
         : Color.lerp(color, CupertinoColors.black, 0.42),
   );
 
+  /// The total above a list of records.
+  static TextStyle total(BuildContext context) => TextStyle(
+    fontFamily: family,
+    fontSize: 22,
+    fontWeight: FontWeight.bold,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    color: _label(context),
+  );
+
   static Color _label(BuildContext context) =>
       AppColors.label.resolveFrom(context);
 }
 
-// ── Elevation ────────────────────────────────────────────────────────────────
+// ── Motion ───────────────────────────────────────────────────────────────────
 
-abstract final class AppShadows {
-  /// Surfaces are flat: separation comes from tone and hairlines. The hooks
-  /// stay so one change here can bring elevation back everywhere.
-  static List<BoxShadow> card(BuildContext context, {Color? tint}) => const [];
-
-  static List<BoxShadow> hero(
-    BuildContext context,
-    Color tint, {
-    double alpha = 0.28,
-  }) => const [];
+abstract final class AppMotion {
+  /// [duration], or none when the system asks for reduced motion.
+  static Duration of(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
 // ── Card decoration ──────────────────────────────────────────────────────────
 
 abstract final class AppCard {
-  /// Standard surface card: background, hairline border, no elevation.
-  /// Used for inputs and static groupings; list cards should prefer
-  /// [elevated].
+  /// Standard flat surface: background and hairline border.
   static BoxDecoration container(
     BuildContext context, {
     double radius = AppRadius.xl,
     Color? color,
-    List<BoxShadow>? shadows,
     BoxBorder? border,
   }) => BoxDecoration(
     color: color ?? AppColors.cardBackground(context),
     borderRadius: BorderRadius.circular(radius),
     border: border ?? Border.all(color: AppColors.separator(context)),
-    boxShadow: shadows,
-  );
-
-  /// Card for list items; follows [AppShadows.card].
-  static BoxDecoration elevated(
-    BuildContext context, {
-    double radius = AppRadius.xl,
-    Color? color,
-    BoxBorder? border,
-  }) => container(
-    context,
-    radius: radius,
-    color: color,
-    border: border,
-    shadows: AppShadows.card(context),
   );
 }
 
@@ -182,17 +186,19 @@ class AppClickable extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.cursor = SystemMouseCursors.click,
+    this.behavior,
   });
 
   final GestureTapCallback? onTap;
   final Widget child;
   final MouseCursor cursor;
+  final HitTestBehavior? behavior;
 
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
       cursor: cursor,
-      child: GestureDetector(onTap: onTap, child: child),
+      child: GestureDetector(onTap: onTap, behavior: behavior, child: child),
     );
   }
 }

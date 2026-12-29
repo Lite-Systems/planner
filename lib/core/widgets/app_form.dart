@@ -50,6 +50,7 @@ class AppFormPage extends StatefulWidget {
     required this.isDirty,
     required this.onSave,
     this.onDelete,
+    this.deleteButtonKey,
     this.isSaving = false,
     this.scrollController,
   });
@@ -63,6 +64,7 @@ class AppFormPage extends StatefulWidget {
   final bool Function() isDirty;
   final Future<void> Function() onSave;
   final VoidCallback? onDelete;
+  final Key? deleteButtonKey;
   final bool isSaving;
   final ScrollController? scrollController;
 
@@ -124,6 +126,7 @@ class _AppFormPageState extends State<AppFormPage> {
             children: [
               if (widget.onDelete != null)
                 CupertinoButton(
+                  key: widget.deleteButtonKey,
                   padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   minimumSize: const Size(44, 44),
                   onPressed: widget.isSaving ? null : widget.onDelete,
@@ -271,6 +274,7 @@ class AppTextField extends StatelessWidget {
     this.focusNode,
     this.keyboardType,
     this.maxLines = 1,
+    this.placeholder,
     this.suffix,
     this.semanticLabel,
     this.onChanged,
@@ -281,6 +285,7 @@ class AppTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final int maxLines;
+  final String? placeholder;
   final Widget? suffix;
   final String? semanticLabel;
   final ValueChanged<String>? onChanged;
@@ -293,6 +298,7 @@ class AppTextField extends StatelessWidget {
       focusNode: focusNode,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      placeholder: placeholder,
       padding: const EdgeInsets.all(AppSpacing.md),
       style: AppText.body(context),
       decoration: AppCard.container(
@@ -338,6 +344,7 @@ class AppPickerField extends StatelessWidget {
     this.onClear,
     this.error = false,
     this.icon = CupertinoIcons.chevron_down,
+    this.clearButtonKey,
   });
 
   final String? value;
@@ -346,6 +353,7 @@ class AppPickerField extends StatelessWidget {
   final VoidCallback? onClear;
   final bool error;
   final IconData icon;
+  final Key? clearButtonKey;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +390,7 @@ class AppPickerField extends StatelessWidget {
               ),
               if (onClear != null && hasValue)
                 CupertinoButton(
+                  key: clearButtonKey,
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(44, 44),
                   onPressed: onClear,
@@ -554,7 +563,7 @@ Future<void> focusFirstInvalidField(
   if (target != null) {
     await Scrollable.ensureVisible(
       target,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.of(context, const Duration(milliseconds: 200)),
       curve: Curves.easeOut,
     );
   }

@@ -30,39 +30,51 @@ class AppFilterChip extends StatelessWidget {
       selected: selected,
       child: AppClickable(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.label.resolveFrom(context)
-                : AppColors.elevatedBackground(context),
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(
-              color: selected
-                  ? AppColors.label.resolveFrom(context)
-                  : AppColors.separator(context),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 13, color: color),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Text(
-                label,
-                style: AppText.caption(context).copyWith(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        behavior: HitTestBehavior.opaque,
+        // The target is taller than the chip that is drawn.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: AppMotion.of(
+                context,
+                const Duration(milliseconds: 140),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm + 2,
+              ),
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.label.resolveFrom(context)
+                    : AppColors.elevatedBackground(context),
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(
+                  color: selected
+                      ? AppColors.label.resolveFrom(context)
+                      : AppColors.separator(context),
                 ),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 13, color: color),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Text(
+                    label,
+                    style: AppText.caption(context).copyWith(
+                      color: color,
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

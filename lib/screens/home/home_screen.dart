@@ -11,12 +11,9 @@ import '../../core/utils/day_plan.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_navigation_bar.dart';
-import '../../core/widgets/app_sheet.dart';
 import '../../models/project_task.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../projects/screens/add_task_screen.dart';
-import '../projects/screens/project_detail_screen.dart';
 import '../shell/add_sheet.dart';
 import '../todos/todos_screen.dart';
 import 'widgets/day_items.dart';
@@ -103,40 +100,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _push(Widget page) =>
       Navigator.of(context).push(NoAnimationPageRoute(builder: (_) => page));
 
-  void _edit(ProjectTask task) =>
-      _push(AddTaskScreen(task: task, projectId: task.projectId));
-
-  void _openProject(String id) {
-    final project = context
-        .read<ProjectProvider>()
-        .projects
-        .where((p) => p.id == id)
-        .firstOrNull;
-    if (project != null) _push(ProjectDetailScreen(project: project));
-  }
-
   void _openTask(ProjectTask task, {required bool split}) {
     if (split) {
       setState(() => _selected = task);
       return;
     }
-    showAppSheet<void>(
-      context,
-      Builder(
-        builder: (sheetContext) => TaskDetails(
-          taskId: task.id,
-          projectId: task.projectId,
-          onEdit: (current) {
-            Navigator.pop(sheetContext);
-            _edit(current);
-          },
-          onOpenProject: (id) {
-            Navigator.pop(sheetContext);
-            _openProject(id);
-          },
-        ),
-      ),
-    );
+    showTaskDetails(context, task);
   }
 
   @override
@@ -179,9 +148,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 builder: (context, constraints) {
                   final split = constraints.maxWidth >= _splitWidth;
                   if (!split) return _dayView(plan, constraints.maxWidth);
-                  final detailsWidth = (constraints.maxWidth * 0.36).clamp(
-                    340.0,
-                    440.0,
+                  final detailsWidth = TaskDetailsPane.widthFor(
+                    constraints.maxWidth,
                   );
                   final shown = _shownTask(plan);
                   return Row(
@@ -195,35 +163,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           split: true,
                         ),
                       ),
-                      Container(
-                        width: detailsWidth,
-                        decoration: BoxDecoration(
-                          color: AppColors.cardBackground(context),
-                          border: BorderDirectional(
-                            start: BorderSide(
-                              color: AppColors.separator(context),
-                            ),
-                          ),
-                        ),
-                        child: shown == null
-                            ? Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Text(
-                                    'selectTaskForDetails'.tr(),
-                                    textAlign: TextAlign.center,
-                                    style: AppText.bodySecondary(context),
-                                  ),
-                                ),
-                              )
-                            : TaskDetails(
-                                key: ValueKey(shown.id),
-                                taskId: shown.id,
-                                projectId: shown.projectId,
-                                onEdit: _edit,
-                                onOpenProject: _openProject,
-                              ),
-                      ),
+                      TaskDetailsPane(task: shown, width: detailsWidth),
                     ],
                   );
                 },

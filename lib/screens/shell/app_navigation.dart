@@ -188,7 +188,7 @@ class _NavItem extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? const Color(0x24FFFFFF) : null,
+              color: selected ? AppColors.plumSelected : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Column(

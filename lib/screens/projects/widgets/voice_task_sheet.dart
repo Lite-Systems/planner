@@ -1,9 +1,9 @@
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart'
-    show Colors, Icons, Material, Theme, ThemeData;
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter/material.dart' show Colors, Material, Theme, ThemeData;
+import 'package:planner/core/widgets/app_form.dart';
+import 'package:planner/core/utils/app_tokens.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:uuid/uuid.dart';
@@ -32,6 +32,24 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
   final TextEditingController _taskNameController = TextEditingController();
   final List<String> _subtasks = [];
   final TextEditingController _newSubtaskController = TextEditingController();
+  String? _snapshot;
+
+  bool _hasDraft() {
+    return _taskNameController.text.trim().isNotEmpty ||
+        _newSubtaskController.text.trim().isNotEmpty ||
+        _subtasks.isNotEmpty ||
+        _wordsSpoken.isNotEmpty;
+  }
+
+  Future<void> _maybeClose() async {
+    if (!_hasDraft()) {
+      Navigator.pop(context);
+      return;
+    }
+    if (await showDiscardChangesDialog(context) && mounted) {
+      Navigator.pop(context);
+    }
+  }
 
   @override
   void initState() {
@@ -158,13 +176,14 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
     );
 
     projectProvider.addTask(newTask);
+    _snapshot = '';
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final primaryColor = CupertinoTheme.of(context).primaryColor;
+    _snapshot ??= '';
 
     return AppLayout.sheet(
       context,
@@ -174,7 +193,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
           color: isDark
               ? AppColors.surfaceDarkAlt
               : AppColors.elevatedBackground(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xxl),
+          ),
         ),
         child: Theme(
           data: isDark ? ThemeData.dark() : ThemeData.light(),
@@ -189,7 +210,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                   height: 5,
                   decoration: BoxDecoration(
                     color: AppColors.separator(context),
-                    borderRadius: BorderRadius.circular(2.5),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -203,17 +224,17 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                     children: [
                       CupertinoButton(
                         padding: EdgeInsets.zero,
-                        onPressed: () => Navigator.pop(context),
+                        minimumSize: const Size(44, 44),
+                        onPressed: _maybeClose,
                         child: Text('cancel'.tr()),
                       ),
                       Flexible(
                         child: Text(
                           'voiceSheetTitle'.tr(),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: AppText.body(
+                            context,
+                          ).copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       ValueListenableBuilder<TextEditingValue>(
@@ -222,6 +243,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           final canSave = value.text.trim().isNotEmpty;
                           return CupertinoButton(
                             padding: EdgeInsets.zero,
+                            minimumSize: const Size(44, 44),
                             onPressed: canSave ? _saveTask : null,
                             child: Text(
                               'save'.tr(),
@@ -248,95 +270,47 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                       Center(
                         child: Column(
                           children: [
-                            GestureDetector(
-                              onTap: () {
-                                if (_isListening) {
-                                  _stopListening();
-                                } else {
-                                  _startListening();
-                                }
-                              },
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  // Pulsing mic background rings
-                                  if (_isListening)
-                                    ...List.generate(3, (index) {
-                                      return Container(
-                                            width: 80 + (index * 24),
-                                            height: 80 + (index * 24),
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: primaryColor.withValues(
-                                                alpha: 0.08 - (index * 0.02),
-                                              ),
-                                            ),
-                                          )
-                                          .animate(
-                                            onPlay: (c) =>
-                                                c.repeat(reverse: true),
-                                          )
-                                          .scale(
-                                            duration: (800 + index * 200).ms,
-                                            begin: const Offset(0.9, 0.9),
-                                            end: const Offset(1.15, 1.15),
-                                            curve: Curves.easeInOut,
-                                          );
-                                    }),
-                                  // Main mic button
-                                  Container(
-                                    width: 72,
-                                    height: 72,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        colors: _isListening
-                                            ? [
-                                                const Color(0xFF8B5CF6),
-                                                const Color(0xFFEC4899),
-                                              ]
-                                            : [
-                                                primaryColor,
-                                                primaryColor.withValues(
-                                                  alpha: 0.85,
-                                                ),
-                                              ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color:
-                                              (_isListening
-                                                      ? const Color(0xFFEC4899)
-                                                      : primaryColor)
-                                                  .withValues(alpha: 0.35),
-                                          blurRadius: 14,
-                                          offset: const Offset(0, 5),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      _isListening ? Icons.mic : Icons.mic_none,
-                                      color: CupertinoColors.white,
-                                      size: 32,
-                                    ),
+                            Semantics(
+                              button: true,
+                              label: _isListening
+                                  ? 'listening'.tr()
+                                  : 'tapMicToSpeak'.tr(),
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 44),
+                                onPressed: () {
+                                  if (_isListening) {
+                                    _stopListening();
+                                  } else {
+                                    _startListening();
+                                  }
+                                },
+                                child: Container(
+                                  width: 72,
+                                  height: 72,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.primary,
                                   ),
-                                ],
+                                  child: Icon(
+                                    _isListening
+                                        ? CupertinoIcons.stop_fill
+                                        : CupertinoIcons.mic_fill,
+                                    color: AppColors.onPrimary,
+                                    size: 32,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 12),
                             Text(
                               _isListening
                                   ? 'listening'.tr()
-                                  : 'Tap mic to speak',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: _isListening
-                                    ? const Color(0xFFEC4899)
-                                    : AppColors.secondaryLabel(context),
-                              ),
+                                  : 'tapMicToSpeak'.tr(),
+                              style: AppText.body(
+                                context,
+                              ).copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 8),
                             if (_isListening)
@@ -349,11 +323,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 child: Text(
                                   'speechTip'.tr(),
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.secondaryLabel(context),
-                                    fontStyle: FontStyle.italic,
-                                  ),
+                                  style: AppText.caption(
+                                    context,
+                                  ).copyWith(fontStyle: FontStyle.italic),
                                 ),
                               ),
                           ],
@@ -367,10 +339,8 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.cardDark
-                                : CupertinoColors.white,
-                            borderRadius: BorderRadius.circular(12),
+                            color: AppColors.cardBackground(context),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             border: Border.all(
                               color: AppColors.separator(context),
                               width: 0.5,
@@ -378,11 +348,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           ),
                           child: Text(
                             '"$_wordsSpoken"',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontStyle: FontStyle.italic,
-                              color: AppColors.secondaryLabel(context),
-                            ),
+                            style: AppText.caption(
+                              context,
+                            ).copyWith(fontStyle: FontStyle.italic),
                           ),
                         ),
 
@@ -391,10 +359,8 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                       // ── Parsed Result Preview Card ────────────────────────────
                       Text(
                         'voiceParsingPreview'.tr().toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.secondaryLabel(context),
+                        style: AppText.caption(context).copyWith(
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -403,10 +369,8 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.cardDark
-                              : CupertinoColors.white,
-                          borderRadius: BorderRadius.circular(16),
+                          color: AppColors.cardBackground(context),
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
                           border: Border.all(
                             color: AppColors.separator(context),
                             width: 0.5,
@@ -418,11 +382,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                             // Main Task Name Input
                             Text(
                               'taskNamePlaceholder'.tr(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.secondaryLabel(context),
-                              ),
+                              style: AppText.bodySecondary(context),
                             ),
                             const SizedBox(height: 6),
                             CupertinoTextField(
@@ -436,11 +396,13 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 color: isDark
                                     ? AppColors.surfaceDarkAlt
                                     : AppColors.elevatedBackground(context),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: AppText.body(
+                                context,
+                              ).copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 16),
 
@@ -454,12 +416,8 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'Subtasks',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.secondaryLabel(context),
-                                  ),
+                                  'subtasksList'.tr(),
+                                  style: AppText.bodySecondary(context),
                                 ),
                               ],
                             ),
@@ -473,10 +431,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 ),
                                 child: Text(
                                   'noTasksYet'.tr(),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: CupertinoColors.systemGrey2,
-                                  ),
+                                  style: AppText.caption(context),
                                 ),
                               )
                             else
@@ -497,7 +452,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                           : AppColors.elevatedBackground(
                                               context,
                                             ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
                                     ),
                                     child: Row(
                                       children: [
@@ -512,23 +469,24 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                         Expanded(
                                           child: Text(
                                             _subtasks[idx],
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                            ),
+                                            style: AppText.body(context),
                                           ),
                                         ),
                                         CupertinoButton(
                                           padding: EdgeInsets.zero,
-                                          minimumSize: const Size(24, 24),
+                                          minimumSize: const Size(44, 44),
                                           onPressed: () {
                                             setState(() {
                                               _subtasks.removeAt(idx);
                                             });
                                           },
-                                          child: const Icon(
+                                          child: Icon(
                                             CupertinoIcons.xmark_circle_fill,
-                                            size: 16,
-                                            color: CupertinoColors.systemGrey3,
+                                            size: 20,
+                                            color: AppColors.secondaryLabel(
+                                              context,
+                                            ),
+                                            semanticLabel: 'delete'.tr(),
                                           ),
                                         ),
                                       ],
@@ -556,7 +514,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                           : AppColors.elevatedBackground(
                                               context,
                                             ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
                                     ),
                                     onSubmitted: (val) {
                                       _addSubtask();
@@ -566,21 +526,27 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 const SizedBox(width: 8),
                                 CupertinoButton(
                                   padding: EdgeInsets.zero,
-                                  minimumSize: const Size(36, 36),
+                                  minimumSize: const Size(44, 44),
                                   onPressed: _addSubtask,
                                   child: Container(
-                                    width: 36,
-                                    height: 36,
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: primaryColor.withValues(
-                                        alpha: 0.1,
+                                      color: AppColors.elevatedBackground(
+                                        context,
                                       ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      border: Border.all(
+                                        color: AppColors.separator(context),
+                                      ),
                                     ),
                                     child: Icon(
                                       CupertinoIcons.plus,
-                                      color: primaryColor,
-                                      size: 18,
+                                      color: AppColors.primaryText(context),
+                                      size: 20,
                                     ),
                                   ),
                                 ),
@@ -597,43 +563,38 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: CupertinoColors.destructiveRed.withValues(
-                                alpha: 0.1,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
+                              color: AppColors.elevatedBackground(context),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                               border: Border.all(
-                                color: CupertinoColors.destructiveRed
-                                    .withValues(alpha: 0.2),
+                                color: AppColors.separator(context),
                               ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   CupertinoIcons.exclamationmark_triangle_fill,
-                                  color: CupertinoColors.destructiveRed,
+                                  color: AppColors.primaryText(context),
                                   size: 20,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     'permissionDenied'.tr(),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: CupertinoColors.destructiveRed,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                    style: AppText.caption(
+                                      context,
+                                    ).copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 CupertinoButton(
                                   padding: EdgeInsets.zero,
-                                  minimumSize: const Size(24, 24),
+                                  minimumSize: const Size(44, 44),
                                   onPressed: _initSpeech,
-                                  child: const Text(
-                                    'Retry',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
+                                  child: Text(
+                                    'retry'.tr(),
+                                    style: AppText.caption(context).copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primaryText(context),
                                     ),
                                   ),
                                 ),
@@ -665,25 +626,19 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
 
   /// Builds a beautiful pulsing equalizer animation row
   Widget _buildWaveform() {
+    final barColor = AppColors.primaryText(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(7, (index) {
         return Container(
-              width: 4,
-              height: 12 + (index % 3 == 0 ? 12 : 6),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEC4899),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            )
-            .animate(onPlay: (c) => c.repeat(reverse: true))
-            .scaleY(
-              duration: (350 + (index * 70)).ms,
-              begin: 0.3,
-              end: 1.5,
-              curve: Curves.easeInOut,
-            );
+          width: 4,
+          height: 12 + (index % 3 == 0 ? 12 : 6),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+          ),
+        );
       }),
     );
   }

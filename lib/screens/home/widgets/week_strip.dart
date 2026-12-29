@@ -128,13 +128,6 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = context.locale.toString();
     final color = selected ? AppColors.plum : AppColors.onPlum;
-    TextStyle style(double size, FontWeight weight) => TextStyle(
-      fontFamily: AppText.family,
-      fontSize: size,
-      height: 1.35,
-      fontWeight: weight,
-      color: color,
-    );
     return Semantics(
       button: true,
       selected: selected,
@@ -149,7 +142,7 @@ class _Day extends StatelessWidget {
         key: ValueKey('day-${date.year}-${date.month}-${date.day}'),
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
         minimumSize: const Size(0, 64),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         color: selected
             ? AppColors.onPlum
             : today
@@ -165,14 +158,18 @@ class _Day extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   DateFormat.E(locale).format(date),
-                  style: style(12, FontWeight.w400),
+                  style: AppText.micro(
+                    context,
+                  ).copyWith(color: color, height: 1.35),
                 ),
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   DateFormat.d(locale).format(date),
-                  style: style(19, FontWeight.w700),
+                  style: AppText.heading(
+                    context,
+                  ).copyWith(color: color, height: 1.35),
                 ),
               ),
               const SizedBox(height: 3),

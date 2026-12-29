@@ -132,7 +132,7 @@ class AppProgressBar extends StatelessWidget {
       ),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: v),
-        duration: const Duration(milliseconds: 420),
+        duration: AppMotion.of(context, const Duration(milliseconds: 420)),
         curve: Curves.easeOutCubic,
         builder: (context, animated, _) => Align(
           alignment: AlignmentDirectional.centerStart,
@@ -177,7 +177,7 @@ class AppProgressRing extends StatelessWidget {
       height: size,
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: v),
-        duration: const Duration(milliseconds: 520),
+        duration: AppMotion.of(context, const Duration(milliseconds: 520)),
         curve: Curves.easeOutCubic,
         builder: (context, animated, child) => CustomPaint(
           painter: _RingPainter(
@@ -221,12 +221,7 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: -1.5707963267948966,
-        endAngle: 4.71238898038469,
-        colors: [Color.lerp(color, CupertinoColors.white, 0.35)!, color],
-        transform: const GradientRotation(-1.5707963267948966),
-      ).createShader(rect);
+      ..color = color;
     canvas.drawArc(
       arcRect,
       -1.5707963267948966,

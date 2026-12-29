@@ -13,7 +13,8 @@ import 'package:planner/models/project_task.dart';
 import 'package:planner/providers/project_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
-import 'package:planner/screens/projects/widgets/task_card.dart';
+import 'package:planner/screens/home/widgets/day_items.dart';
+import 'package:planner/screens/home/widgets/task_details.dart';
 import 'package:planner/screens/todos/todos_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,23 +36,86 @@ void main() {
 
       await tester.enterText(_key('todo-search'), 'shop');
       await tester.pumpAndSettle();
-      expect(find.byType(TaskCard), findsNWidgets(1));
+      expect(find.byType(DayTaskRow), findsNWidgets(1));
       expect(_key('todo-finished'), findsOneWidget);
       await tester.enterText(_key('todo-search'), 'nothing');
       await tester.pumpAndSettle();
-      expect(find.byType(TaskCard), findsNothing);
+      expect(find.byType(DayTaskRow), findsNothing);
       await tester.enterText(_key('todo-search'), '');
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.descendant(
-          of: _key('todo-late'),
-          matching: _key('task-toggle-done'),
-        ),
-      );
+      await tester.tap(_key('toggle-late'));
       await tester.pumpAndSettle();
       expect(projects.moves, [('late', 'done')]);
       expect(_key('todo-group-overdue'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tapped task opens its details at $label', (tester) async {
+      await _pump(tester, width, language, scale, dark);
+      final wide = width >= 1024;
+      expect(
+        find.byType(TaskDetailsPane),
+        wide ? findsOneWidget : findsNothing,
+      );
+      expect(find.byType(TaskDetails), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: _key('todo-late'),
+          matching: find.byType(CupertinoListTileChevron),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetails), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TaskDetailsPane),
+          matching: find.byType(TaskDetails),
+        ),
+        wide ? findsOneWidget : findsNothing,
+      );
+
+      // A task that a filter hides stays open beside the list.
+      if (wide) {
+        await tester.tap(_key('todo-status-inProgress'));
+        await tester.pumpAndSettle();
+        expect(_key('todo-late'), findsNothing);
+        expect(_key('todo-someday'), findsOneWidget);
+        expect(find.byType(TaskDetails), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('board moves a task without dragging at $label', (
+      tester,
+    ) async {
+      final projects = await _pump(tester, width, language, scale, dark);
+      await tester.tap(_key('todo-view-board'));
+      await tester.pumpAndSettle();
+      expect(_key('todo-status-done'), findsNothing);
+      await tester.tap(_key('board-move-late'));
+      await tester.pumpAndSettle();
+      // Choosing the column it is already in changes nothing.
+      Finder option(String status) => find.descendant(
+        of: find.byWidgetPredicate((w) => w is ListView && w.shrinkWrap),
+        matching: find.text(status.tr()),
+      );
+      await tester.tap(option('toDo'));
+      await tester.pumpAndSettle();
+      expect(projects.moves, isEmpty);
+
+      await tester.tap(_key('board-move-late'));
+      await tester.pumpAndSettle();
+      await tester.tap(option('inProgress'));
+      await tester.pumpAndSettle();
+      expect(projects.moves, [('late', 'inProgress')]);
+      expect(
+        find.descendant(
+          of: _key('board-inProgress'),
+          matching: _key('board-task-late'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -145,6 +209,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('unrelated provider changes do not rebuild the rows', (
+    tester,
+  ) async {
+    final projects = await _pump(tester, 390, 'en', 1, false);
+    final rebuilt = <Type>{};
+    debugOnRebuildDirtyWidget = (element, _) =>
+        rebuilt.add(element.widget.runtimeType);
+    try {
+      projects.touch();
+      await tester.pump();
+      expect(rebuilt, isNot(contains(TodosScreen)));
+      expect(rebuilt, isNot(contains(DayTaskRow)));
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+  });
 }
 
 Finder _key(String value) => find.byKey(ValueKey(value));
@@ -241,6 +322,8 @@ class _Projects extends ProjectProvider {
   @override
   List<ProjectTask> getTasks(String projectId) =>
       _items.where((t) => t.projectId == projectId).toList();
+
+  void touch() => notifyListeners();
 
   @override
   Future<void> updateTask(ProjectTask task) async {

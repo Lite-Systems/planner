@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show DateUtils;
 import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/task_grouping.dart';
 import 'package:planner/core/widgets/app_ui.dart';
@@ -27,6 +26,8 @@ class TaskCalendar extends StatefulWidget {
 }
 
 class _TaskCalendarState extends State<TaskCalendar> {
+  static const _sideBySideWidth = 800.0;
+
   late DateTime _day;
   late DateTime _month;
 
@@ -73,30 +74,35 @@ class _TaskCalendarState extends State<TaskCalendar> {
     ).values.expand((items) => items).toList();
     final month = _monthCard(context, byDay);
 
-    if (AppLayout.of(context).isExpanded) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 5,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: month,
+    // Measured here because the details pane may take part of the page.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _sideBySideWidth) {
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [month, ..._dayTasks(context, selected)],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 5,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: month,
+              ),
             ),
-          ),
-          Expanded(
-            flex: 4,
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: _dayTasks(context, selected),
+            Expanded(
+              flex: 4,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: _dayTasks(context, selected),
+              ),
             ),
-          ),
-        ],
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [month, ..._dayTasks(context, selected)],
+          ],
+        );
+      },
     );
   }
 
@@ -133,7 +139,7 @@ class _TaskCalendarState extends State<TaskCalendar> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-      decoration: AppCard.container(context, shadows: const []),
+      decoration: AppCard.container(context),
       child: Column(
         children: [
           Row(
@@ -260,7 +266,7 @@ class _DayCell extends StatelessWidget {
               border: Border.all(
                 color: selected || isToday
                     ? AppColors.primary
-                    : const Color(0x00000000),
+                    : CupertinoColors.transparent,
                 width: selected ? 1.5 : 1,
               ),
             ),

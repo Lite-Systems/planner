@@ -339,16 +339,41 @@ no SQLite). Three rounds; timings are build/raster ms per frame (120 Hz budget
 | `task-change` (20× provider notify) | ~2.5 | ~0.5 | 0 / 21–22 |
 
 The now marker uses a scoped `ValueListenableBuilder` so minute ticks do not
-rebuild the whole Today page. Project list cards use per-project
-`projectRevision` selects so a task edit on Today does not rebuild every card
-on the kept Projects tab.
+rebuild the whole Today page. Project cards select their own summary (see the
+next section), so a task edit on Today leaves the cards on the kept Projects tab
+alone.
 
 Re-run: `flutter run --profile -d macos -t tool/frame_bench.dart`
+
+## Projects and Money bench (2026-12-28)
+
+`master` (983d821) against the Projects and Money redesign: same benchmark
+script, machine and window (1512×825), three alternating pairs, first round of
+each. Build ms per frame, shown as the range over the three runs.
+
+| Scenario | Before | After |
+| --- | --- | --- |
+| `task-change` p50 (Projects kept in the background) | 6.9–7.2 | 1.4–1.5 |
+| `task-change` frames > 8.3 ms, of 22 | 3–5 | 0 |
+| `one-task-on-projects` p90 | 5.1–7.2 | 3.1–3.6 |
+| `scroll-projects` p50 | 0.93–0.98 | 0.94–0.97 |
+| `scroll-home` p50 | 0.45 | 0.44–0.47 |
+| `open-home` p90 | 12.4–13.9 | 12.7–13.1 |
+| `open-money` p90 | 17.1–18.0 | 14.4–18.1 |
+
+The gain is in reacting to changes: the Projects page used to rebuild every card
+through one `Consumer`. Now the page selects the project list and each card
+selects its own `ProjectSummary`, which compares by value. Opening pages and
+scrolling did not change.
+
+macOS slows a window it considers idle, which makes later rounds useless (about
+40 scroll frames instead of 725). Compare only rounds with full frame counts.
 
 ### Retro (2026-12-28, Day line ship)
 
 - Keep **profile** benches on major Home/shell changes (`tool/frame_bench.dart`).
-- **Per-widget `select`** beats blanket `Consumer` on list cards (`projectRevision`).
+- **Per-widget `select`** beats blanket `Consumer` on list cards, but only when
+  nothing above the cards listens to the whole provider.
 - **Day-plan edge rules** (no overdue meetings, week dots with `now:`) belong in
   unit tests so they do not regress when sorting changes.
 

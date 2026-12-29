@@ -323,18 +323,18 @@ void main() {
       projects: _Projects([]),
       child: const SettingsScreen(),
     );
-    final time = find.byKey(const ValueKey('morning-brief-time'));
-    await tester.scrollUntilVisible(
-      time,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final scrollable = find.byType(Scrollable).first;
+    final sunday = find.byKey(const ValueKey('morning-brief-day-7'));
+    await tester.scrollUntilVisible(sunday, 250, scrollable: scrollable);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byKey(const ValueKey('morning-brief-day-7')));
+    await tester.tap(sunday);
     await tester.pumpAndSettle();
     expect(settings.morningBriefDays, {1, 2, 3, 4, 5, 7});
 
+    final time = find.byKey(const ValueKey('morning-brief-time'));
+    await tester.scrollUntilVisible(time, 100, scrollable: scrollable);
+    await tester.pumpAndSettle();
     await tester.tap(time);
     await tester.pumpAndSettle();
     final picker = tester.widget<CupertinoDatePicker>(
@@ -347,7 +347,10 @@ void main() {
     expect(settings.morningBriefMinutes, 405);
     expect(find.text('06:45'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('morning-brief-switch')));
+    final briefSwitch = find.byKey(const ValueKey('morning-brief-switch'));
+    await tester.scrollUntilVisible(briefSwitch, 400, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(briefSwitch);
     await tester.pumpAndSettle();
     expect(settings.morningBriefEnabled, isFalse);
     expect(time, findsNothing);
