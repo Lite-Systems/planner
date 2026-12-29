@@ -2,18 +2,19 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/utils/app_layout.dart';
+import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_tokens.dart';
-import '../../core/utils/no_animation_route.dart';
+import '../../core/utils/form_route.dart';
 import '../../core/widgets/app_chips.dart';
 import '../../core/widgets/app_form.dart';
 import '../../core/widgets/app_list_section.dart';
-import '../../core/widgets/app_navigation_bar.dart';
 import '../../core/widgets/app_pickers.dart';
+import '../../core/widgets/app_ui.dart';
 import '../../models/agent_run.dart';
 import '../../providers/agent_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../more/more_page.dart';
 import 'assistant_actions.dart';
 
 String _time(int minutes) =>
@@ -34,11 +35,7 @@ class AssistantSchedulesScreen extends StatelessWidget {
   const AssistantSchedulesScreen({super.key});
 
   void _edit(BuildContext context, [AgentSchedule? schedule]) =>
-      Navigator.of(context).push(
-        NoAnimationPageRoute<void>(
-          builder: (_) => _ScheduleForm(schedule: schedule),
-        ),
-      );
+      openForm<void>(context, _ScheduleForm(schedule: schedule));
 
   @override
   Widget build(BuildContext context) {
@@ -52,79 +49,103 @@ class AssistantSchedulesScreen extends StatelessWidget {
       AgentRunKind.project => [
         for (final project in projects)
           if (schedule.projectIds.contains(project.id)) project.name,
-      ].join('، '),
+      ].join(context.locale.languageCode == 'ar' ? '، ' : ', '),
     };
 
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(
-        middle: Text('assistantSchedules'.tr()),
-        trailing: CupertinoButton(
+    return MorePage(
+      title: 'assistantSchedules'.tr(),
+      actions: [
+        CupertinoButton(
           key: const ValueKey('schedule-add'),
           padding: EdgeInsets.zero,
           minimumSize: const Size(44, 44),
           onPressed: () => _edit(context),
-          child: Icon(CupertinoIcons.add, size: 24, semanticLabel: 'add'.tr()),
-        ),
-      ),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              AppListSection(
-                children: [
-                  CupertinoListTile(
-                    title: Text('morningBrief'.tr()),
-                    subtitle: Text(
-                      settings.morningBriefEnabled
-                          ? '${_days(context, settings.morningBriefDays)} · '
-                                '${_time(settings.morningBriefMinutes)}'
-                          : 'assistantBriefOff'.tr(),
-                    ),
-                    trailing: CupertinoSwitch(
-                      key: const ValueKey('schedule-brief'),
-                      value:
-                          settings.morningBriefEnabled && provider.writesBrief,
-                      onChanged: settings.morningBriefEnabled
-                          ? provider.setWritesBrief
-                          : null,
-                    ),
-                  ),
-                  for (final schedule in provider.schedules)
-                    CupertinoListTile(
-                      key: ValueKey('schedule-${schedule.id}'),
-                      title: Text(
-                        title(schedule).isEmpty
-                            ? agentRunKindLabel(schedule.kind)
-                            : title(schedule),
-                      ),
-                      subtitle: Text(
-                        '${_days(context, schedule.days)} · '
-                        '${_time(schedule.minutes)}',
-                      ),
-                      onTap: () => _edit(context, schedule),
-                      trailing: CupertinoSwitch(
-                        value: schedule.enabled,
-                        onChanged: (value) =>
-                            provider.saveSchedule(schedule.withEnabled(value)),
-                      ),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Text(
-                  'assistantSchedulesInfo'.tr(),
-                  style: AppText.bodySecondary(context).copyWith(height: 1.45),
-                ),
-              ),
-            ],
+          child: Icon(
+            CupertinoIcons.add,
+            size: 24,
+            color: AppColors.primaryText(context),
+            semanticLabel: 'add'.tr(),
           ),
-          maxWidth: 760,
         ),
-      ),
+      ],
+      children: [
+        AppListSection(
+          children: [
+            _ScheduleRow(
+              title: 'morningBrief'.tr(),
+              details: settings.morningBriefEnabled
+                  ? [
+                      _days(context, settings.morningBriefDays),
+                      _time(settings.morningBriefMinutes),
+                    ]
+                  : ['assistantBriefOff'.tr()],
+              switchKey: const ValueKey('schedule-brief'),
+              value: settings.morningBriefEnabled && provider.writesBrief,
+              onChanged: settings.morningBriefEnabled
+                  ? provider.setWritesBrief
+                  : null,
+            ),
+            for (final schedule in provider.schedules)
+              _ScheduleRow(
+                key: ValueKey('schedule-${schedule.id}'),
+                title: title(schedule).isEmpty
+                    ? agentRunKindLabel(schedule.kind)
+                    : title(schedule),
+                details: [
+                  _days(context, schedule.days),
+                  _time(schedule.minutes),
+                ],
+                onTap: () => _edit(context, schedule),
+                value: schedule.enabled,
+                onChanged: (value) =>
+                    provider.saveSchedule(schedule.withEnabled(value)),
+              ),
+          ],
+        ),
+        Text(
+          'assistantSchedulesInfo'.tr(),
+          style: AppText.bodySecondary(context).copyWith(height: 1.45),
+        ),
+      ],
     );
   }
+}
+
+/// A schedule with its days and time, and a switch that pauses it.
+class _ScheduleRow extends StatelessWidget {
+  const _ScheduleRow({
+    super.key,
+    required this.title,
+    required this.details,
+    this.switchKey,
+    required this.value,
+    required this.onChanged,
+    this.onTap,
+  });
+
+  final String title;
+  final List<String> details;
+  final Key? switchKey;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => AppRow(
+    title: title,
+    subtitle: Wrap(
+      spacing: AppSpacing.md,
+      children: [for (final text in details) Text(text)],
+    ),
+    trailing: CupertinoSwitch(
+      key: switchKey,
+      activeTrackColor: AppColors.primary(context),
+      value: value,
+      onChanged: onChanged,
+    ),
+    divider: false,
+    onTap: onTap,
+  );
 }
 
 class _ScheduleForm extends StatefulWidget {
@@ -272,9 +293,9 @@ class _ScheduleFormState extends State<_ScheduleForm> {
               padding: const EdgeInsets.only(bottom: AppSpacing.lg),
               child: Text(
                 _error!,
-                style: AppText.body(context).copyWith(
-                  color: CupertinoColors.destructiveRed.resolveFrom(context),
-                ),
+                style: AppText.body(
+                  context,
+                ).copyWith(color: AppColors.danger(context)),
               ),
             ),
           AppField(

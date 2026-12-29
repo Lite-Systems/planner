@@ -210,6 +210,7 @@ void main() {
     () async {
       await signIn('alice');
       await helper.insertProject(project('Round trip'));
+      await helper.setProjectColor('p', 3);
       await helper.insertTask(
         ProjectTask(
           id: 't',
@@ -228,6 +229,7 @@ void main() {
       await account!.importDatabase(backup.path);
       await account!.importDatabase(backup.path);
       expect(await helper.getProjects(), hasLength(1));
+      expect(await helper.getProjectColors(), {'p': 3});
       expect(await helper.getTasks('p'), hasLength(1));
       expect(await helper.getIncomes(), hasLength(1));
       expect(await SyncStore(await helper.database).conflicts(), isEmpty);

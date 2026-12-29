@@ -1,21 +1,37 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../models/project_task.dart';
 import '../utils/timer_ticker.dart';
 
-/// Gives [builder] the task's recorded time as `HH:MM:SS`. While its timer
-/// runs, only this widget rebuilds each second, through [TimerTicker].
-class TaskElapsed extends StatefulWidget {
-  const TaskElapsed({super.key, required this.task, required this.builder});
+String _two(int value) => value.toString().padLeft(2, '0');
+
+/// `HH:MM:SS`, for clocks that count.
+String formatClock(int seconds) =>
+    '${_two(seconds ~/ 3600)}:${_two(seconds ~/ 60 % 60)}:${_two(seconds % 60)}';
+
+/// `H:MM`, for recorded time that stands still.
+String formatHoursMinutes(int seconds) =>
+    '${seconds ~/ 3600}:${_two(seconds ~/ 60 % 60)}';
+
+/// A length in hours, such as `1.5h`.
+String formatHours(double hours) => 'hoursShort'.tr(
+  args: [hours.toStringAsFixed(hours == hours.roundToDouble() ? 0 : 1)],
+);
+
+/// Gives [builder] the task's recorded seconds. While its timer runs, only
+/// this widget rebuilds each second, through [TimerTicker].
+class TaskSeconds extends StatefulWidget {
+  const TaskSeconds({super.key, required this.task, required this.builder});
 
   final ProjectTask task;
-  final Widget Function(BuildContext context, String elapsed) builder;
+  final Widget Function(BuildContext context, int seconds) builder;
 
   @override
-  State<TaskElapsed> createState() => _TaskElapsedState();
+  State<TaskSeconds> createState() => _TaskSecondsState();
 }
 
-class _TaskElapsedState extends State<TaskElapsed> {
+class _TaskSecondsState extends State<TaskSeconds> {
   bool _attached = false;
 
   @override
@@ -25,7 +41,7 @@ class _TaskElapsedState extends State<TaskElapsed> {
   }
 
   @override
-  void didUpdateWidget(TaskElapsed oldWidget) {
+  void didUpdateWidget(TaskSeconds oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sync();
   }
@@ -44,23 +60,34 @@ class _TaskElapsedState extends State<TaskElapsed> {
     _attached ? TimerTicker.instance.acquire() : TimerTicker.instance.release();
   }
 
-  String get _elapsed {
+  int get _seconds {
     final task = widget.task;
     var seconds = task.timeSpentInSeconds;
     if (task.isTimerRunning && task.lastStartTime != null) {
       seconds += DateTime.now().difference(task.lastStartTime!).inSeconds;
     }
-    if (seconds < 0) seconds = 0;
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}'
-        ':${two(seconds % 60)}';
+    return seconds < 0 ? 0 : seconds;
   }
 
   @override
   Widget build(BuildContext context) => widget.task.isTimerRunning
       ? ValueListenableBuilder<int>(
           valueListenable: TimerTicker.instance.tick,
-          builder: (context, _, _) => widget.builder(context, _elapsed),
+          builder: (context, _, _) => widget.builder(context, _seconds),
         )
-      : widget.builder(context, _elapsed);
+      : widget.builder(context, _seconds);
+}
+
+/// [TaskSeconds] as a counting clock.
+class TaskElapsed extends StatelessWidget {
+  const TaskElapsed({super.key, required this.task, required this.builder});
+
+  final ProjectTask task;
+  final Widget Function(BuildContext context, String elapsed) builder;
+
+  @override
+  Widget build(BuildContext context) => TaskSeconds(
+    task: task,
+    builder: (context, seconds) => builder(context, formatClock(seconds)),
+  );
 }

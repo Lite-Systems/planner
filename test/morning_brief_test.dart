@@ -342,7 +342,7 @@ void main() {
     );
     picker.onDateTimeChanged(DateTime(2024, 1, 1, 6, 45));
     expect(settings.morningBriefMinutes, 480);
-    await tester.tapAt(const Offset(195, 100));
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(settings.morningBriefMinutes, 405);
     expect(find.text('06:45'), findsOneWidget);

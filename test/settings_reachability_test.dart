@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/widgets/app_list_section.dart';
 import 'package:planner/providers/locale_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/screens/settings/settings_screen.dart';
@@ -70,7 +71,7 @@ void main() {
     final hideSwitch = find.descendant(
       of: find.ancestor(
         of: find.text('Hide Amounts'),
-        matching: find.byType(CupertinoListTile),
+        matching: find.byType(AppSwitchRow),
       ),
       matching: find.byType(CupertinoSwitch),
     );

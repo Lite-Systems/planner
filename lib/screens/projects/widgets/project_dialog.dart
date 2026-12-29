@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Tooltip;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/file_persist.dart';
+import 'package:planner/core/utils/form_route.dart';
 import 'package:planner/core/utils/icon_utils.dart';
+import 'package:planner/core/utils/project_colors.dart';
 import 'package:planner/core/utils/repositories.dart';
 import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/core/widgets/app_pickers.dart';
@@ -19,6 +21,8 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/app_colors.dart';
+import 'project_cover.dart';
+import '../../../core/widgets/app_alert.dart';
 
 const _projectIcons = [
   0xe19f,
@@ -38,21 +42,8 @@ const _projectIcons = [
 ];
 
 class ProjectDialog {
-  static void show(BuildContext context, {Project? project}) {
-    showCupertinoModalPopup(
-      useRootNavigator: false,
-      context: context,
-      builder: (context) => Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: AppLayout.of(context).isCompact ? double.infinity : 560,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.92,
-          ),
-          child: _ProjectDialogSheet(project: project),
-        ),
-      ),
-    );
-  }
+  static void show(BuildContext context, {Project? project}) =>
+      openForm<void>(context, _ProjectDialogSheet(project: project));
 }
 
 class _ProjectDialogSheet extends StatefulWidget {
@@ -72,10 +63,16 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
   final _scrollController = ScrollController();
   final _nameFocus = FocusNode();
   final _nameKey = GlobalKey();
+  final _repositoriesFocus = FocusNode();
+  final _repositoriesKey = GlobalKey();
   DateTime? _endDate;
   String? _imagePath;
   late String _coverType;
   late int _icon;
+
+  /// Known before saving, because the colour is stored under it.
+  late final String _id;
+  late int _color;
   bool _isSaving = false;
   String? _nameError;
   String? _repositoriesError;
@@ -109,6 +106,11 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     _imagePath = project?.imagePath;
     _coverType = project?.coverType ?? Project.coverImage;
     _icon = project?.icon ?? _projectIcons.first;
+    _id = project?.id ?? const Uuid().v4();
+    final provider = context.read<ProjectProvider>();
+    _color = project == null
+        ? _leastUsedColor(provider)
+        : provider.projectColor(_id);
     _snapshot = _serialize();
   }
 
@@ -120,7 +122,23 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     _repositoriesController.dispose();
     _scrollController.dispose();
     _nameFocus.dispose();
+    _repositoriesFocus.dispose();
     super.dispose();
+  }
+
+  /// Keeps new projects apart from those already on the page.
+  static int _leastUsedColor(ProjectProvider provider) {
+    final used = List.filled(ProjectColors.hues.length, 0);
+    for (final project in provider.projects) {
+      if (project.status != 'archived') {
+        used[provider.projectColor(project.id)]++;
+      }
+    }
+    var least = 0;
+    for (var i = 1; i < used.length; i++) {
+      if (used[i] < used[least]) least = i;
+    }
+    return least;
   }
 
   String _serialize() => [
@@ -132,6 +150,7 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     _coverType,
     _imagePath ?? '',
     '$_icon',
+    '$_color',
   ].join('\u0001');
 
   bool _isDirty() => _serialize() != _snapshot;
@@ -157,6 +176,12 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
     final repositories = parseRepositories(_repositoriesController.text);
     if (repositories == null) {
       setState(() => _repositoriesError = 'repositoriesInvalid'.tr());
+      await focusFirstInvalidField(
+        context,
+        _scrollController,
+        _repositoriesKey,
+        _repositoriesFocus,
+      );
       return;
     }
     setState(() {
@@ -173,7 +198,7 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
 
       final customer = _customerController.text.trim();
       final newProject = Project(
-        id: widget.project?.id ?? const Uuid().v4(),
+        id: _id,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
         endDate: _endDate,
@@ -186,6 +211,10 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
 
       if (!mounted) return;
       final provider = Provider.of<ProjectProvider>(context, listen: false);
+      // Untouched, a project keeps following its automatic colour.
+      if (_color != provider.projectColor(_id)) {
+        await provider.setProjectColor(_id, _color);
+      }
       if (widget.project == null) {
         await provider.addProject(newProject);
       } else {
@@ -204,10 +233,10 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
         await showCupertinoDialog<void>(
           useRootNavigator: false,
           context: context,
-          builder: (context) => CupertinoAlertDialog(
+          builder: (context) => AppAlert(
             content: Text('saveFailed'.tr()),
             actions: [
-              CupertinoDialogAction(
+              AppAlertAction(
                 onPressed: () => Navigator.pop(context),
                 child: Text('confirm'.tr()),
               ),
@@ -225,109 +254,187 @@ class _ProjectDialogSheetState extends State<_ProjectDialogSheet> {
         ? null
         : DateFormat.yMMMd(locale).format(_endDate!);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xxl),
-      child: AppFormPage(
-        title: widget.project == null ? 'addProject'.tr() : 'editProject'.tr(),
-        changes: _changes,
-        isDirty: _isDirty,
-        isSaving: _isSaving,
-        onSave: _save,
-        scrollController: _scrollController,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KeyedSubtree(
-              key: _nameKey,
-              child: AppField(
-                label: 'projectName'.tr(),
-                error: _nameError,
-                child: AppTextField(
-                  controller: _nameController,
-                  focusNode: _nameFocus,
-                  error: _nameError != null,
-                  onChanged: (_) => setState(() => _nameError = null),
-                ),
-              ),
-            ),
-            AppField(
-              label: 'projectCustomer'.tr(),
-              child: AppTextField(controller: _customerController),
-            ),
-            AppField(
-              label: 'endDate'.tr(),
-              child: AppPickerField(
-                value: endLabel,
-                placeholder: 'notSet'.tr(),
-                onTap: _pickEndDate,
-                onClear: _endDate == null
-                    ? null
-                    : () => setState(() => _endDate = null),
-              ),
-            ),
-            AppField(
-              label: 'description'.tr(),
+    return AppFormPage(
+      title: widget.project == null ? 'addProject'.tr() : 'editProject'.tr(),
+      changes: _changes,
+      isDirty: _isDirty,
+      isSaving: _isSaving,
+      onSave: _save,
+      scrollController: _scrollController,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KeyedSubtree(
+            key: _nameKey,
+            child: AppField(
+              label: 'projectName'.tr(),
+              error: _nameError,
               child: AppTextField(
-                controller: _descriptionController,
-                maxLines: 3,
+                controller: _nameController,
+                focusNode: _nameFocus,
+                error: _nameError != null,
+                onChanged: (_) => setState(() => _nameError = null),
               ),
             ),
-            if (context.read<AgentProvider?>() != null)
-              RepositoriesField(
-                controller: _repositoriesController,
-                error: _repositoriesError,
-                onChanged: () => setState(() => _repositoriesError = null),
-              ),
-            AppField(
-              label: 'coverImage'.tr(),
-              child: AppSegmented<String>(
-                groupValue: _coverType,
-                children: {
-                  Project.coverImage: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Text('coverImage'.tr()),
-                  ),
-                  Project.coverIcon: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Text('coverIcon'.tr()),
-                  ),
-                },
-                onValueChanged: (value) => setState(() => _coverType = value),
-              ),
+          ),
+          AppField(
+            label: 'projectCustomer'.tr(),
+            child: AppTextField(controller: _customerController),
+          ),
+          AppField(
+            label: 'endDate'.tr(),
+            child: AppPickerField(
+              value: endLabel,
+              placeholder: 'notSet'.tr(),
+              onTap: _pickEndDate,
+              onClear: _endDate == null
+                  ? null
+                  : () => setState(() => _endDate = null),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            if (_coverType == Project.coverImage)
-              _ImagePickerBox(
-                imagePath: _imagePath,
-                onPick: () async {
-                  final picker = ImagePicker();
-                  final pickedFile = await picker.pickImage(
-                    source: ImageSource.gallery,
-                    maxWidth: 1600,
-                    maxHeight: 1600,
-                    imageQuality: 85,
-                  );
-                  if (pickedFile != null) {
-                    setState(() => _imagePath = pickedFile.path);
-                  }
-                },
-              )
-            else
-              _IconPicker(
-                selectedIcon: _icon,
-                onSelected: (code) => setState(() => _icon = code),
-              ),
-          ],
-        ),
+          ),
+          AppField(
+            label: 'description'.tr(),
+            child: AppTextField(
+              controller: _descriptionController,
+              maxLines: 3,
+            ),
+          ),
+          if (context.read<AgentProvider?>() != null)
+            RepositoriesField(
+              key: _repositoriesKey,
+              focusNode: _repositoriesFocus,
+              controller: _repositoriesController,
+              error: _repositoriesError,
+              onChanged: () => setState(() => _repositoriesError = null),
+            ),
+          AppField(
+            label: 'projectColor'.tr(),
+            child: ProjectColorPicker(
+              selected: _color,
+              onSelected: (color) => setState(() => _color = color),
+            ),
+          ),
+          AppField(
+            label: 'coverImage'.tr(),
+            child: AppSegmented<String>(
+              groupValue: _coverType,
+              children: {
+                Project.coverImage: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Text('coverImage'.tr()),
+                ),
+                Project.coverIcon: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Text('coverIcon'.tr()),
+                ),
+              },
+              onValueChanged: (value) => setState(() => _coverType = value),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (_coverType == Project.coverImage)
+            _ImagePickerBox(
+              imagePath: _imagePath,
+              onPick: () async {
+                final picker = ImagePicker();
+                final pickedFile = await picker.pickImage(
+                  source: ImageSource.gallery,
+                  maxWidth: 1600,
+                  maxHeight: 1600,
+                  imageQuality: 85,
+                );
+                if (pickedFile != null) {
+                  setState(() => _imagePath = pickedFile.path);
+                }
+              },
+            )
+          else
+            _IconPicker(
+              selectedIcon: _icon,
+              color: _color,
+              onSelected: (code) => setState(() => _icon = code),
+            ),
+        ],
       ),
     );
   }
+}
+
+/// The colours a project can have. Each has a spoken name, and the chosen one
+/// a mark, so that they can be told apart without seeing colour.
+class ProjectColorPicker extends StatelessWidget {
+  const ProjectColorPicker({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  /// Index in [ProjectColors.hues].
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final (i, name) in ProjectColors.names.indexed)
+        Tooltip(
+          message: name.tr(),
+          excludeFromSemantics: true,
+          child: Semantics(
+            label: name.tr(),
+            inMutuallyExclusiveGroup: true,
+            checked: i == selected,
+            enabled: true,
+            child: CupertinoButton(
+              key: ValueKey('project-color-$i'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(46, 46),
+              onPressed: () => onSelected(i),
+              child: Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: i == selected
+                      ? AppColors.selected(context)
+                      : AppColors.cardBackground(context),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    width: 2,
+                    color: i == selected
+                        ? AppColors.primary(context)
+                        : AppColors.cardBackground(context),
+                  ),
+                ),
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: ProjectColors.hue(context, i),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: i == selected
+                      ? Icon(
+                          CupertinoIcons.checkmark,
+                          size: 14,
+                          color: AppColors.backgroundColor(context),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 class _ImagePickerBox extends StatelessWidget {
@@ -388,28 +495,23 @@ class _ImagePickerBox extends StatelessWidget {
 
 class _IconPicker extends StatelessWidget {
   final int selectedIcon;
+  final int color;
   final ValueChanged<int> onSelected;
 
-  const _IconPicker({required this.selectedIcon, required this.onSelected});
+  const _IconPicker({
+    required this.selectedIcon,
+    required this.color,
+    required this.onSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          height: 120,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Center(
-            child: FaIcon(
-              IconUtils.getIconData(selectedIcon),
-              color: AppColors.onPrimary,
-              size: 48,
-            ),
-          ),
+        // As it will look on the project's card.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: IconBanner(color: color, icon: selectedIcon, height: 104),
         ),
         const SizedBox(height: AppSpacing.md),
         AppIconPicker(
@@ -421,7 +523,7 @@ class _IconPicker extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: selected
-                  ? AppColors.primary
+                  ? AppColors.primary(context)
                   : AppColors.elevatedBackground(context),
               shape: BoxShape.circle,
               border: Border.all(
@@ -434,7 +536,7 @@ class _IconPicker extends StatelessWidget {
               child: FaIcon(
                 IconUtils.getIconData(code),
                 color: selected
-                    ? AppColors.onPrimary
+                    ? AppColors.onPrimary(context)
                     : AppColors.secondaryLabel(context),
                 size: 20,
               ),

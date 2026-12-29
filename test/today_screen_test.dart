@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/utils/app_tokens.dart';
+import 'package:planner/core/utils/timer_ticker.dart';
 import 'package:planner/models/project.dart';
 import 'package:planner/models/project_task.dart';
 import 'package:planner/providers/locale_provider.dart';
@@ -16,6 +18,8 @@ import 'package:planner/providers/sticky_notes_provider.dart';
 import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/home/home_screen.dart';
 import 'package:planner/screens/home/widgets/day_items.dart';
+import 'package:planner/screens/home/widgets/task_meter.dart';
+import 'package:planner/screens/home/widgets/week_strip.dart';
 import 'package:planner/screens/projects/screens/add_task_screen.dart';
 import 'package:planner/screens/projects/screens/project_detail_screen.dart';
 import 'package:provider/provider.dart';
@@ -82,6 +86,13 @@ class _Projects extends ProjectProvider {
     );
   }
 
+  final undone = <String>[];
+  @override
+  Future<void> undoFinish(ProjectTask before) {
+    undone.add(before.id);
+    return updateTask(before);
+  }
+
   void remove(String id) {
     tasks = [...tasks.where((t) => t.id != id)];
     notifyListeners();
@@ -101,9 +112,13 @@ Future<_Projects> _pump(
   double width = 390,
   double scale = 1,
   String language = 'en',
+  bool hideAmounts = false,
 }) async {
   _now = _start;
-  SharedPreferences.setMockInitialValues({'isTodosEnabled': true});
+  SharedPreferences.setMockInitialValues({
+    'isTodosEnabled': true,
+    'hideAmounts': hideAmounts,
+  });
   await EasyLocalization.ensureInitialized();
   tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1;
@@ -148,7 +163,7 @@ Future<_Projects> _pump(
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 Finder _inNow(String text) =>
-    find.descendant(of: find.byType(NowCard), matching: find.text(text));
+    find.descendant(of: find.byType(TaskMeter), matching: find.text(text));
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -163,31 +178,218 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await (FontLoader('Almarai')
-          ..addFont(rootBundle.load('assets/fonts/Almarai-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/Almarai-Bold.ttf')))
+    await (FontLoader(AppText.family)
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'),
+          )
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-Medium.ttf'),
+          )
+          ..addFont(
+            rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+          ))
         .load();
   });
 
-  testWidgets('now sits between meetings and moves with the clock', (
+  test('the ruler has a few round steps and always fits the work', () {
+    expect(meterScaleFor(0), (max: 1.0, step: 0.5));
+    expect(meterScaleFor(1.5), (max: 1.5, step: 0.5));
+    expect(meterScaleFor(1.6), (max: 2.0, step: 1.0));
+    expect(meterScaleFor(3), (max: 3.0, step: 1.0));
+    expect(meterScaleFor(3.01), (max: 4.0, step: 1.0));
+    expect(meterScaleFor(7), (max: 8.0, step: 2.0));
+    expect(meterScaleFor(20), (max: 20.0, step: 4.0));
+    for (var hours = 0.0; hours < 400; hours += 0.37) {
+      final (:max, :step) = meterScaleFor(hours);
+      expect(max, greaterThanOrEqualTo(hours - 1e-5));
+      expect(max / step, inInclusiveRange(2, 5));
+    }
+  });
+
+  testWidgets('the meter counts time and money together', (tester) async {
+    ProjectTask hourly({required bool running, int seconds = 5400}) =>
+        _task('work', end: DateTime(2026, 10, 21)).copyWith(
+          hourlyRate: 60,
+          estimatedTime: 3,
+          timeSpentInSeconds: seconds,
+          isTimerRunning: running,
+          lastStartTime: running
+              ? DateTime.now().subtract(const Duration(minutes: 30))
+              : null,
+        );
+    final projects = await _pump(tester, [hourly(running: true)]);
+    String text(String key) => tester.widget<Text>(_key(key)).data!;
+    // The drawn bar, from the start of the ruler.
+    double filled() {
+      final track = tester.getRect(_key('now-track'));
+      final bar = tester.getRect(
+        find.descendant(
+          of: _key('now-track'),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final meter = tester.getRect(find.byType(TaskMeter));
+      expect(track.width, meter.width - 40);
+      expect(bar.left, track.left);
+      return bar.width / track.width;
+    }
+
+    expect(text('now-timer'), startsWith('02:00:'));
+    expect(text('now-earned'), startsWith('USD 120.'));
+    expect(text('now-rest'), contains('of the estimate'));
+    expect(filled(), closeTo(2 / 3, 0.01));
+    for (final mark in ['0h', '1h', '2h', '3h']) {
+      expect(_inNow(mark), findsOneWidget);
+    }
+
+    // Stopped: the same sum, standing still.
+    await projects.updateTask(hourly(running: false));
+    await tester.pumpAndSettle();
+    expect(_inNow('Paused'), findsOneWidget);
+    expect(text('now-timer'), '01:30:00');
+    expect(text('now-earned'), 'USD 90.00');
+    expect(text('now-rest'), contains('1:30'));
+    expect(filled(), closeTo(0.5, 0.01));
+
+    // Past the estimate the ruler grows.
+    await projects.updateTask(hourly(running: false, seconds: 4 * 3600));
+    await tester.pumpAndSettle();
+    expect(text('now-rest'), contains('over the estimate'));
+    expect(_inNow('4h'), findsOneWidget);
+    expect(filled(), closeTo(1, 0.01));
+
+    // Paid work and work without a rate have a price of their own.
+    await projects.updateTask(hourly(running: false).copyWith(isPaid: true));
+    await tester.pumpAndSettle();
+    expect(_key('now-earned'), findsNothing);
+    await projects.updateTask(hourly(running: false).copyWith(hourlyRate: 0));
+    await tester.pumpAndSettle();
+    expect(_key('now-earned'), findsNothing);
+    expect(_key('now-timer'), findsOneWidget);
+  });
+
+  testWidgets('each second repaints the numbers and nothing else', (
     tester,
   ) async {
     await _pump(tester, [
-      _meeting('early', DateTime(2026, 10, 21, 10)),
-      _meeting('soon', DateTime(2026, 10, 21, 13, 21)),
+      _task('work').copyWith(
+        hourlyRate: 60,
+        isTimerRunning: true,
+        lastStartTime: DateTime.now(),
+      ),
+      _task('other', end: DateTime(2026, 10, 21)),
+    ], width: 1200);
+    final rebuilt = <Type>{};
+    debugOnRebuildDirtyWidget = (element, _) =>
+        rebuilt.add(element.widget.runtimeType);
+    try {
+      TimerTicker.instance.tick.value++;
+      await tester.pump();
+      expect(rebuilt, isNotEmpty);
+      for (final type in [HomeScreen, TaskMeter, DayTaskRow, WeekStrip]) {
+        expect(rebuilt, isNot(contains(type)));
+      }
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+  });
+
+  testWidgets('a changed task rebuilds its own row only', (tester) async {
+    final projects = await _pump(tester, [
+      _task('next', end: DateTime(2026, 10, 21)),
+      for (final name in ['one', 'two', 'three'])
+        _task(name, end: DateTime(2026, 10, 21)),
+    ], width: 1200);
+    final rows = <Widget>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is DayTaskRow) rows.add(element.widget);
+    };
+    try {
+      await projects.updateTask(projects.tasks.last.copyWith(name: 'renamed'));
+      await tester.pump();
+      expect([for (final row in rows) (row as DayTaskRow).task.id], ['three']);
+      expect(find.text('renamed'), findsOneWidget);
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+  });
+
+  testWidgets('hidden amounts stay hidden on Today', (tester) async {
+    await _pump(tester, [
+      _task(
+        'work',
+        end: DateTime(2026, 10, 21),
+        cost: 777,
+      ).copyWith(hourlyRate: 60, timeSpentInSeconds: 5400),
+      _task('other', end: DateTime(2026, 10, 21), cost: 888),
+      _task('unpaid', cost: 999).copyWith(status: 'done', isCompleted: true),
+    ], hideAmounts: true);
+    expect(tester.widget<Text>(_key('now-earned')).data, '••••');
+    expect(find.textContaining(RegExp('USD|777|888|999|90')), findsNothing);
+    expect(find.textContaining('••••'), findsWidgets);
+  });
+
+  testWidgets('meetings are listed by time', (tester) async {
+    await _pump(tester, [
       _meeting('late', DateTime(2026, 10, 21, 16)),
+      _meeting('early', DateTime(2026, 10, 21, 10, 5)),
     ]);
-    expect(find.text('13:20'), findsOneWidget);
-    expect(_key('now-line'), findsOneWidget);
-    expect(_top(tester, 'meeting-early'), lessThan(_top(tester, 'now-marker')));
-    expect(_top(tester, 'now-marker'), lessThan(_top(tester, 'meeting-soon')));
-    _now = DateTime(2026, 10, 21, 13, 21);
-    await tester.pump(const Duration(minutes: 1));
-    expect(_top(tester, 'meeting-soon'), lessThan(_top(tester, 'now-marker')));
-    expect(_top(tester, 'now-marker'), lessThan(_top(tester, 'meeting-late')));
+    expect(find.text('10:05'), findsOneWidget);
+    expect(find.text('16:00'), findsOneWidget);
+    expect(
+      _top(tester, 'meeting-early'),
+      lessThan(_top(tester, 'meeting-late')),
+    );
+    expect(find.text('No tasks for today'), findsOneWidget);
 
     await _tap(tester, _key('day-2026-10-22'));
-    expect(_key('now-marker'), findsNothing);
+    expect(find.text('No meetings'), findsOneWidget);
+  });
+
+  testWidgets('finishing a task can be undone for a few seconds', (
+    tester,
+  ) async {
+    final projects = await _pump(tester, [
+      _task('first', end: DateTime(2026, 10, 21)),
+      _task('second', end: DateTime(2026, 10, 21)),
+    ]);
+    await _tap(tester, _key('toggle-second'));
+    expect(projects.tasks.last.isDone, isTrue);
+    expect(find.text('Task marked done'), findsOneWidget);
+    await _tap(tester, _key('undo'));
+    expect(projects.undone, ['second']);
+    expect(projects.tasks.last.isDone, isFalse);
+    expect(_key('undo-toast'), findsNothing);
+
+    await _tap(tester, _key('now-done-first'));
+    expect(_key('undo-toast'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(_key('undo-toast'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(_key('undo-toast'), findsNothing);
+
+    // Reopening is its own undo.
+    await _tap(tester, _key('toggle-first'));
+    expect(projects.tasks.first.isDone, isFalse);
+    expect(_key('undo-toast'), findsNothing);
+  });
+
+  testWidgets('subtasks are ticked in the details', (tester) async {
+    final projects = await _pump(tester, [
+      _task('work', end: DateTime(2026, 10, 21)).copyWith(
+        subTasks: [
+          {'title': 'draft', 'isDone': true},
+          {'title': 'review', 'isDone': false},
+        ],
+      ),
+    ]);
+    await _tap(tester, _inNow('work'));
+    await _tap(tester, _key('subtask-1'));
+    await _tap(tester, _key('subtask-0'));
+    expect(
+      [for (final s in projects.tasks.single.subTasks) s['isDone']],
+      [false, true],
+    );
   });
 
   testWidgets('starts, pauses and finishes the suggested task', (tester) async {
@@ -197,7 +399,6 @@ void main() {
     ]);
     expect(_inNow('Next up'), findsOneWidget);
     expect(_inNow('late'), findsOneWidget);
-    expect(_key('now-marker'), findsNothing, reason: 'No meetings, no line.');
     expect(_key('task-due'), findsOneWidget);
 
     await _tap(tester, _key('now-timer-late'));
@@ -205,7 +406,6 @@ void main() {
     expect(_key('now-timer'), findsOneWidget);
     await _tap(tester, _key('now-timer-late'));
     expect(_inNow('Next up'), findsOneWidget);
-    expect(_key('now-timer'), findsNothing);
 
     await _tap(tester, _key('now-done-late'));
     expect(_inNow('due'), findsOneWidget);
@@ -218,13 +418,17 @@ void main() {
   testWidgets('several running timers stack', (tester) async {
     await _pump(tester, [
       for (final name in ['one', 'two'])
-        _task(
-          name,
-        ).copyWith(isTimerRunning: true, lastStartTime: DateTime.now()),
+        _task(name).copyWith(
+          isTimerRunning: true,
+          lastStartTime: DateTime.now().subtract(
+            Duration(minutes: name == 'one' ? 5 : 1),
+          ),
+        ),
     ]);
-    expect(find.byType(NowCard), findsNWidgets(2));
+    expect(_inNow('two'), findsOneWidget, reason: 'Started last.');
+    expect(find.byType(RunningTaskRow), findsOneWidget);
     await _tap(tester, _key('now-timer-one'));
-    expect(find.byType(NowCard), findsOneWidget);
+    expect(find.byType(RunningTaskRow), findsNothing);
     expect(_inNow('two'), findsOneWidget);
     expect(_key('task-one'), findsOneWidget, reason: 'Paused, not hidden.');
   });
@@ -313,7 +517,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('wide screens keep details beside the day', (tester) async {
+  testWidgets('wide screens open details in place of the side column', (
+    tester,
+  ) async {
     final projects = await _pump(tester, [
       _task('first', end: DateTime(2026, 10, 21)),
       _task('second', end: DateTime(2026, 10, 21)),
@@ -321,15 +527,21 @@ void main() {
     ], width: 1200);
     Finder shown(String name) =>
         find.descendant(of: _key('task-details'), matching: find.text(name));
-    expect(shown('first'), findsOneWidget);
+    expect(_key('task-details'), findsNothing);
+    expect(find.byType(WeekStrip), findsOneWidget);
     await _tap(tester, find.text('second'));
     expect(shown('second'), findsOneWidget);
+    expect(find.byType(WeekStrip), findsNothing);
+    await _tap(tester, _key('details-close'));
+    expect(_key('task-details'), findsNothing);
     await _tap(tester, find.text('call'));
     expect(shown('call'), findsOneWidget);
     expect(shown('Meeting time'), findsOneWidget);
     projects.remove('call');
     await tester.pumpAndSettle();
-    expect(shown('first'), findsOneWidget, reason: 'Falls back when deleted.');
+    expect(_key('task-details'), findsNothing, reason: 'It was deleted.');
+    expect(find.byType(WeekStrip), findsOneWidget);
+    await _tap(tester, find.text('second'));
     await _tap(tester, _key('details-project'));
     expect(find.byType(ProjectDetailScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -374,6 +586,8 @@ void main() {
             isTimerRunning: true,
             lastStartTime: DateTime.now(),
             timeSpentInSeconds: 400000,
+            hourlyRate: 1250,
+            estimatedTime: 90,
           ),
           _task('$long due', end: DateTime(2026, 10, 21), cost: 12345678),
         ],
@@ -382,6 +596,17 @@ void main() {
         scale: scale,
       );
       expect(tester.takeException(), isNull);
+      // Large text pushes the task below what the list has built so far.
+      await tester.scrollUntilVisible(
+        find.text('$long due'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await _tap(tester, find.text('$long due'));
       expect(_key('task-details'), findsOneWidget);
       expect(tester.takeException(), isNull);

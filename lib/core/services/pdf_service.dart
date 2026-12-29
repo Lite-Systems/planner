@@ -26,17 +26,18 @@ class WeeklyTaskEntry {
 
 class PdfService {
   // ── Cached assets ──────────────────────────────────────────────────────────
-  // The Almarai font and the logo are read from the bundle once and reused for
-  // every document, instead of being re-loaded on each print/share.
-  static ByteData? _fontData;
+  // The fonts and the logo are read from the bundle once and reused for every
+  // document, instead of being re-loaded on each print/share.
+  static _PdfFonts? _fonts;
   static Uint8List? _logoBytes;
   static bool _logoLoaded = false;
 
-  static Future<ByteData> _loadFontData() async {
-    return _fontData ??= await rootBundle.load(
-      'assets/fonts/Almarai-Regular.ttf',
-    );
-  }
+  static Future<_PdfFonts> _loadFonts() async => _fonts ??= (
+    regular: await rootBundle.load(
+      'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    ),
+    bold: await rootBundle.load('assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+  );
 
   static Future<Uint8List?> _loadLogoBytes() async {
     if (!_logoLoaded) {
@@ -183,7 +184,7 @@ class PdfService {
     bool isDraft = false,
     void Function(bool generating)? onGenerating,
   }) async {
-    final fontData = await _loadFontData();
+    final fonts = await _loadFonts();
     final logoBytes = await _loadLogoBytes();
 
     final job = _PdfJob(
@@ -204,7 +205,7 @@ class PdfService {
       labels: _resolveLabels(),
       projectStatusLabel: project.status.tr(),
       taskTypeLabels: {for (final t in tasks) t.type: t.type.tr()},
-      fontData: fontData,
+      fonts: fonts,
       logoBytes: logoBytes,
     );
 
@@ -394,7 +395,7 @@ class PdfService {
     required Locale locale,
     void Function(bool generating)? onGenerating,
   }) async {
-    final fontData = await _loadFontData();
+    final fonts = await _loadFonts();
     final logoBytes = await _loadLogoBytes();
     final isArabic = locale.languageCode == 'ar';
     final languageCode = locale.languageCode;
@@ -442,7 +443,7 @@ class PdfService {
       isArabic: isArabic,
       labels: _resolveWeeklyLabels(),
       totalTimeLabel: _formatSeconds(totalTime),
-      fontData: fontData,
+      fonts: fonts,
       logoBytes: logoBytes,
     );
 
@@ -463,6 +464,65 @@ class PdfService {
   }
 }
 
+// ── Look of the documents ────────────────────────────────────────────────────
+
+typedef _PdfFonts = ({ByteData regular, ByteData bold});
+
+/// IBM Plex Sans Arabic, as in the app. It has the joined Arabic letters that
+/// the PDF package asks for.
+pw.ThemeData _theme(_PdfFonts fonts, {required bool isArabic}) {
+  final theme = pw.ThemeData.withFont(
+    base: pw.Font.ttf(_withLineHeight(fonts.regular)),
+    bold: pw.Font.ttf(_withLineHeight(fonts.bold)),
+  );
+  return theme.copyWith(
+    defaultTextStyle: theme.defaultTextStyle.copyWith(
+      color: _Ink.text,
+      // The package leaves out the kerning after letters such as ر and ز,
+      // whose tails then reach into the space before the next word.
+      wordSpacing: isArabic ? 1.6 : null,
+    ),
+  );
+}
+
+/// A copy of [font] with lines 1.12 times the text size. The package has no
+/// setting for it and takes the font's own height, which is made for screens
+/// and spreads a report over more pages.
+ByteData _withLineHeight(ByteData font) {
+  final copy = ByteData.sublistView(
+    Uint8List.fromList(Uint8List.sublistView(font)),
+  );
+  int table(String name) {
+    for (var i = 12; i < 12 + copy.getUint16(4) * 16; i += 16) {
+      if (String.fromCharCodes(Uint8List.sublistView(copy, i, i + 4)) == name) {
+        return copy.getUint32(i + 8);
+      }
+    }
+    throw StateError('No $name table in the font');
+  }
+
+  final unitsPerEm = copy.getUint16(table('head') + 18);
+  return copy
+    ..setInt16(table('hhea') + 4, (unitsPerEm * .88).round())
+    ..setInt16(table('hhea') + 6, (unitsPerEm * -.24).round());
+}
+
+/// The light colours of `AppColors`, which the render isolate cannot resolve.
+abstract final class _Ink {
+  static const text = PdfColor.fromInt(0xFF12292D);
+  static const muted = PdfColor.fromInt(0xFF526569);
+  static const teal = PdfColor.fromInt(0xFF17565F);
+  static const tint = PdfColor.fromInt(0xFFDCEBED);
+  static const panel = PdfColor.fromInt(0xFFF1F6F6);
+  static const elevated = PdfColor.fromInt(0xFFE3ECEE);
+  static const outline = PdfColor.fromInt(0xFFD9E4E5);
+  static const control = PdfColor.fromInt(0xFF7B9196);
+
+  /// Money received and finished subtasks.
+  static const success = PdfColor.fromInt(0xFF1A754B);
+  static const successTint = PdfColor.fromInt(0xFFE6F2EC);
+}
+
 // ── Weekly report isolate-side rendering ─────────────────────────────────────
 
 /// Plain payload for [_renderWeeklyPdf]. Only strings, byte caches and rows.
@@ -472,7 +532,7 @@ class _WeeklyPdfJob {
     required this.isArabic,
     required this.labels,
     required this.totalTimeLabel,
-    required this.fontData,
+    required this.fonts,
     required this.logoBytes,
   });
 
@@ -480,7 +540,7 @@ class _WeeklyPdfJob {
   final bool isArabic;
   final Map<String, String> labels;
   final String totalTimeLabel;
-  final ByteData fontData;
+  final _PdfFonts fonts;
   final Uint8List? logoBytes;
 
   String label(String key) => labels[key] ?? key;
@@ -518,8 +578,7 @@ class _WeekTaskRow {
 
 Future<Uint8List> _renderWeeklyPdf(_WeeklyPdfJob job) async {
   final pdf = pw.Document();
-  final arabicFont = pw.Font.ttf(job.fontData);
-  final theme = pw.ThemeData.withFont(base: arabicFont, bold: arabicFont);
+  final theme = _theme(job.fonts, isArabic: job.isArabic);
   final totalTasks = job.days.fold<int>(
     0,
     (sum, day) => sum + day.rows.length,
@@ -558,7 +617,7 @@ pw.Widget _buildWeeklyHeader(
   return pw.Container(
     decoration: const pw.BoxDecoration(
       border: pw.Border(
-        bottom: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 2),
+        bottom: pw.BorderSide(color: _Ink.teal, width: 2),
       ),
     ),
     padding: const pw.EdgeInsets.only(bottom: 10),
@@ -575,7 +634,7 @@ pw.Widget _buildWeeklyHeader(
                 style: pw.TextStyle(
                   fontSize: 20,
                   fontWeight: pw.FontWeight.bold,
-                  color: const PdfColor.fromInt(0xFFF08010),
+                  color: _Ink.teal,
                 ),
                 textAlign: pw.TextAlign.center,
               ),
@@ -584,7 +643,7 @@ pw.Widget _buildWeeklyHeader(
                 '${job.label('completedTasks')}: $totalTasks',
                 style: const pw.TextStyle(
                   fontSize: 11,
-                  color: PdfColors.grey700,
+                  color: _Ink.muted,
                 ),
               ),
             ],
@@ -601,7 +660,7 @@ pw.Widget _buildWeeklyHeader(
                 job.label('createdAt'),
                 style: pw.TextStyle(
                   fontSize: 8,
-                  color: PdfColors.grey600,
+                  color: _Ink.muted,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
@@ -609,7 +668,7 @@ pw.Widget _buildWeeklyHeader(
                 DateFormat('yyyy-MM-dd').format(DateTime.now()),
                 style: const pw.TextStyle(
                   fontSize: 10,
-                  color: PdfColors.black,
+                  color: _Ink.text,
                 ),
               ),
             ],
@@ -623,15 +682,15 @@ pw.Widget _buildWeeklyHeader(
 pw.Widget _buildWeeklySummary(_WeeklyPdfJob job, int totalTasks) {
   return pw.Container(
     decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: PdfColors.grey300, width: 1),
+      border: pw.Border.all(color: _Ink.outline, width: 1),
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
     ),
     padding: const pw.EdgeInsets.all(12),
     child: pw.Table(
-      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      border: pw.TableBorder.all(color: _Ink.outline, width: 0.5),
       children: [
         pw.TableRow(
-          decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFE3F2FD)),
+          decoration: const pw.BoxDecoration(color: _Ink.tint),
           children: [
             _buildSummaryHeaderCell(job.label('completedTasks')),
             _buildSummaryHeaderCell(job.label('totalTrackedTime')),
@@ -657,7 +716,7 @@ pw.Widget _buildWeekHeaderCell(String text) {
       style: pw.TextStyle(
         fontSize: 9,
         fontWeight: pw.FontWeight.bold,
-        color: PdfColors.grey800,
+        color: _Ink.muted,
       ),
       textAlign: pw.TextAlign.center,
     ),
@@ -669,7 +728,7 @@ pw.Widget _buildWeekBodyCell(String text) {
     padding: const pw.EdgeInsets.all(6),
     child: pw.Text(
       text.isNotEmpty ? text : '-',
-      style: const pw.TextStyle(fontSize: 9, color: PdfColors.black),
+      style: const pw.TextStyle(fontSize: 9, color: _Ink.text),
       textAlign: pw.TextAlign.center,
     ),
   );
@@ -679,7 +738,7 @@ pw.Widget _buildWeeklyFooter(pw.Context context, _WeeklyPdfJob job) {
   return pw.Container(
     decoration: const pw.BoxDecoration(
       border: pw.Border(
-        top: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 1.5),
+        top: pw.BorderSide(color: _Ink.teal, width: 1.5),
       ),
     ),
     padding: const pw.EdgeInsets.only(top: 8),
@@ -695,7 +754,7 @@ pw.Widget _buildWeeklyFooter(pw.Context context, _WeeklyPdfJob job) {
             pw.Text(
               'Generated by Smart Planner',
               style: pw.TextStyle(
-                color: PdfColors.grey600,
+                color: _Ink.muted,
                 fontSize: 7,
                 fontWeight: pw.FontWeight.bold,
               ),
@@ -703,14 +762,14 @@ pw.Widget _buildWeeklyFooter(pw.Context context, _WeeklyPdfJob job) {
             pw.SizedBox(height: 2),
             pw.Text(
               DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-              style: const pw.TextStyle(color: PdfColors.grey500, fontSize: 6),
+              style: const pw.TextStyle(color: _Ink.muted, fontSize: 6),
             ),
           ],
         ),
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: pw.BoxDecoration(
-            color: const PdfColor.fromInt(0xFFF08010),
+            color: _Ink.teal,
             borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
           ),
           child: pw.Text(
@@ -724,7 +783,7 @@ pw.Widget _buildWeeklyFooter(pw.Context context, _WeeklyPdfJob job) {
         ),
         pw.Text(
           'Smart Planner · smartplanner.app',
-          style: const pw.TextStyle(color: PdfColors.grey600, fontSize: 7),
+          style: const pw.TextStyle(color: _Ink.muted, fontSize: 7),
         ),
       ],
     ),
@@ -742,7 +801,7 @@ pw.Widget _buildWeekDaySection(_WeeklyPdfJob job, _WeekDayGroup day) {
           width: double.infinity,
           padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: const pw.BoxDecoration(
-            color: PdfColor.fromInt(0xFFF0F4FF),
+            color: _Ink.panel,
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
           ),
           child: pw.Row(
@@ -753,12 +812,12 @@ pw.Widget _buildWeekDaySection(_WeeklyPdfJob job, _WeekDayGroup day) {
                 style: pw.TextStyle(
                   fontSize: 13,
                   fontWeight: pw.FontWeight.bold,
-                  color: const PdfColor.fromInt(0xFFF08010),
+                  color: _Ink.teal,
                 ),
               ),
               pw.Text(
                 day.dateLabel,
-                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                style: const pw.TextStyle(fontSize: 9, color: _Ink.muted),
               ),
             ],
           ),
@@ -767,11 +826,11 @@ pw.Widget _buildWeekDaySection(_WeeklyPdfJob job, _WeekDayGroup day) {
         if (rows.isEmpty)
           pw.Text(
             job.label('noTasksOfDay'),
-            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey500),
+            style: const pw.TextStyle(fontSize: 9, color: _Ink.muted),
           )
         else
           pw.Table(
-            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+            border: pw.TableBorder.all(color: _Ink.outline, width: 0.5),
             columnWidths: const {
               0: pw.FlexColumnWidth(3),
               1: pw.FlexColumnWidth(2),
@@ -780,7 +839,7 @@ pw.Widget _buildWeekDaySection(_WeeklyPdfJob job, _WeekDayGroup day) {
             },
             children: [
               pw.TableRow(
-                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                decoration: const pw.BoxDecoration(color: _Ink.elevated),
                 children: [
                   _buildWeekHeaderCell(job.label('tasks')),
                   _buildWeekHeaderCell(job.label('projectLabel')),
@@ -825,7 +884,7 @@ class _PdfJob {
     required this.labels,
     required this.projectStatusLabel,
     required this.taskTypeLabels,
-    required this.fontData,
+    required this.fonts,
     required this.logoBytes,
   });
 
@@ -841,7 +900,7 @@ class _PdfJob {
   final Map<String, String> labels;
   final String projectStatusLabel;
   final Map<String, String> taskTypeLabels;
-  final ByteData fontData;
+  final _PdfFonts fonts;
   final Uint8List? logoBytes;
 
   String label(String key) => labels[key] ?? key;
@@ -849,15 +908,9 @@ class _PdfJob {
 
 Future<Uint8List> _renderProjectPdf(_PdfJob job) async {
   final pdf = pw.Document();
-  final arabicFont = pw.Font.ttf(job.fontData);
   final isArabic = job.isArabic;
 
-  // Create a theme that supports Arabic globally
-  final theme = pw.ThemeData.withFont(
-    base: arabicFont,
-    bold: arabicFont, // Using same font if bold version not found
-    italic: arabicFont,
-  );
+  final theme = _theme(job.fonts, isArabic: job.isArabic);
 
   // Load logo
   pw.MemoryImage? logoImage;
@@ -899,7 +952,7 @@ pw.Widget _buildWatermark(_PdfJob job, bool isArabic) {
           style: pw.TextStyle(
             fontSize: 80,
             fontWeight: pw.FontWeight.bold,
-            color: PdfColors.grey,
+            color: _Ink.muted,
           ),
         ),
       ),
@@ -916,7 +969,7 @@ pw.Widget _buildHeader(
   return pw.Container(
     decoration: const pw.BoxDecoration(
       border: pw.Border(
-        bottom: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 2),
+        bottom: pw.BorderSide(color: _Ink.teal, width: 2),
       ),
     ),
     padding: const pw.EdgeInsets.only(bottom: 10),
@@ -939,7 +992,7 @@ pw.Widget _buildHeader(
                     style: pw.TextStyle(
                       fontSize: 20,
                       fontWeight: pw.FontWeight.bold,
-                      color: const PdfColor.fromInt(0xFFF08010),
+                      color: _Ink.teal,
                     ),
                     textAlign: pw.TextAlign.center,
                   ),
@@ -950,7 +1003,7 @@ pw.Widget _buildHeader(
                       '${job.label('projectCustomer')}: ${project.customer}',
                       style: const pw.TextStyle(
                         fontSize: 11,
-                        color: PdfColors.grey800,
+                        color: _Ink.muted,
                       ),
                       textAlign: pw.TextAlign.center,
                     ),
@@ -960,7 +1013,7 @@ pw.Widget _buildHeader(
                     project.description,
                     style: const pw.TextStyle(
                       fontSize: 11,
-                      color: PdfColors.grey700,
+                      color: _Ink.muted,
                     ),
                     textAlign: pw.TextAlign.center,
                     maxLines: 2,
@@ -980,7 +1033,7 @@ pw.Widget _buildHeader(
                     job.label('createdAt'),
                     style: pw.TextStyle(
                       fontSize: 8,
-                      color: PdfColors.grey600,
+                      color: _Ink.muted,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
@@ -988,7 +1041,7 @@ pw.Widget _buildHeader(
                     DateFormat('yyyy-MM-dd').format(DateTime.now()),
                     style: const pw.TextStyle(
                       fontSize: 10,
-                      color: PdfColors.black,
+                      color: _Ink.text,
                     ),
                   ),
                 ],
@@ -1014,7 +1067,7 @@ pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
 
   return pw.Container(
     decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: PdfColors.grey300, width: 1),
+      border: pw.Border.all(color: _Ink.outline, width: 1),
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
     ),
     padding: const pw.EdgeInsets.all(12),
@@ -1027,7 +1080,7 @@ pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
               width: 4,
               height: 18,
               decoration: const pw.BoxDecoration(
-                color: PdfColor.fromInt(0xFFF08010),
+                color: _Ink.teal,
                 borderRadius: pw.BorderRadius.all(pw.Radius.circular(2)),
               ),
             ),
@@ -1037,7 +1090,7 @@ pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
               style: pw.TextStyle(
                 fontSize: 16,
                 fontWeight: pw.FontWeight.bold,
-                color: const PdfColor.fromInt(0xFFF08010),
+                color: _Ink.teal,
               ),
             ),
           ],
@@ -1045,13 +1098,11 @@ pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
         pw.SizedBox(height: 12),
         // Main info table - using print-friendly colors
         pw.Table(
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          border: pw.TableBorder.all(color: _Ink.outline, width: 0.5),
           children: [
             pw.TableRow(
               decoration: const pw.BoxDecoration(
-                color: PdfColor.fromInt(
-                  0xFFE3F2FD,
-                ), // Light blue for printing
+                color: _Ink.tint,
               ),
               children: isArabic
                   ? [
@@ -1096,13 +1147,11 @@ pw.Widget _buildProjectSummary(_PdfJob job, bool isArabic) {
         pw.SizedBox(height: 8),
         // Payment info table - using print-friendly colors
         pw.Table(
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          border: pw.TableBorder.all(color: _Ink.outline, width: 0.5),
           children: [
             pw.TableRow(
               decoration: const pw.BoxDecoration(
-                color: PdfColor.fromInt(
-                  0xFFE8F5E9,
-                ), // Light green for printing
+                color: _Ink.elevated,
               ),
               children: isArabic
                   ? [
@@ -1148,7 +1197,7 @@ pw.Widget _buildSummaryHeaderCell(String text) {
       child: pw.Text(
         text,
         style: pw.TextStyle(
-          color: PdfColors.grey800,
+          color: _Ink.muted,
           fontWeight: pw.FontWeight.bold,
           fontSize: 10,
         ),
@@ -1166,7 +1215,7 @@ pw.Widget _buildSummaryDataCell(String text) {
         style: pw.TextStyle(
           fontSize: 10,
           fontWeight: pw.FontWeight.bold,
-          color: PdfColors.black,
+          color: _Ink.text,
         ),
       ),
     ),
@@ -1184,7 +1233,7 @@ pw.Widget _buildTaskDetailsSection(_PdfJob job, bool isArabic) {
             width: 4,
             height: 18,
             decoration: const pw.BoxDecoration(
-              color: PdfColor.fromInt(0xFFF08010),
+              color: _Ink.teal,
               borderRadius: pw.BorderRadius.all(pw.Radius.circular(2)),
             ),
           ),
@@ -1194,7 +1243,7 @@ pw.Widget _buildTaskDetailsSection(_PdfJob job, bool isArabic) {
             style: pw.TextStyle(
               fontSize: 16,
               fontWeight: pw.FontWeight.bold,
-              color: const PdfColor.fromInt(0xFFF08010),
+              color: _Ink.teal,
             ),
           ),
           pw.SizedBox(width: 8),
@@ -1204,14 +1253,14 @@ pw.Widget _buildTaskDetailsSection(_PdfJob job, bool isArabic) {
               vertical: 2,
             ),
             decoration: pw.BoxDecoration(
-              color: PdfColors.grey200,
+              color: _Ink.elevated,
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
             ),
             child: pw.Text(
               '${tasks.length} ${job.label('tasks')}',
               style: const pw.TextStyle(
                 fontSize: 9,
-                color: PdfColors.grey700,
+                color: _Ink.muted,
               ),
             ),
           ),
@@ -1228,7 +1277,7 @@ pw.Widget _buildTaskCard(_PdfJob job, ProjectTask task, bool isArabic) {
     margin: const pw.EdgeInsets.only(bottom: 15),
     padding: const pw.EdgeInsets.all(12),
     decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: PdfColors.grey300, width: 1),
+      border: pw.Border.all(color: _Ink.outline, width: 1),
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
     ),
     child: pw.Column(
@@ -1265,46 +1314,41 @@ pw.Widget _buildTaskCard(_PdfJob job, ProjectTask task, bool isArabic) {
           pw.SizedBox(height: 4),
           pw.Text(
             '${job.label('timeSpent')}: ${_formatSeconds(task.timeSpentInSeconds)}',
-            style: const pw.TextStyle(fontSize: 9, color: PdfColors.black),
+            style: const pw.TextStyle(fontSize: 9, color: _Ink.text),
           ),
         ],
         pw.SizedBox(height: 4),
         pw.Text(
           task.details,
-          style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+          style: const pw.TextStyle(fontSize: 9, color: _Ink.muted),
         ),
         pw.SizedBox(height: 4),
         if (job.showTaskTime)
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(
-                '${job.label('startDate')}: ${DateFormat('yyyy-MM-dd').format(task.startDate)} ${task.endDate != null ? ' - ${job.label('endDate')}: ${DateFormat('yyyy-MM-dd').format(task.endDate!)}' : ''}',
-                style: const pw.TextStyle(
-                  fontSize: 8,
-                  color: PdfColors.grey600,
-                ),
-              ),
-              if (task.timerStartAt != null)
-                pw.Text(
-                  '${job.label('timerStart')}: ${DateFormat('yyyy-MM-dd HH:mm').format(task.timerStartAt!)} ${task.timerEndAt != null ? ' - ${job.label('timerEnd')}: ${DateFormat('yyyy-MM-dd HH:mm').format(task.timerEndAt!)}' : ''}',
-                  style: const pw.TextStyle(
-                    fontSize: 8,
-                    color: PdfColors.grey600,
-                  ),
-                ),
+              _buildDates('yyyy-MM-dd', [
+                (job.label('startDate'), task.startDate),
+                if (task.endDate case final end?) (job.label('endDate'), end),
+              ]),
+              if (task.timerStartAt case final start?)
+                _buildDates('yyyy-MM-dd HH:mm', [
+                  (job.label('timerStart'), start),
+                  if (task.timerEndAt case final end?)
+                    (job.label('timerEnd'), end),
+                ]),
             ],
           ),
         if (job.showSubtasks && task.subTasks.isNotEmpty) ...[
           pw.SizedBox(height: 10),
-          pw.Divider(thickness: 0.5, color: PdfColors.grey300),
+          pw.Divider(thickness: 0.5, color: _Ink.outline),
           pw.SizedBox(height: 5),
           pw.Text(
             '${job.label('subtasksList')} (${task.subTasks.where((s) => s['isDone'] == true || s['isDone'] == 1).length}/${task.subTasks.length})',
             style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 5),
-          ...task.subTasks.map((st) => _buildSubtaskItem(st, isArabic)),
+          ...task.subTasks.map((st) => _buildSubtaskItem(st)),
         ],
       ],
     ),
@@ -1318,10 +1362,10 @@ pw.Widget _buildPriceLabel(double amount, String currency, bool isPaid) {
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: pw.BoxDecoration(
-          color: isPaid ? PdfColors.green100 : PdfColors.orange100,
+          color: isPaid ? _Ink.successTint : _Ink.panel,
           borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
           border: pw.Border.all(
-            color: isPaid ? PdfColors.green700 : PdfColors.orange700,
+            color: isPaid ? _Ink.success : _Ink.control,
             width: 0.5,
           ),
         ),
@@ -1330,7 +1374,7 @@ pw.Widget _buildPriceLabel(double amount, String currency, bool isPaid) {
           style: pw.TextStyle(
             fontSize: 10,
             fontWeight: pw.FontWeight.bold,
-            color: isPaid ? PdfColors.green700 : PdfColors.orange700,
+            color: isPaid ? _Ink.success : _Ink.text,
           ),
         ),
       ),
@@ -1346,10 +1390,10 @@ pw.Widget _buildSubtaskCheck(bool isDone) {
     decoration: pw.BoxDecoration(
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(1.5)),
       border: pw.Border.all(
-        color: isDone ? PdfColors.green700 : PdfColors.grey400,
+        color: isDone ? _Ink.success : _Ink.control,
         width: 0.5,
       ),
-      color: isDone ? PdfColors.green700 : null,
+      color: isDone ? _Ink.success : null,
     ),
     child: isDone
         ? pw.Center(
@@ -1367,11 +1411,11 @@ pw.Widget _buildSubtaskCheck(bool isDone) {
 }
 
 pw.Widget _buildPaymentStatus(_PdfJob job, bool isPaid) {
-  final color = isPaid ? PdfColors.green700 : PdfColors.red700;
+  final color = isPaid ? _Ink.success : _Ink.muted;
   return pw.Container(
     padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     decoration: pw.BoxDecoration(
-      color: isPaid ? PdfColors.green50 : PdfColors.red50,
+      color: isPaid ? _Ink.successTint : _Ink.elevated,
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
     ),
     child: pw.Text(
@@ -1389,7 +1433,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
   return pw.Container(
     decoration: const pw.BoxDecoration(
       border: pw.Border(
-        top: pw.BorderSide(color: PdfColor.fromInt(0xFFF08010), width: 1.5),
+        top: pw.BorderSide(color: _Ink.teal, width: 1.5),
       ),
     ),
     padding: const pw.EdgeInsets.only(top: 8),
@@ -1408,7 +1452,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
                 pw.Text(
                   'Generated by Smart Planner',
                   style: pw.TextStyle(
-                    color: PdfColors.grey600,
+                    color: _Ink.muted,
                     fontSize: 7,
                     fontWeight: pw.FontWeight.bold,
                   ),
@@ -1417,7 +1461,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
                 pw.Text(
                   DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
                   style: const pw.TextStyle(
-                    color: PdfColors.grey500,
+                    color: _Ink.muted,
                     fontSize: 6,
                   ),
                 ),
@@ -1430,7 +1474,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
                 vertical: 4,
               ),
               decoration: pw.BoxDecoration(
-                color: const PdfColor.fromInt(0xFFF08010),
+                color: _Ink.teal,
                 borderRadius: const pw.BorderRadius.all(
                   pw.Radius.circular(3),
                 ),
@@ -1453,7 +1497,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
                 pw.Text(
                   'Smart Planner',
                   style: const pw.TextStyle(
-                    color: PdfColors.grey600,
+                    color: _Ink.muted,
                     fontSize: 7,
                   ),
                 ),
@@ -1461,7 +1505,7 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
                 pw.Text(
                   'smartplanner.app',
                   style: const pw.TextStyle(
-                    color: PdfColors.grey500,
+                    color: _Ink.muted,
                     fontSize: 6,
                   ),
                 ),
@@ -1475,37 +1519,25 @@ pw.Widget _buildFooter(pw.Context context, _PdfJob job, bool isArabic) {
 }
 
 pw.Widget _buildTaskBadge(_PdfJob job, String type) {
-  PdfColor color;
-  switch (type) {
-    case 'bug':
-      color = PdfColors.red700;
-      break;
-    case 'enhancement':
-      color = PdfColors.blue700;
-      break;
-    default:
-      color = PdfColors.orange700;
-  }
-
   return pw.Container(
     padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: pw.BoxDecoration(
-      color: PdfColors.grey100,
+      color: PdfColors.white,
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
-      border: pw.Border.all(color: color, width: 0.5),
+      border: pw.Border.all(color: _Ink.outline, width: 0.5),
     ),
     child: pw.Text(
       job.taskTypeLabels[type] ?? type,
       style: pw.TextStyle(
         fontSize: 8,
-        color: color,
+        color: _Ink.muted,
         fontWeight: pw.FontWeight.bold,
       ),
     ),
   );
 }
 
-pw.Widget _buildSubtaskItem(Map<String, dynamic> subtask, bool isArabic) {
+pw.Widget _buildSubtaskItem(Map<String, dynamic> subtask) {
   final isDone = subtask['isDone'] == true || subtask['isDone'] == 1;
   final title = subtask['title']?.toString() ?? '';
 
@@ -1513,20 +1545,47 @@ pw.Widget _buildSubtaskItem(Map<String, dynamic> subtask, bool isArabic) {
     padding: const pw.EdgeInsets.only(bottom: 3),
     child: pw.Row(
       children: [
-        if (!isArabic) _buildSubtaskCheck(isDone),
+        _buildSubtaskCheck(isDone),
         pw.Expanded(
           child: pw.Text(
             title,
             style: pw.TextStyle(
               fontSize: 8,
-              color: isDone ? PdfColors.grey600 : PdfColors.black,
+              color: isDone ? _Ink.muted : _Ink.text,
               decoration: isDone ? pw.TextDecoration.lineThrough : null,
             ),
           ),
         ),
-        if (isArabic) _buildSubtaskCheck(isDone),
       ],
     ),
+  );
+}
+
+/// Dates with their labels on one line. Each date is a text of its own: inside
+/// an Arabic sentence its parts would be printed in reverse order.
+pw.Widget _buildDates(String pattern, List<(String, DateTime)> dates) {
+  const style = pw.TextStyle(fontSize: 8, color: _Ink.muted);
+  return pw.Wrap(
+    spacing: 4,
+    children: [
+      for (final (index, (label, date)) in dates.indexed)
+        pw.Row(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            if (index > 0) ...[
+              pw.Text('-', style: style),
+              pw.SizedBox(width: 4),
+            ],
+            pw.Text('$label:', style: style),
+            pw.SizedBox(width: 3),
+            pw.Text(
+              DateFormat(pattern).format(date),
+              style: style,
+              textDirection: pw.TextDirection.ltr,
+            ),
+          ],
+        ),
+    ],
   );
 }
 

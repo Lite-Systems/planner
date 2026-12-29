@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/agent_service.dart';
+import '../../../core/utils/app_colors.dart';
+import '../../../core/utils/app_tokens.dart';
 import '../../../core/utils/repositories.dart';
 import '../../../core/widgets/app_form.dart';
 import '../../../providers/agent_provider.dart';
@@ -13,11 +15,13 @@ class RepositoriesField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onChanged,
+    this.focusNode,
     this.error,
   });
 
   final TextEditingController controller;
   final VoidCallback onChanged;
+  final FocusNode? focusNode;
   final String? error;
 
   @override
@@ -81,6 +85,7 @@ class _RepositoriesFieldState extends State<RepositoriesField> {
       child: AppTextField(
         key: const ValueKey('project-repositories'),
         controller: widget.controller,
+        focusNode: widget.focusNode,
         maxLines: 2,
         placeholder: 'owner/name',
         keyboardType: TextInputType.multiline,
@@ -97,7 +102,13 @@ class _RepositoriesFieldState extends State<RepositoriesField> {
                 onPressed: _busy ? null : _check,
                 child: _busy
                     ? const CupertinoActivityIndicator()
-                    : Text('repositoriesCheck'.tr()),
+                    : Text(
+                        'repositoriesCheck'.tr(),
+                        style: AppText.body(context).copyWith(
+                          color: AppColors.primaryText(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               )
             : null,
       ),

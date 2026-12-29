@@ -7,8 +7,10 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_layout.dart';
 import '../../../core/utils/app_tokens.dart';
 import '../../../core/utils/money_context.dart';
+import '../../../core/utils/form_route.dart';
 import '../../../core/utils/no_animation_route.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/project_task.dart';
 import '../../../providers/project_provider.dart';
 import '../../../providers/wallet_provider.dart';
@@ -28,17 +30,27 @@ List<ProjectTask> tasksAwaitingPayment(Iterable<ProjectTask> tasks) {
   return waiting;
 }
 
-/// Asks which wallet received the money, then marks [task] paid. Closing the
-/// sheet changes nothing.
+/// Asks which wallet received the money, then marks [task] paid and offers to
+/// undo it. Closing the sheet changes nothing.
 Future<void> markPaid(BuildContext context, ProjectTask task) async {
   final projects = context.read<ProjectProvider>();
+  final overlay = Navigator.of(context).overlay;
   final walletId = await showAppSheet<String>(context, _WalletSheet(task));
   if (walletId == null) return;
   await projects.markTaskPaid(task.id, task.projectId, walletId);
+  if (!(overlay?.mounted ?? false)) return;
+  showUndoToast(
+    overlay!,
+    message: 'taskMarkedPaid'.tr(),
+    onUndo: () => projects.undoPaid(task),
+  );
 }
 
 class AwaitingPayment extends StatefulWidget {
-  const AwaitingPayment({super.key});
+  const AwaitingPayment({super.key, this.padding = EdgeInsets.zero});
+
+  /// Around the section, and gone with it when nothing is waiting.
+  final EdgeInsetsGeometry padding;
 
   @override
   State<AwaitingPayment> createState() => _AwaitingPaymentState();
@@ -66,36 +78,30 @@ class _AwaitingPaymentState extends State<AwaitingPayment> {
     // Phones keep the income and expense lists within reach.
     final limit = AppLayout.of(context).isCompact ? 2 : 4;
     final fold = !_expanded && waiting.length > limit + 1;
-    return Column(
+    final rows = Column(
       key: const ValueKey('awaiting-payment'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 22, bottom: 4),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'awaitingPayment'.tr(),
-                  style: AppText.cardTitle(
-                    context,
-                  ).copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              Text(
-                settings.formatMoney(total),
-                key: const ValueKey('awaiting-total'),
-                textDirection: TextDirection.ltr,
-                style: AppText.amount(
-                  context,
-                  AppColors.label.resolveFrom(context),
-                ),
-              ),
-            ],
+        Semantics(
+          header: true,
+          child: Text(
+            'awaitingPayment'.tr(),
+            style: AppText.cardTitle(context),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              settings.formatMoney(total),
+              key: const ValueKey('awaiting-total'),
+              textDirection: TextDirection.ltr,
+              style: AppText.total(
+                context,
+              ).copyWith(fontSize: 26, fontWeight: FontWeight.w500),
+            ),
           ),
         ),
         for (final task in fold ? waiting.take(limit) : waiting)
@@ -116,7 +122,7 @@ class _AwaitingPaymentState extends State<AwaitingPayment> {
               child: Text(
                 'showAllCount'.tr(args: ['${waiting.length}']),
                 style: AppText.body(context).copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.primaryText(context),
                 ),
               ),
@@ -124,6 +130,7 @@ class _AwaitingPaymentState extends State<AwaitingPayment> {
           ),
       ],
     );
+    return Padding(padding: widget.padding, child: rows);
   }
 }
 
@@ -148,13 +155,13 @@ class _Row extends StatelessWidget {
       children: [
         Expanded(
           child: CupertinoButton(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            minimumSize: const Size(44, 56),
-            onPressed: () => Navigator.of(context).push(
-              NoAnimationPageRoute(
-                builder: (_) =>
-                    AddTaskScreen(projectId: task.projectId, task: task),
-              ),
+            padding: EdgeInsets.symmetric(
+              vertical: AppDensity.space(context, 10, compact: 4),
+            ),
+            minimumSize: Size(44, AppDensity.space(context, 56, compact: 44)),
+            onPressed: () => openForm<void>(
+              context,
+              AddTaskScreen(projectId: task.projectId, task: task),
             ),
             child: SizedBox(
               width: double.infinity,
@@ -167,7 +174,7 @@ class _Row extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppText.body(
                       context,
-                    ).copyWith(fontWeight: FontWeight.w700, height: 1.35),
+                    ).copyWith(fontWeight: FontWeight.w600, height: 1.35),
                   ),
                   const SizedBox(height: 2),
                   Wrap(
@@ -177,7 +184,7 @@ class _Row extends StatelessWidget {
                         amount,
                         textDirection: TextDirection.ltr,
                         style: AppText.bodySecondary(context).copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.label.resolveFrom(context),
                         ),
                       ),
@@ -208,7 +215,7 @@ class _Row extends StatelessWidget {
               'markPaid'.tr(),
               textAlign: TextAlign.center,
               style: AppText.bodySecondary(context).copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.primaryText(context),
               ),
             ),
@@ -265,7 +272,7 @@ class _WalletSheet extends StatelessWidget {
                       wallet.name,
                       style: AppText.body(
                         context,
-                      ).copyWith(fontWeight: FontWeight.w700),
+                      ).copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
                   const CupertinoListTileChevron(),

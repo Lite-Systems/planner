@@ -30,13 +30,21 @@ struct PlannerTimelineProvider: TimelineProvider {
 struct PlannerWidgetView: View {
   let entry: PlannerEntry
   @Environment(\.widgetFamily) private var family
+  @Environment(\.colorScheme) private var colorScheme
+
+  /// The app's ink teal, `primaryTextColor` in lib/core/utils/app_colors.dart.
+  private var accent: Color {
+    colorScheme == .dark
+      ? Color(red: 143 / 255, green: 211 / 255, blue: 221 / 255)
+      : Color(red: 23 / 255, green: 86 / 255, blue: 95 / 255)
+  }
 
   var body: some View {
     let snapshot = entry.snapshot
     VStack(alignment: .leading, spacing: 10) {
       Label("Smart Planner", systemImage: "checklist")
         .font(.headline)
-        .foregroundStyle(.orange)
+        .foregroundStyle(accent)
       if !snapshot.enabled {
         Text("Enable the macOS widget in Planner Settings.")
           .font(.caption).foregroundStyle(.secondary)
@@ -52,7 +60,7 @@ struct PlannerWidgetView: View {
               .font(.system(size: 30, weight: .bold, design: .rounded))
             Text("tasks remaining").font(.caption).foregroundStyle(.secondary)
             ProgressView(value: Double(completed), total: Double(max(total, 1)))
-              .tint(.orange)
+              .tint(accent)
             if (snapshot.running ?? 0) > 0 {
               Label("\(snapshot.running ?? 0) active timers", systemImage: "timer")
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)

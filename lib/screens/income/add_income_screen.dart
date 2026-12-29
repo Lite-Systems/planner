@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
+import 'package:planner/core/utils/form_route.dart';
 import 'package:planner/core/utils/currency_helper.dart';
 import 'package:planner/models/income_category.dart';
 import 'package:planner/core/widgets/app_chips.dart';
@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'income_categories_screen.dart';
+import '../../core/widgets/app_alert.dart';
 
 class AddIncomeScreen extends StatefulWidget {
   final Income? income;
@@ -161,10 +162,10 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
         await showCupertinoDialog<void>(
           useRootNavigator: false,
           context: context,
-          builder: (context) => CupertinoAlertDialog(
+          builder: (context) => AppAlert(
             content: Text('saveFailed'.tr()),
             actions: [
-              CupertinoDialogAction(
+              AppAlertAction(
                 onPressed: () => Navigator.pop(context),
                 child: Text('confirm'.tr()),
               ),
@@ -223,9 +224,8 @@ class _AddIncomeScreenState extends State<AddIncomeScreen> {
         ?.name;
   }
 
-  void _addCategory() => Navigator.of(
-    context,
-  ).push(NoAnimationPageRoute(builder: (_) => const IncomeCategoriesScreen()));
+  void _addCategory() =>
+      openForm<void>(context, const IncomeCategoriesScreen());
 
   @override
   Widget build(BuildContext context) {

@@ -65,7 +65,7 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
       final url = match.group(3);
       if (match.group(1) case final bold?) {
         // A link may stand inside bold text.
-        children.add(_spans(bold, style.copyWith(fontWeight: FontWeight.w700)));
+        children.add(_spans(bold, style.copyWith(fontWeight: FontWeight.w600)));
       } else if (url != null && _opens(url)) {
         final recognizer = TapGestureRecognizer()
           ..onTap = () => launchUrl(Uri.parse(url));

@@ -190,9 +190,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
       Container(
         height: MediaQuery.sizeOf(context).height * 0.85,
         decoration: BoxDecoration(
-          color: isDark
-              ? AppColors.surfaceDarkAlt
-              : AppColors.elevatedBackground(context),
+          color: AppColors.backgroundColor(context),
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppRadius.xxl),
           ),
@@ -234,7 +232,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                           textAlign: TextAlign.center,
                           style: AppText.body(
                             context,
-                          ).copyWith(fontWeight: FontWeight.w700),
+                          ).copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
                       ValueListenableBuilder<TextEditingValue>(
@@ -248,7 +246,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                             child: Text(
                               'save'.tr(),
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           );
@@ -291,13 +289,13 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: AppColors.primary,
+                                    color: AppColors.primary(context),
                                   ),
                                   child: Icon(
                                     _isListening
                                         ? CupertinoIcons.stop_fill
                                         : CupertinoIcons.mic_fill,
-                                    color: AppColors.onPrimary,
+                                    color: AppColors.onPrimary(context),
                                     size: 32,
                                   ),
                                 ),
@@ -360,7 +358,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                       Text(
                         'voiceParsingPreview'.tr().toUpperCase(),
                         style: AppText.caption(context).copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -387,22 +385,21 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                             const SizedBox(height: 6),
                             CupertinoTextField(
                               controller: _taskNameController,
+                              placeholderStyle: AppText.placeholder(context),
                               placeholder: 'taskNamePlaceholder'.tr(),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.surfaceDarkAlt
-                                    : AppColors.elevatedBackground(context),
+                                color: AppColors.elevatedBackground(context),
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.md,
                                 ),
                               ),
                               style: AppText.body(
                                 context,
-                              ).copyWith(fontWeight: FontWeight.w700),
+                              ).copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 16),
 
@@ -447,11 +444,9 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? AppColors.surfaceDarkAlt
-                                          : AppColors.elevatedBackground(
-                                              context,
-                                            ),
+                                      color: AppColors.elevatedBackground(
+                                        context,
+                                      ),
                                       borderRadius: BorderRadius.circular(
                                         AppRadius.sm,
                                       ),
@@ -503,17 +498,18 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                 Expanded(
                                   child: CupertinoTextField(
                                     controller: _newSubtaskController,
+                                    placeholderStyle: AppText.placeholder(
+                                      context,
+                                    ),
                                     placeholder: 'subtaskNamePlaceholder'.tr(),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 8,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? AppColors.surfaceDarkAlt
-                                          : AppColors.elevatedBackground(
-                                              context,
-                                            ),
+                                      color: AppColors.elevatedBackground(
+                                        context,
+                                      ),
                                       borderRadius: BorderRadius.circular(
                                         AppRadius.sm,
                                       ),
@@ -593,7 +589,7 @@ class _VoiceTaskSheetState extends State<VoiceTaskSheet> {
                                   child: Text(
                                     'retry'.tr(),
                                     style: AppText.caption(context).copyWith(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.primaryText(context),
                                     ),
                                   ),

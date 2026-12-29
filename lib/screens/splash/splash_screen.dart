@@ -1,8 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/utils/no_animation_route.dart';
+import 'package:planner/core/widgets/app_ui.dart';
 import 'package:planner/providers/locale_provider.dart';
 import 'package:planner/providers/settings_provider.dart';
 import 'package:planner/screens/settings/auth_screen.dart';
@@ -44,45 +43,6 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => CupertinoPageScaffold(
-    child: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: const Icon(
-                  CupertinoIcons.square_grid_2x2,
-                  color: AppColors.onPrimary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'appName'.tr(),
-                textAlign: TextAlign.center,
-                style: AppText.display(context),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'trackYourWealth'.tr(),
-                textAlign: TextAlign.center,
-                style: AppText.bodySecondary(context),
-              ),
-              const SizedBox(height: 32),
-              const CupertinoActivityIndicator(radius: 10),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      AppOpeningPage(title: 'appName'.tr(), message: 'trackYourWealth'.tr());
 }

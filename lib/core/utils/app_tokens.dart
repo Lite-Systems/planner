@@ -40,32 +40,43 @@ abstract final class AppSpacing {
 // ── Typography ───────────────────────────────────────────────────────────────
 
 abstract final class AppText {
-  static const String family = 'Almarai';
+  static const String family = 'IBM Plex Sans Arabic';
 
   /// Page-level display ("Dashboard overview").
   static TextStyle display(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 28,
-    fontWeight: FontWeight.bold,
-    letterSpacing: -0.5,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
     color: _label(context),
   );
 
-  /// The running timer on Today.
-  static TextStyle timer(BuildContext context) => TextStyle(
-    fontFamily: family,
-    fontSize: 36,
-    height: 1.3,
-    fontWeight: FontWeight.bold,
-    fontFeatures: const [FontFeature.tabularFigures()],
-    color: _label(context),
-  );
+  /// Title of a main page.
+  static TextStyle pageTitle(BuildContext context, {required bool wide}) =>
+      display(context).copyWith(fontSize: wide ? 28 : 24, height: 1.25);
+
+  /// The clock on Today's meter.
+  static TextStyle timer(BuildContext context, {required bool wide}) =>
+      TextStyle(
+        fontFamily: family,
+        fontSize: wide ? 68 : 50,
+        height: 1.15,
+        fontWeight: FontWeight.w500,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: _label(context),
+      );
+
+  /// The one large amount of a page.
+  static TextStyle balance(BuildContext context, {required bool wide}) => timer(
+    context,
+    wide: wide,
+  ).copyWith(fontSize: wide ? 54 : 44, height: 1.25);
 
   /// Section titles ("Recent projects").
   static TextStyle sectionTitle(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 20,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w600,
     color: _label(context),
   );
 
@@ -73,7 +84,7 @@ abstract final class AppText {
   static TextStyle heading(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 18,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w600,
     color: _label(context),
   );
 
@@ -89,16 +100,20 @@ abstract final class AppText {
   static TextStyle body(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 15,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     color: _label(context),
   );
+
+  /// Hint inside an empty field. The system's grey is too faint to read.
+  static TextStyle placeholder(BuildContext context) =>
+      body(context).copyWith(color: AppColors.secondaryLabel(context));
 
   /// Text on a sticky note.
   static TextStyle note(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 14,
     height: 1.45,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     color: _label(context),
   );
 
@@ -114,7 +129,7 @@ abstract final class AppText {
   static TextStyle caption(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 12,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     color: AppColors.secondaryLabel(context),
   );
 
@@ -127,22 +142,34 @@ abstract final class AppText {
   );
 
   /// Money amounts (emphasized, tabular figures for stable width).
-  /// Bright status colors are deepened on light surfaces to stay readable.
   static TextStyle amount(BuildContext context, Color color) => TextStyle(
     fontFamily: family,
     fontSize: 16,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w600,
     fontFeatures: const [FontFeature.tabularFigures()],
-    color: AppColors.isDark(context) || color.computeLuminance() < 0.18
-        ? color
-        : Color.lerp(color, CupertinoColors.black, 0.42),
+    color: readable(context, color),
   );
+
+  /// [color] as text or an icon on a regular surface or on its own tint.
+  /// Colors picked by the user are deepened on light surfaces and lightened
+  /// on dark ones where they need it; the app's own colors stay as they are.
+  static Color readable(BuildContext context, Color color) {
+    final luminance = color.computeLuminance();
+    if (AppColors.isDark(context)) {
+      return luminance > 0.34
+          ? color
+          : Color.lerp(color, CupertinoColors.white, 0.45)!;
+    }
+    return luminance < 0.15
+        ? color
+        : Color.lerp(color, CupertinoColors.black, 0.42)!;
+  }
 
   /// The total above a list of records.
   static TextStyle total(BuildContext context) => TextStyle(
     fontFamily: family,
     fontSize: 22,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w600,
     fontFeatures: const [FontFeature.tabularFigures()],
     color: _label(context),
   );
@@ -162,7 +189,8 @@ abstract final class AppMotion {
 // ── Card decoration ──────────────────────────────────────────────────────────
 
 abstract final class AppCard {
-  /// Standard flat surface: background and hairline border.
+  /// Standard flat surface. The fill sets it apart from the page, so it has
+  /// no border of its own.
   static BoxDecoration container(
     BuildContext context, {
     double radius = AppRadius.xl,
@@ -171,7 +199,7 @@ abstract final class AppCard {
   }) => BoxDecoration(
     color: color ?? AppColors.cardBackground(context),
     borderRadius: BorderRadius.circular(radius),
-    border: border ?? Border.all(color: AppColors.separator(context)),
+    border: border,
   );
 }
 

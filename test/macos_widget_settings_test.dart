@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/services/macos_widget_service.dart';
 import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_thems.dart';
+import 'package:planner/core/widgets/app_list_section.dart';
 import 'package:planner/providers/expenses_provider.dart';
 import 'package:planner/providers/income_provider.dart';
 import 'package:planner/providers/locale_provider.dart';
@@ -17,6 +18,7 @@ import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/settings/settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:planner/core/widgets/app_alert.dart';
 
 void main() {
   testWidgets('widget activation failures stay off and show a readable message', (
@@ -87,7 +89,7 @@ void main() {
     await tester.scrollUntilVisible(title, 400);
     final tile = find.ancestor(
       of: title,
-      matching: find.byType(CupertinoListTile),
+      matching: find.byType(AppSwitchRow),
     );
     final toggle = find.descendant(
       of: tile,
@@ -98,7 +100,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(settings.macosWidgetEnabled, isFalse);
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(AppAlert), findsOneWidget);
     expect(find.textContaining('PlatformException'), findsNothing);
     expect(find.text('macosWidgetUnavailable'.tr()), findsOneWidget);
     expect(tester.takeException(), isNull);

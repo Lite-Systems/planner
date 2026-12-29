@@ -6,46 +6,38 @@ import '../../../core/utils/no_animation_route.dart';
 import '../../../core/widgets/app_list_section.dart';
 import '../../../core/widgets/restart_widget.dart';
 import '../../account/account_screen.dart';
+import '../../../core/widgets/app_alert.dart';
 
 class SettingsResetSection extends StatelessWidget {
   const SettingsResetSection({super.key});
 
   @override
   Widget build(BuildContext context) => AppListSection(
-    margin: const EdgeInsets.all(8),
     children: [
-      CupertinoListTile(
-        leading: Icon(
-          CupertinoIcons.trash,
-          color: CupertinoColors.destructiveRed.resolveFrom(context),
-          size: 22,
-        ),
-        title: Text(
-          'resetDatabase'.tr(),
-          style: TextStyle(
-            color: CupertinoColors.destructiveRed.resolveFrom(context),
-          ),
-        ),
-        subtitle: Text('resetDatabaseSubtitle'.tr()),
+      AppOptionRow(
+        title: 'resetDatabase'.tr(),
+        subtitle: 'resetDatabaseSubtitle'.tr(),
+        icon: CupertinoIcons.trash,
+        danger: true,
         onTap: () {
           if (DatabaseHelper.instance.accountId != null) {
-            Navigator.of(context).push(
-              NoAnimationPageRoute(builder: (_) => const AccountScreen()),
-            );
+            Navigator.of(
+              context,
+            ).push(NoAnimationPageRoute(builder: (_) => const AccountScreen()));
             return;
           }
           showCupertinoDialog<void>(
             useRootNavigator: false,
             context: context,
-            builder: (dialogContext) => CupertinoAlertDialog(
+            builder: (dialogContext) => AppAlert(
               title: Text('resetDatabaseConfirmTitle'.tr()),
               content: Text('resetDatabaseConfirmMessage'.tr()),
               actions: [
-                CupertinoDialogAction(
+                AppAlertAction(
                   onPressed: () => Navigator.pop(dialogContext),
                   child: Text('cancel'.tr()),
                 ),
-                CupertinoDialogAction(
+                AppAlertAction(
                   isDestructiveAction: true,
                   child: Text('reset'.tr()),
                   onPressed: () async {

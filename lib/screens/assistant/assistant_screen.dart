@@ -4,17 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/app_colors.dart';
-import '../../core/utils/app_layout.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/widgets/app_form.dart';
-import '../../core/widgets/app_navigation_bar.dart';
+import '../../core/widgets/app_list_section.dart';
 import '../../core/widgets/app_pickers.dart';
+import '../../core/widgets/app_ui.dart';
 import '../../models/agent_run.dart';
 import '../../models/project.dart';
 import '../../providers/agent_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../more/more_page.dart';
 import 'assistant_actions.dart';
 import 'assistant_run_screen.dart';
 import 'assistant_schedules_screen.dart';
@@ -28,68 +29,61 @@ class AssistantScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<AgentProvider>();
     final runs = [...provider.active.reversed, ...provider.runs];
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(
-        middle: Text('assistant'.tr()),
-        trailing: provider.link == AgentLink.unsupported
-            ? null
-            : CupertinoButton(
-                key: const ValueKey('assistant-settings'),
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(44, 44),
-                onPressed: () => Navigator.of(context).push(
-                  NoAnimationPageRoute(
-                    builder: (_) => const AssistantSettingsScreen(),
-                  ),
-                ),
-                child: Icon(
-                  CupertinoIcons.gear,
-                  size: 22,
-                  semanticLabel: 'settings'.tr(),
-                ),
+    return MorePage(
+      title: 'assistant'.tr(),
+      showsAmounts: true,
+      actions: [
+        if (provider.link != AgentLink.unsupported)
+          CupertinoButton(
+            key: const ValueKey('assistant-settings'),
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 44),
+            onPressed: () => Navigator.of(context).push(
+              NoAnimationPageRoute(
+                builder: (_) => const AssistantSettingsScreen(),
               ),
-      ),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            ),
+            child: Icon(
+              CupertinoIcons.gear,
+              size: 22,
+              color: AppColors.primaryText(context),
+              semanticLabel: 'settings'.tr(),
+            ),
+          ),
+      ],
+      children: [
+        switch (provider.link) {
+          AgentLink.unsupported => _Panel(
+            title: 'assistantMacOnly'.tr(),
+            text: 'assistantMacOnlyInfo'.tr(),
+          ),
+          AgentLink.off => const _Intro(),
+          AgentLink.connecting => const Padding(
+            padding: EdgeInsets.all(AppSpacing.xxxl),
+            child: CupertinoActivityIndicator(),
+          ),
+          AgentLink.offline => const _Install(),
+          AgentLink.unpaired => const _Pair(),
+          AgentLink.ready => const _Composer(),
+        },
+        if (runs.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xxxl),
+          AppListSection(
+            title: 'assistantResults'.tr(),
             children: [
-              switch (provider.link) {
-                AgentLink.unsupported => _Panel(
-                  title: 'assistantMacOnly'.tr(),
-                  text: 'assistantMacOnlyInfo'.tr(),
-                ),
-                AgentLink.off => const _Intro(),
-                AgentLink.connecting => const Padding(
-                  padding: EdgeInsets.all(AppSpacing.xxxl),
-                  child: CupertinoActivityIndicator(),
-                ),
-                AgentLink.offline => const _Install(),
-                AgentLink.unpaired => const _Pair(),
-                AgentLink.ready => const _Composer(),
-              },
-              if (runs.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xxl),
-                Text(
-                  'assistantResults'.tr(),
-                  style: AppText.sectionTitle(context),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                for (final run in runs)
-                  _RunRow(key: ValueKey('run-${run.id}'), run: run),
-              ] else if (provider.isReady)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xxl),
-                  child: Text(
-                    'assistantNoResults'.tr(),
-                    style: AppText.bodySecondary(context),
-                  ),
-                ),
+              for (final run in runs)
+                _RunRow(key: ValueKey('run-${run.id}'), run: run),
             ],
           ),
-          maxWidth: 760,
-        ),
-      ),
+        ] else if (provider.isReady)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xxl),
+            child: Text(
+              'assistantNoResults'.tr(),
+              style: AppText.bodySecondary(context),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -112,7 +106,7 @@ class _Panel extends StatelessWidget {
         Text(title, style: AppText.heading(context)),
         if (text != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          Text(text!, style: AppText.note(context)),
+          Text(text!, style: AppText.body(context).copyWith(height: 1.45)),
         ],
         ...children,
       ],
@@ -138,7 +132,7 @@ class _IntroState extends State<_Intro> {
     children: [
       const SizedBox(height: AppSpacing.lg),
       for (final (icon, title, text) in [
-        (CupertinoIcons.arrow_up_circle, 'assistantSentTitle', 'assistantSent'),
+        (CupertinoIcons.paperplane, 'assistantSentTitle', 'assistantSent'),
         (CupertinoIcons.lock, 'assistantNeverSentTitle', 'assistantNeverSent'),
         (
           CupertinoIcons.hand_raised,
@@ -151,7 +145,7 @@ class _IntroState extends State<_Intro> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 22, color: AppColors.secondaryLabel(context)),
+              AppRowIcon(icon),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -166,7 +160,7 @@ class _IntroState extends State<_Intro> {
             ],
           ),
         ),
-      CupertinoButton.filled(
+      AppButton(
         key: const ValueKey('assistant-turn-on'),
         onPressed: _busy
             ? null
@@ -175,7 +169,7 @@ class _IntroState extends State<_Intro> {
                 await context.read<AgentProvider>().setEnabled(true);
                 if (mounted) setState(() => _busy = false);
               },
-        child: Text('assistantTurnOn'.tr()),
+        label: 'assistantTurnOn'.tr(),
       ),
     ],
   );
@@ -219,7 +213,7 @@ class _InstallState extends State<_Install> {
         spacing: AppSpacing.md,
         runSpacing: AppSpacing.sm,
         children: [
-          CupertinoButton.filled(
+          AppButton(
             key: const ValueKey('assistant-check'),
             onPressed: _busy
                 ? null
@@ -228,14 +222,14 @@ class _InstallState extends State<_Install> {
                     await context.read<AgentProvider>().refresh();
                     if (mounted) setState(() => _busy = false);
                   },
-            child: Text('assistantCheckAgain'.tr()),
+            label: 'assistantCheckAgain'.tr(),
           ),
-          CupertinoButton(
+          AppTextButton(
+            label: (_copied ? 'copied' : 'copyCommand').tr(),
             onPressed: () async {
               await Clipboard.setData(const ClipboardData(text: _command));
               if (mounted) setState(() => _copied = true);
             },
-            child: Text((_copied ? 'copied' : 'copyCommand').tr()),
           ),
         ],
       ),
@@ -297,10 +291,10 @@ class _PairState extends State<_Pair> {
           error: _error != null,
         ),
       ),
-      CupertinoButton.filled(
+      AppButton(
         key: const ValueKey('assistant-connect'),
         onPressed: _busy ? null : _connect,
-        child: Text('assistantConnect'.tr()),
+        label: 'assistantConnect'.tr(),
       ),
     ],
   );
@@ -415,12 +409,8 @@ class _ComposerState extends State<_Composer> {
                 ),
               ),
             ),
-            CupertinoButton.filled(
+            AppButton(
               key: const ValueKey('assistant-ask'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xxl,
-                vertical: AppSpacing.md,
-              ),
               onPressed: _busy
                   ? null
                   : () {
@@ -428,7 +418,7 @@ class _ComposerState extends State<_Composer> {
                       if (question.isEmpty) return;
                       _start(AgentRunKind.ask, question: question);
                     },
-              child: Text('assistantAsk'.tr()),
+              label: 'assistantAsk'.tr(),
             ),
           ],
         ),
@@ -441,69 +431,41 @@ class _ComposerState extends State<_Composer> {
             ),
           ),
         const SizedBox(height: AppSpacing.lg),
-        Container(
-          decoration: AppCard.container(context),
-          child: Column(
-            children: [
-              _ActionRow(
-                key: const ValueKey('assistant-brief'),
-                icon: CupertinoIcons.sun_max,
-                label: 'assistantBriefNow'.tr(),
-                onTap: _busy ? null : () => _start(AgentRunKind.brief),
-              ),
-              _ActionRow(
-                key: const ValueKey('assistant-project'),
-                icon: CupertinoIcons.briefcase,
-                label: 'projectStatusSummary'.tr(),
-                onTap: _busy ? null : _pickProject,
-              ),
-              _ActionRow(
-                key: const ValueKey('assistant-schedules'),
-                icon: CupertinoIcons.clock,
-                label: 'assistantSchedules'.tr(),
-                onTap: () => Navigator.of(context).push(
-                  NoAnimationPageRoute(
-                    builder: (_) => const AssistantSchedulesScreen(),
-                  ),
-                ),
-              ),
-            ],
+        for (final (name, icon, label, onTap) in [
+          (
+            'brief',
+            CupertinoIcons.sun_max,
+            'assistantBriefNow',
+            _busy ? null : () => _start(AgentRunKind.brief),
           ),
-        ),
+          (
+            'project',
+            CupertinoIcons.briefcase,
+            'projectStatusSummary',
+            _busy ? null : _pickProject,
+          ),
+          (
+            'schedules',
+            CupertinoIcons.clock,
+            'assistantSchedules',
+            () => Navigator.of(context).push(
+              NoAnimationPageRoute(
+                builder: (_) => const AssistantSchedulesScreen(),
+              ),
+            ),
+          ),
+        ])
+          AppRow(
+            key: ValueKey('assistant-$name'),
+            leading: AppRowIcon(icon),
+            title: label.tr(),
+            trailing: const CupertinoListTileChevron(),
+            divider: name != 'schedules',
+            onTap: onTap,
+          ),
       ],
     );
   }
-}
-
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.lg,
-      vertical: AppSpacing.md,
-    ),
-    minimumSize: const Size(44, 48),
-    onPressed: onTap,
-    child: Row(
-      children: [
-        Icon(icon, size: 20, color: AppColors.secondaryLabel(context)),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(child: Text(label, style: AppText.body(context))),
-        const CupertinoListTileChevron(),
-      ],
-    ),
-  );
 }
 
 class _RunRow extends StatelessWidget {
@@ -536,36 +498,19 @@ class _RunRow extends StatelessWidget {
         else if (open > 0)
           'assistantOpenSuggestions'.tr(namedArgs: {'count': '$open'}),
       ],
-    ].join(' · ');
-    return CupertinoButton(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      minimumSize: const Size(44, 48),
-      onPressed: () => Navigator.of(context).push(
-        NoAnimationPageRoute(builder: (_) => AssistantRunScreen(id: run.id)),
+    ];
+    return AppRow(
+      title: title,
+      subtitle: Wrap(
+        spacing: AppSpacing.md,
+        children: [for (final text in details) Text(text)],
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body(context),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(details, style: AppText.caption(context)),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          if (run.isFinished)
-            const CupertinoListTileChevron()
-          else
-            const CupertinoActivityIndicator(radius: 8),
-        ],
+      trailing: run.isFinished
+          ? const CupertinoListTileChevron()
+          : const CupertinoActivityIndicator(radius: 8),
+      divider: false,
+      onTap: () => Navigator.of(context).push(
+        NoAnimationPageRoute(builder: (_) => AssistantRunScreen(id: run.id)),
       ),
     );
   }

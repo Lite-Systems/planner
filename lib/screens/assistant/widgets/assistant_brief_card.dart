@@ -27,65 +27,62 @@ class AssistantBriefCard extends StatelessWidget {
     final hidden = context.select<SettingsProvider, bool>((s) => s.hideAmounts);
     return Padding(
       padding: padding,
-      child: Semantics(
-        button: true,
-        child: AppClickable(
-          key: const ValueKey('assistant-brief-card'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).push(
-            NoAnimationPageRoute(
-              builder: (_) => AssistantRunScreen(id: brief.id),
-            ),
+      child: CupertinoButton(
+        key: const ValueKey('assistant-brief-card'),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        color: AppColors.cardBackground(context),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        onPressed: () => Navigator.of(context).push(
+          NoAnimationPageRoute(
+            builder: (_) => AssistantRunScreen(id: brief.id),
           ),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: AppCard.container(context, radius: AppRadius.lg),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    spacing: AppSpacing.sm,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            CupertinoIcons.sparkles,
-                            size: 16,
-                            color: AppColors.secondaryLabel(context),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            'morningBrief'.tr(),
-                            style: AppText.caption(context),
-                          ),
-                        ],
+                      Icon(
+                        CupertinoIcons.sparkles,
+                        size: 16,
+                        color: AppColors.secondaryLabel(context),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        hidden || brief.title.isEmpty
-                            ? 'assistantResultReady'.tr()
-                            : brief.title,
-                        style: AppText.cardTitle(context),
-                      ),
-                      if (!hidden) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          agentPlainText(brief.summary),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.bodySecondary(
-                            context,
-                          ).copyWith(height: 1.45),
+                      Flexible(
+                        child: Text(
+                          'morningBrief'.tr(),
+                          style: AppText.bodySecondary(context),
                         ),
-                      ],
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                const CupertinoListTileChevron(),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    hidden || brief.title.isEmpty
+                        ? 'assistantResultReady'.tr()
+                        : brief.title,
+                    style: AppText.cardTitle(context),
+                  ),
+                  if (!hidden) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      agentPlainText(brief.summary),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySecondary(
+                        context,
+                      ).copyWith(height: 1.45),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: AppSpacing.md),
+            const CupertinoListTileChevron(),
+          ],
         ),
       ),
     );

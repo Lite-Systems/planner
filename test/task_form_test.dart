@@ -179,7 +179,8 @@ void main() {
     );
     expect(find.byType(TaskFormFold), findsWidgets);
     expect(find.textContaining('250'), findsWidgets);
-    expect(find.text('taskFoldCostTime'.tr()), findsOneWidget);
+    expect(find.text('recordedTime'.tr()), findsOneWidget);
+    expect(find.text('3 ${'hours'.tr()}'), findsOneWidget);
     expect(find.text('isPaid'.tr()), findsWidgets);
   });
 

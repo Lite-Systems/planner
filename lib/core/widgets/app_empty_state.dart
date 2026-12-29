@@ -33,14 +33,15 @@ class AppEmptyState extends StatelessWidget {
       width: compact ? 40 : 56,
       height: compact ? 40 : 56,
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(compact ? 13 : 17),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+        color: AppColors.selected(context),
+        borderRadius: BorderRadius.circular(
+          compact ? AppRadius.md : AppRadius.lg,
+        ),
       ),
       child: Icon(
         icon,
         size: compact ? 19 : 26,
-        color: AppColors.primary.withValues(alpha: 0.85),
+        color: AppColors.primaryText(context),
       ),
     );
 
@@ -90,16 +91,15 @@ class AppEmptyState extends StatelessWidget {
                   horizontal: AppSpacing.lg,
                   vertical: AppSpacing.sm + 2,
                 ),
-                color: AppColors.primary.withValues(alpha: 0.12),
+                color: AppColors.selected(context),
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                minimumSize: const Size(44, 40),
+                minimumSize: const Size(44, 44),
                 onPressed: onCta,
                 child: Text(
                   ctaLabel!,
-                  style: AppText.caption(context).copyWith(
+                  style: AppText.body(context).copyWith(
                     color: AppColors.primaryText(context),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),

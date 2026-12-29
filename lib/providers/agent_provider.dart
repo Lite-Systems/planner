@@ -670,10 +670,20 @@ class AgentProvider extends ChangeNotifier {
     currency: settings.currency,
   );
 
+  /// The project that has the task of [suggestion]. The task form can save it
+  /// under another project than the suggested one.
+  String? _projectOf(AgentSuggestion suggestion) =>
+      [
+            suggestion.projectId!,
+            for (final project in projects.projects) project.id,
+          ]
+          .where(
+            (id) => projects.getTasks(id).any((t) => t.id == suggestion.id),
+          )
+          .firstOrNull;
+
   bool _exists(AgentSuggestion suggestion) => suggestion.isTask
-      ? projects
-            .getTasks(suggestion.projectId!)
-            .any((task) => task.id == suggestion.id)
+      ? _projectOf(suggestion) != null
       : notes.notes.any((note) => note.id == suggestion.id);
 
   /// Records a task that was saved through the task form, if it was.
@@ -686,7 +696,7 @@ class AgentProvider extends ChangeNotifier {
   Future<void> undoSuggestion(AgentRun run, AgentSuggestion suggestion) async {
     if (_exists(suggestion)) {
       suggestion.isTask
-          ? await projects.deleteTask(suggestion.id, suggestion.projectId!)
+          ? await projects.deleteTask(suggestion.id, _projectOf(suggestion)!)
           : await notes.delete(suggestion.id);
     }
     await markSuggestion(run.id, suggestion.id, SuggestionState.open);

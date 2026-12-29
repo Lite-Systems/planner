@@ -3,7 +3,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/database_backup_service.dart';
-import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/no_animation_route.dart';
 import '../../../core/widgets/app_list_section.dart';
 import '../../../core/widgets/restart_widget.dart';
@@ -11,47 +10,30 @@ import '../../../providers/account_provider.dart';
 import '../../account/account_screen.dart';
 import 'settings_actions.dart';
 import 'settings_dialogs.dart';
-import 'settings_section_header.dart';
 
 class SettingsBackupSection extends StatelessWidget {
   const SettingsBackupSection({super.key});
 
   @override
   Widget build(BuildContext context) => AppListSection(
-    header: settingsSectionHeader(context, 'databaseBackup'),
-    margin: const EdgeInsets.all(8),
+    title: 'databaseBackup'.tr(),
     children: [
-      CupertinoListTile(
-        leading: Icon(
-          CupertinoIcons.cloud_upload,
-          color: AppColors.secondaryLabel(context),
-          size: 22,
-        ),
-        title: Text('exportDatabase'.tr()),
-        subtitle: Text('exportDatabaseSubtitle'.tr()),
-        trailing: const CupertinoListTileChevron(),
+      AppOptionRow(
+        title: 'exportDatabase'.tr(),
+        subtitle: 'exportDatabaseSubtitle'.tr(),
+        icon: CupertinoIcons.cloud_upload,
         onTap: () => _export(context),
       ),
-      CupertinoListTile(
-        leading: Icon(
-          CupertinoIcons.tray_arrow_down,
-          color: AppColors.secondaryLabel(context),
-          size: 22,
-        ),
-        title: Text('saveBackup'.tr()),
-        subtitle: Text('saveBackupSubtitle'.tr()),
-        trailing: const CupertinoListTileChevron(),
+      AppOptionRow(
+        title: 'saveBackup'.tr(),
+        subtitle: 'saveBackupSubtitle'.tr(),
+        icon: CupertinoIcons.tray_arrow_down,
         onTap: () => _save(context),
       ),
-      CupertinoListTile(
-        leading: Icon(
-          CupertinoIcons.cloud_download,
-          color: AppColors.secondaryLabel(context),
-          size: 22,
-        ),
-        title: Text('importDatabase'.tr()),
-        subtitle: Text('importDatabaseSubtitle'.tr()),
-        trailing: const CupertinoListTileChevron(),
+      AppOptionRow(
+        title: 'importDatabase'.tr(),
+        subtitle: 'importDatabaseSubtitle'.tr(),
+        icon: CupertinoIcons.cloud_download,
         onTap: () => _import(context),
       ),
     ],
@@ -133,9 +115,9 @@ class SettingsBackupSection extends StatelessWidget {
           if (accountAfter == null) {
             RestartWidget.restartApp(context);
           } else if (accountAfter.conflicts.isNotEmpty) {
-            Navigator.of(context).push(
-              NoAnimationPageRoute(builder: (_) => const AccountScreen()),
-            );
+            Navigator.of(
+              context,
+            ).push(NoAnimationPageRoute(builder: (_) => const AccountScreen()));
           }
         },
       );

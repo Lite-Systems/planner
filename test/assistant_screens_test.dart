@@ -33,6 +33,7 @@ import 'package:planner/screens/assistant/assistant_schedules_screen.dart';
 import 'package:planner/screens/assistant/assistant_screen.dart';
 import 'package:planner/screens/assistant/assistant_settings_screen.dart';
 import 'package:planner/screens/home/home_screen.dart';
+import 'package:planner/screens/more/more_screen.dart';
 import 'package:planner/screens/projects/widgets/project_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,9 +56,10 @@ void main() {
     if (_captureDirectory.isEmpty) return;
     Future<ByteData> file(String path) async =>
         ByteData.sublistView(await File(path).readAsBytes());
-    await (FontLoader('Almarai')
-          ..addFont(file('assets/fonts/Almarai-Regular.ttf'))
-          ..addFont(file('assets/fonts/Almarai-Bold.ttf')))
+    await (FontLoader('IBM Plex Sans Arabic')
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-Medium.ttf'))
+          ..addFont(file('assets/fonts/IBMPlexSansArabic-SemiBold.ttf')))
         .load();
     await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
@@ -188,6 +190,48 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('More shows the assistant beside its menu', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pump(tester, const MoreScreen(), 1280, 'en', false, ready: true);
+    await _tap(tester, 'more-assistant');
+    expect(_key('assistant-question'), findsOneWidget);
+    expect(_key('more-wallets'), findsOneWidget);
+    expect(_key('app-privacy'), findsOneWidget);
+    await _capture(tester, 'more-1280-en-light');
+    await _tap(tester, 'assistant-settings');
+    expect(_key('more-wallets'), findsNothing);
+    await _tap(tester, 'nav-back');
+    expect(_key('assistant-question'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+  });
+
+  testWidgets('pages fit 320 with large text', (tester) async {
+    for (final (name, page) in [
+      ('intro', const AssistantScreen()),
+      ('assistant', const AssistantScreen()),
+      ('result', const AssistantRunScreen(id: 'project')),
+      ('failed', const AssistantRunScreen(id: 'failed')),
+      ('schedules', const AssistantSchedulesScreen()),
+      ('settings', const AssistantSettingsScreen()),
+      ('today', const HomeScreen()),
+    ]) {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await _pump(
+        tester,
+        page,
+        320,
+        'en',
+        false,
+        ready: name != 'intro',
+        scale: 1.6,
+      );
+      expect(tester.takeException(), isNull, reason: name);
+      await _capture(tester, 'large-$name');
+      await _close(tester);
+    }
+  });
+
   for (final width in [390.0, 768.0, 1280.0]) {
     for (final (language, dark) in [('en', false), ('ar', true)]) {
       final name = '${width.toInt()}-$language-${dark ? 'dark' : 'light'}';
@@ -283,6 +327,7 @@ Future<void> _pump(
   bool dark, {
   bool ready = false,
   bool hideAmounts = false,
+  double scale = 1,
 }) async {
   final arabic = language == 'ar';
   SharedPreferences.setMockInitialValues({
@@ -358,7 +403,11 @@ Future<void> _pump(
             scrollBehavior: const AppScrollBehavior(),
             builder: (context, child) => RepaintBoundary(
               key: _captureKey,
-              child: AppLayoutHost(child: child!),
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: scale,
+                maxScaleFactor: scale,
+                child: AppLayoutHost(child: child!),
+              ),
             ),
             home: page,
           ),

@@ -8,12 +8,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/database_helper.dart';
 import '../../core/sync/firebase_auth_service.dart';
-import '../../core/utils/app_layout.dart';
 import '../../core/utils/no_animation_route.dart';
 import '../../core/widgets/app_list_section.dart';
-import '../../core/widgets/app_navigation_bar.dart';
+import '../../core/widgets/app_form.dart';
+import '../../core/widgets/app_ui.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../more/more_page.dart';
+import '../../core/widgets/app_alert.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -26,15 +28,15 @@ class AccountScreen extends StatelessWidget {
   }) async =>
       await showCupertinoDialog<bool>(
         context: context,
-        builder: (context) => CupertinoAlertDialog(
+        builder: (context) => AppAlert(
           title: Text(title.tr()),
           content: Text(message.tr()),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               onPressed: () => Navigator.pop(context, false),
               child: Text('cancel'.tr()),
             ),
-            CupertinoDialogAction(
+            AppAlertAction(
               isDestructiveAction: destructive,
               onPressed: () => Navigator.pop(context, true),
               child: Text('confirm'.tr()),
@@ -53,208 +55,180 @@ class AccountScreen extends StatelessWidget {
     final groups = account.conflicts
         .map((c) => c['group_key']! as String)
         .toSet();
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(middle: Text('accountSync'.tr())),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const Icon(CupertinoIcons.person_crop_circle, size: 58),
-              const SizedBox(height: 12),
-              Text(
-                'accountSync'.tr(),
-                textAlign: TextAlign.center,
-                style: AppText.heading(context),
-              ),
-              if (account.user?.email != null)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(account.user!.email, textAlign: TextAlign.center),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'accountDescription'.tr(),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  'accountFilesLocal'.tr(),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              if (!account.configured) ...[
-                _Message(
-                  FirebaseAuthService.instance.initializationError ??
-                      'accountUnavailable',
-                ),
-                const SizedBox(height: 12),
-                Text('accountGuestInfo'.tr(), textAlign: TextAlign.center),
-              ] else if (account.user == null) ...[
-                if (account.workingLocally) _Message('accountWorkingLocally'),
-                const _EmailAccountForm(),
-                const SizedBox(height: 12),
-                Text('accountGuestInfo'.tr(), textAlign: TextAlign.center),
-              ] else ...[
-                AppListSection(
-                  children: [
-                    CupertinoListTile(
-                      title: Text('syncStatus'.tr()),
-                      trailing: sync?.busy == true
-                          ? const CupertinoActivityIndicator()
-                          : Text(
-                              sync?.errorKey != null
-                                  ? 'syncWaiting'.tr()
-                                  : groups.isNotEmpty
-                                  ? 'syncNeedsReview'.tr()
-                                  : (sync?.pendingCount ?? 0) > 0
-                                  ? 'syncPending'.tr()
-                                  : 'syncUpToDate'.tr(),
-                            ),
-                    ),
-                    CupertinoListTile(
-                      title: Text('syncPendingChanges'.tr()),
-                      trailing: Text('${sync?.pendingCount ?? 0}'),
-                    ),
-                    CupertinoListTile(
-                      title: Text('syncLast'.tr()),
-                      trailing: Text(
-                        sync?.lastSynced == null
-                            ? 'syncNever'.tr()
-                            : DateFormat.yMd(
-                                context.locale.languageCode,
-                              ).add_Hm().format(sync!.lastSynced!),
-                      ),
-                    ),
-                    CupertinoListTile(
-                      title: Text('syncNow'.tr()),
-                      leading: const Icon(CupertinoIcons.arrow_2_circlepath),
-                      onTap: disabled ? null : () => sync?.syncNow(),
-                    ),
-                  ],
-                ),
-                if (sync?.errorKey != null) _Message(sync!.errorKey!),
-                if (account.importAvailable)
-                  AppListSection(
-                    children: [
-                      CupertinoListTile(
-                        title: Text('accountImport'.tr()),
-                        subtitle: Text('accountImportMessage'.tr()),
-                        onTap: disabled
-                            ? null
-                            : () async {
-                                if (await confirm(
-                                  context,
-                                  'accountImportTitle',
-                                  'accountImportMessage',
-                                )) {
-                                  await account.decideImport(
-                                    import: true,
-                                    guestPreferences:
-                                        await SettingsProvider.guestPreferences(),
-                                  );
-                                }
-                              },
-                      ),
-                    ],
+    return MorePage(
+      title: 'accountSync'.tr(),
+      children: [
+        if (account.user?.email case final email?) ...[
+          AppRow(
+            leading: const AppRowIcon(CupertinoIcons.person),
+            title: email,
+            titleStyle: AppText.cardTitle(context),
+            divider: false,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ] else ...[
+          Text('accountDescription'.tr(), style: AppText.body(context)),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        if (!account.configured)
+          _Notice([
+            (FirebaseAuthService.instance.initializationError ??
+                    'accountUnavailable')
+                .tr(),
+            'accountGuestInfo'.tr(),
+          ])
+        else if (account.user == null) ...[
+          if (account.workingLocally) ...[
+            _Notice(['accountWorkingLocally'.tr()]),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          const _EmailAccountForm(),
+          const SizedBox(height: AppSpacing.lg),
+          Text('accountGuestInfo'.tr(), style: AppText.bodySecondary(context)),
+        ] else ...[
+          AppListSection(
+            title: 'syncStatus'.tr(),
+            trailing: sync?.busy == true
+                ? const CupertinoActivityIndicator()
+                : Text(
+                    (sync?.errorKey != null
+                            ? 'syncWaiting'
+                            : groups.isNotEmpty
+                            ? 'syncNeedsReview'
+                            : (sync?.pendingCount ?? 0) > 0
+                            ? 'syncPending'
+                            : 'syncUpToDate')
+                        .tr(),
+                    style: AppText.body(context),
                   ),
-                AppListSection(
-                  children: [
-                    CupertinoListTile(
-                      title: Text('accountSignOut'.tr()),
-                      subtitle: Text('accountSignOutSubtitle'.tr()),
-                      onTap: disabled
-                          ? null
-                          : () async {
-                              if (await confirm(
-                                context,
-                                'accountSignOut',
-                                'accountSignOutMessage',
-                              )) {
-                                await account.signOut();
-                              }
-                            },
-                    ),
-                    CupertinoListTile(
-                      title: Text('accountClearCache'.tr()),
-                      subtitle: Text('accountClearCacheSubtitle'.tr()),
-                      onTap: disabled
-                          ? null
-                          : () async {
-                              if (await confirm(
-                                context,
-                                'accountClearCache',
-                                'accountClearCacheMessage',
-                              )) {
-                                await account.clearDeviceCache();
-                              }
-                            },
-                    ),
-                    CupertinoListTile(
-                      title: Text(
-                        'accountDelete'.tr(),
-                        style: const TextStyle(
-                          color: CupertinoColors.systemRed,
-                        ),
-                      ),
-                      onTap: disabled
-                          ? null
-                          : () async {
-                              if (await confirm(
-                                context,
-                                'accountDelete',
-                                'accountDeleteMessage',
-                                destructive: true,
-                              )) {
-                                {
-                                  if (!context.mounted) return;
-                                  final password = await _passwordForDeletion(
-                                    context,
-                                  );
-                                  if (password != null && password.isNotEmpty) {
-                                    await account.deleteAccount(password);
-                                  }
-                                }
-                              }
-                            },
-                    ),
-                  ],
+            children: [
+              AppOptionRow(
+                title: 'syncPendingChanges'.tr(),
+                value: '${sync?.pendingCount ?? 0}',
+              ),
+              AppOptionRow(
+                title: 'syncLast'.tr(),
+                value: sync?.lastSynced == null
+                    ? 'syncNever'.tr()
+                    : DateFormat.yMd(
+                        context.locale.languageCode,
+                      ).add_Hm().format(sync!.lastSynced!),
+              ),
+              AppOptionRow(
+                title: 'syncNow'.tr(),
+                icon: CupertinoIcons.arrow_2_circlepath,
+                chevron: false,
+                onTap: disabled ? null : () => sync?.syncNow(),
+              ),
+              if (sync?.errorKey case final key?) _Message(key),
+            ],
+          ),
+          if (account.importAvailable)
+            AppListSection(
+              children: [
+                AppOptionRow(
+                  title: 'accountImport'.tr(),
+                  subtitle: 'accountImportMessage'.tr(),
+                  onTap: disabled ? null : () => _import(context, account),
                 ),
               ],
-              if (groups.isNotEmpty)
-                AppListSection(
-                  header: Text('syncConflicts'.tr()),
-                  children: [
-                    for (final group in groups)
-                      CupertinoListTile(
-                        title: Text('syncReviewChanges'.tr()),
-                        subtitle: Text(_groupTitle(group, account.conflicts)),
-                        trailing: const CupertinoListTileChevron(),
-                        onTap: disabled
-                            ? null
-                            : () => Navigator.of(context).push(
-                                NoAnimationPageRoute(
-                                  builder: (_) => _ConflictScreen(group: group),
-                                ),
-                              ),
-                      ),
-                  ],
-                ),
-              if (account.errorKey != null) _Message(account.errorKey!),
-              if (account.working)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: CupertinoActivityIndicator(),
+            ),
+          AppListSection(
+            children: [
+              AppOptionRow(
+                title: 'accountSignOut'.tr(),
+                subtitle: 'accountSignOutSubtitle'.tr(),
+                onTap: disabled
+                    ? null
+                    : () async {
+                        if (await confirm(
+                          context,
+                          'accountSignOut',
+                          'accountSignOutMessage',
+                        )) {
+                          await account.signOut();
+                        }
+                      },
+              ),
+              AppOptionRow(
+                title: 'accountClearCache'.tr(),
+                subtitle: 'accountClearCacheSubtitle'.tr(),
+                onTap: disabled
+                    ? null
+                    : () async {
+                        if (await confirm(
+                          context,
+                          'accountClearCache',
+                          'accountClearCacheMessage',
+                        )) {
+                          await account.clearDeviceCache();
+                        }
+                      },
+              ),
+              AppOptionRow(
+                title: 'accountDelete'.tr(),
+                danger: true,
+                onTap: disabled ? null : () => _delete(context, account),
+              ),
+            ],
+          ),
+        ],
+        if (groups.isNotEmpty)
+          AppListSection(
+            title: 'syncConflicts'.tr(),
+            children: [
+              for (final group in groups)
+                AppOptionRow(
+                  title: 'syncReviewChanges'.tr(),
+                  subtitle: _groupTitle(group, account.conflicts),
+                  onTap: disabled
+                      ? null
+                      : () => Navigator.of(context).push(
+                          NoAnimationPageRoute(
+                            builder: (_) => _ConflictScreen(group: group),
+                          ),
+                        ),
                 ),
             ],
           ),
-          maxWidth: 700,
-        ),
-      ),
+        if (account.errorKey case final key?) _Message(key),
+        if (account.working)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: CupertinoActivityIndicator(),
+          ),
+        if (account.configured) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text('accountFilesLocal'.tr(), style: AppText.bodySecondary(context)),
+        ],
+      ],
     );
+  }
+
+  Future<void> _import(BuildContext context, AccountProvider account) async {
+    if (!await confirm(context, 'accountImportTitle', 'accountImportMessage')) {
+      return;
+    }
+    await account.decideImport(
+      import: true,
+      guestPreferences: await SettingsProvider.guestPreferences(),
+    );
+  }
+
+  Future<void> _delete(BuildContext context, AccountProvider account) async {
+    if (!await confirm(
+          context,
+          'accountDelete',
+          'accountDeleteMessage',
+          destructive: true,
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    final password = await _passwordForDeletion(context);
+    if (password != null && password.isNotEmpty) {
+      await account.deleteAccount(password);
+    }
   }
 
   Future<String?> _passwordForDeletion(BuildContext context) async {
@@ -262,22 +236,23 @@ class AccountScreen extends StatelessWidget {
     try {
       return await showCupertinoDialog<String>(
         context: context,
-        builder: (context) => CupertinoAlertDialog(
+        builder: (context) => AppAlert(
           title: Text('accountConfirmPassword'.tr()),
           content: Padding(
             padding: const EdgeInsets.only(top: 12),
             child: CupertinoTextField(
               controller: controller,
               obscureText: true,
+              placeholderStyle: AppText.placeholder(context),
               placeholder: 'accountPassword'.tr(),
             ),
           ),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               onPressed: () => Navigator.pop(context),
               child: Text('cancel'.tr()),
             ),
-            CupertinoDialogAction(
+            AppAlertAction(
               isDestructiveAction: true,
               onPressed: () => Navigator.pop(context, controller.text),
               child: Text('accountDelete'.tr()),
@@ -302,18 +277,38 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
+/// Why something did not work, or what happened.
 class _Message extends StatelessWidget {
   const _Message(this.keyName);
+
   final String keyName;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(16),
-    child: Text(
-      keyName.tr(),
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: CupertinoColors.secondaryLabel.resolveFrom(context),
-      ),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Text(keyName.tr(), style: AppText.bodySecondary(context)),
+    ),
+  );
+}
+
+/// What to know before signing in, set apart from the page.
+class _Notice extends StatelessWidget {
+  const _Notice(this.lines);
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpacing.lg),
+    decoration: AppCard.container(context, radius: AppRadius.lg),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        for (final line in lines) Text(line, style: AppText.body(context)),
+      ],
     ),
   );
 }
@@ -367,129 +362,93 @@ class _ConflictScreenState extends State<_ConflictScreen> {
   Widget build(BuildContext context) {
     final account = context.watch<AccountProvider>();
     final sync = account.sync;
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(middle: Text('syncReviewChanges'.tr())),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          FutureBuilder(
-            future: _details,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(
+    return FutureBuilder(
+      future: _details,
+      builder: (context, snapshot) {
+        final items = snapshot.data;
+        final backup =
+            items?.any((item) => item.remote['source'] == 'backup') ?? false;
+        final busy = account.working || account.switching || sync?.busy == true;
+        return MorePage(
+          title: 'syncReviewChanges'.tr(),
+          child: snapshot.hasError
+              ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('syncRetryError'.tr()),
-                      CupertinoButton(
+                      Text('syncRetryError'.tr(), style: AppText.body(context)),
+                      AppTextButton(
+                        label: 'syncNow'.tr(),
                         onPressed: () => setState(() => _details = _load()),
-                        child: Text('syncNow'.tr()),
                       ),
                     ],
                   ),
-                );
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CupertinoActivityIndicator());
-              }
-              return ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  Text(
-                    (snapshot.data!.any((i) => i.remote['source'] == 'backup')
-                            ? 'backupConflictExplanation'
-                            : 'syncConflictExplanation')
+                )
+              : items == null
+              ? const Center(child: CupertinoActivityIndicator())
+              : null,
+          children: [
+            Text(
+              (backup ? 'backupConflictExplanation' : 'syncConflictExplanation')
+                  .tr(),
+              style: AppText.body(context),
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+            for (final item in items ?? const []) ...[
+              _Version(title: 'syncThisDevice', data: item.local),
+              const SizedBox(height: AppSpacing.md),
+              _Version(
+                title: item.remote['source'] == 'backup'
+                    ? 'backupVersion'
+                    : 'syncCloudVersion',
+                data: item.remote['deleted'] == true
+                    ? null
+                    : Map<String, dynamic>.from(item.remote['payload'] as Map),
+              ),
+              const SizedBox(height: AppSpacing.xxl),
+            ],
+            for (final keepLocal in [true, false])
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: CupertinoButton.filled(
+                  color: AppColors.primary(context),
+                  foregroundColor: AppColors.onPrimary(context),
+                  onPressed: busy ? null : () => _resolve(keepLocal: keepLocal),
+                  child: Text(
+                    (keepLocal
+                            ? 'syncKeepDevice'
+                            : backup
+                            ? 'backupUseVersion'
+                            : 'syncKeepCloud')
                         .tr(),
                   ),
-                  const SizedBox(height: 16),
-                  for (final item in snapshot.data!)
-                    AppListSection(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'syncThisDevice'.tr(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              _Version(data: item.local),
-                              const SizedBox(height: 16),
-                              Text(
-                                (item.remote['source'] == 'backup'
-                                        ? 'backupVersion'
-                                        : 'syncCloudVersion')
-                                    .tr(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              _Version(
-                                data: item.remote['deleted'] == true
-                                    ? null
-                                    : Map<String, dynamic>.from(
-                                        item.remote['payload'] as Map,
-                                      ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  for (final keepLocal in [true, false])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: CupertinoButton.filled(
-                        color: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
-                        onPressed:
-                            account.working ||
-                                account.switching ||
-                                sync?.busy == true
-                            ? null
-                            : () async {
-                                await account.resolveConflict(
-                                  widget.group,
-                                  keepLocal: keepLocal,
-                                );
-                                if (context.mounted &&
-                                    account.errorKey == null &&
-                                    !account.conflicts.any(
-                                      (c) => c['group_key'] == widget.group,
-                                    )) {
-                                  Navigator.pop(context);
-                                }
-                              },
-                        child: Text(
-                          (keepLocal
-                                  ? 'syncKeepDevice'
-                                  : snapshot.data!.any(
-                                      (i) => i.remote['source'] == 'backup',
-                                    )
-                                  ? 'backupUseVersion'
-                                  : 'syncKeepCloud')
-                              .tr(),
-                        ),
-                      ),
-                    ),
-                  if (sync?.busy == true) const CupertinoActivityIndicator(),
-                  if (sync?.errorKey != null) _Message(sync!.errorKey!),
-                  if (account.errorKey != null) _Message(account.errorKey!),
-                ],
-              );
-            },
-          ),
-          maxWidth: 800,
-        ),
-      ),
+                ),
+              ),
+            if (sync?.busy == true) const CupertinoActivityIndicator(),
+            if (sync?.errorKey case final key?) _Message(key),
+            if (account.errorKey case final key?) _Message(key),
+          ],
+        );
+      },
     );
+  }
+
+  Future<void> _resolve({required bool keepLocal}) async {
+    final account = context.read<AccountProvider>();
+    await account.resolveConflict(widget.group, keepLocal: keepLocal);
+    if (mounted &&
+        account.errorKey == null &&
+        !account.conflicts.any((c) => c['group_key'] == widget.group)) {
+      Navigator.pop(context);
+    }
   }
 }
 
 class _Version extends StatelessWidget {
-  const _Version({required this.data});
+  const _Version({required this.title, required this.data});
+
+  /// A translation key.
+  final String title;
   final Map<String, dynamic>? data;
   static const fields = [
     'name',
@@ -516,35 +475,44 @@ class _Version extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) {
-    if (data == null) return Text('syncDeleted'.tr());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final key in fields)
-          if (data![key] != null && data![key].toString().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                '${'syncField_$key'.tr()}: ${_value(key, data![key])}',
-              ),
-            ),
-        if (data!['attachments'] != null)
-          Text(
-            'syncAttachmentCount'.tr(
-              namedArgs: {
-                'count':
-                    '${(jsonDecode(data!['attachments'] as String) as List).length}',
-              },
-            ),
-          ),
-        if (data!['subTasks'] != null)
-          for (final sub in (jsonDecode(data!['subTasks'] as String) as List))
-            Text(
-              '${sub['isDone'] == true ? '✓' : '○'} ${sub['text'] ?? sub['title'] ?? sub['name'] ?? ''}',
-            ),
-      ],
+    return DefaultTextStyle(
+      style: AppText.body(context),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: AppCard.container(context, radius: AppRadius.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title.tr(), style: AppText.cardTitle(context)),
+            if (data == null) Text('syncDeleted'.tr()) else ..._fields(data!),
+          ],
+        ),
+      ),
     );
   }
+
+  List<Widget> _fields(Map<String, dynamic> data) => [
+    for (final key in fields)
+      if (data[key] != null && data[key].toString().isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text('${'syncField_$key'.tr()}: ${_value(key, data[key])}'),
+        ),
+    if (data['attachments'] != null)
+      Text(
+        'syncAttachmentCount'.tr(
+          namedArgs: {
+            'count':
+                '${(jsonDecode(data['attachments'] as String) as List).length}',
+          },
+        ),
+      ),
+    if (data['subTasks'] != null)
+      for (final sub in (jsonDecode(data['subTasks'] as String) as List))
+        Text(
+          '${sub['isDone'] == true ? '✓' : '○'} ${sub['text'] ?? sub['title'] ?? sub['name'] ?? ''}',
+        ),
+  ];
 
   String _value(String key, dynamic value) {
     if (key == 'isPaid') return (value == 1 ? 'paid' : 'unpaid').tr();
@@ -591,85 +559,89 @@ class _EmailAccountFormState extends State<_EmailAccountForm> {
   @override
   Widget build(BuildContext context) {
     final account = context.watch<AccountProvider>();
+    final enabled = !account.working;
     return AutofillGroup(
-      child: Column(
-        children: [
-          CupertinoSlidingSegmentedControl<bool>(
-            groupValue: _register,
-            children: {
-              false: Text('accountSignIn'.tr()),
-              true: Text('accountRegister'.tr()),
-            },
-            onValueChanged: (value) {
-              if (account.working) return;
-              setState(() {
-                _register = value ?? false;
-                _message = null;
-              });
-            },
-          ),
-          const SizedBox(height: 20),
-          CupertinoTextField(
-            controller: _email,
-            enabled: !account.working,
-            placeholder: 'accountEmail'.tr(),
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            autocorrect: false,
-            textInputAction: TextInputAction.next,
-            padding: const EdgeInsets.all(14),
-          ),
-          const SizedBox(height: 12),
-          CupertinoTextField(
-            controller: _password,
-            enabled: !account.working,
-            placeholder: 'accountPassword'.tr(),
-            obscureText: true,
-            autofillHints: [
-              _register ? AutofillHints.newPassword : AutofillHints.password,
-            ],
-            onSubmitted: (_) {
-              if (!_register) _submit();
-            },
-            padding: const EdgeInsets.all(14),
-          ),
-          if (_register) ...[
-            const SizedBox(height: 12),
-            CupertinoTextField(
-              controller: _confirmation,
-              enabled: !account.working,
-              placeholder: 'accountConfirmPassword'.tr(),
-              obscureText: true,
-              onSubmitted: (_) => _submit(),
-              padding: const EdgeInsets.all(14),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: AppCard.container(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSegmented<bool>(
+              groupValue: _register,
+              children: {
+                for (final register in [false, true])
+                  register: AppSegmentLabel(
+                    (register ? 'accountRegister' : 'accountSignIn').tr(),
+                    selected: _register == register,
+                  ),
+              },
+              onValueChanged: (value) {
+                if (!enabled) return;
+                setState(() {
+                  _register = value;
+                  _message = null;
+                });
+              },
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _Field(
+              label: 'accountEmail'.tr(),
+              controller: _email,
+              enabled: enabled,
+              keyboardType: TextInputType.emailAddress,
+              autofillHint: AutofillHints.email,
+              textInputAction: TextInputAction.next,
+            ),
+            _Field(
+              label: 'accountPassword'.tr(),
+              controller: _password,
+              enabled: enabled,
+              secret: true,
+              autofillHint: _register
+                  ? AutofillHints.newPassword
+                  : AutofillHints.password,
+              onSubmitted: _register ? null : _submit,
+            ),
+            if (_register)
+              _Field(
+                label: 'accountConfirmPassword'.tr(),
+                controller: _confirmation,
+                enabled: enabled,
+                secret: true,
+                onSubmitted: _submit,
+              ),
+            if (_message != null) _Message(_message!),
+            CupertinoButton.filled(
+              color: AppColors.primary(context),
+              foregroundColor: AppColors.onPrimary(context),
+              onPressed: enabled ? _submit : null,
+              child: Text(
+                (_register ? 'accountRegister' : 'accountSignIn').tr(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: AppTextButton(
+                label: 'accountForgotPassword'.tr(),
+                onPressed: enabled ? () => _reset(account) : null,
+              ),
             ),
           ],
-          const SizedBox(height: 20),
-          CupertinoButton.filled(
-            color: AppColors.primary,
-            foregroundColor: AppColors.onPrimary,
-            onPressed: account.working ? null : _submit,
-            child: Text((_register ? 'accountRegister' : 'accountSignIn').tr()),
-          ),
-          CupertinoButton(
-            onPressed: account.working
-                ? null
-                : () async {
-                    if (!_email.text.contains('@')) {
-                      setState(() => _message = 'accountInvalidEmail');
-                      return;
-                    }
-                    final sent = await account.resetPassword(_email.text);
-                    if (mounted && sent) {
-                      setState(() => _message = 'accountPasswordResetSent');
-                    }
-                  },
-            child: Text('accountForgotPassword'.tr()),
-          ),
-          if (_message != null) _Message(_message!),
-        ],
+        ),
       ),
     );
+  }
+
+  Future<void> _reset(AccountProvider account) async {
+    if (!_email.text.contains('@')) {
+      setState(() => _message = 'accountInvalidEmail');
+      return;
+    }
+    final sent = await account.resetPassword(_email.text);
+    if (mounted && sent) {
+      setState(() => _message = 'accountPasswordResetSent');
+    }
   }
 
   @override
@@ -679,4 +651,53 @@ class _EmailAccountFormState extends State<_EmailAccountForm> {
     _confirmation.dispose();
     super.dispose();
   }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.label,
+    required this.controller,
+    required this.enabled,
+    this.secret = false,
+    this.keyboardType,
+    this.autofillHint,
+    this.textInputAction,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool enabled;
+  final bool secret;
+  final TextInputType? keyboardType;
+  final String? autofillHint;
+  final TextInputAction? textInputAction;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => AppField(
+    label: label,
+    child: AppFocusRing(
+      child: Semantics(
+        label: label,
+        child: CupertinoTextField(
+          controller: controller,
+          enabled: enabled,
+          obscureText: secret,
+          keyboardType: keyboardType,
+          autofillHints: [?autofillHint],
+          autocorrect: false,
+          textInputAction: textInputAction,
+          onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+          style: AppText.body(context),
+          padding: const EdgeInsets.all(14),
+          decoration: AppCard.container(
+            context,
+            radius: AppRadius.md,
+            color: AppColors.backgroundColor(context),
+          ),
+        ),
+      ),
+    ),
+  );
 }

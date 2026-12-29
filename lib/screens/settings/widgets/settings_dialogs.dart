@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/utils/app_tokens.dart';
+import '../../../core/widgets/app_alert.dart';
 
 /// Success or error notice used across Settings backup flows.
 Future<void> showSettingsNotice(
@@ -15,7 +16,7 @@ Future<void> showSettingsNotice(
   return showCupertinoDialog<void>(
     useRootNavigator: false,
     context: context,
-    builder: (dialogContext) => CupertinoAlertDialog(
+    builder: (dialogContext) => AppAlert(
       title: Text(titleKey.tr(), style: AppText.cardTitle(context)),
       content: Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -25,7 +26,7 @@ Future<void> showSettingsNotice(
         ),
       ),
       actions: [
-        CupertinoDialogAction(
+        AppAlertAction(
           onPressed: () {
             Navigator.pop(dialogContext);
             onOk?.call();

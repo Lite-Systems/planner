@@ -3,13 +3,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/utils/app_layout.dart';
+import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/widgets/app_empty_state.dart';
-import '../../core/widgets/app_navigation_bar.dart';
+import '../../core/widgets/app_ui.dart';
 import '../../models/agent_run.dart';
 import '../../providers/agent_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../more/more_page.dart';
 import 'assistant_actions.dart';
 import 'widgets/agent_markdown.dart';
 import 'widgets/suggestion_card.dart';
@@ -59,58 +60,56 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
     final provider = context.watch<AgentProvider>();
     final hidden = context.select<SettingsProvider, bool>((s) => s.hideAmounts);
     final run = provider.runById(widget.id);
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(
-        middle: Text(
-          run == null ? 'assistant'.tr() : agentRunKindLabel(run.kind),
-        ),
-        trailing: run == null || !run.isFinished
-            ? null
-            : CupertinoButton(
-                key: const ValueKey('run-delete'),
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(44, 44),
-                onPressed: _delete,
-                child: Icon(
-                  CupertinoIcons.trash,
-                  size: 20,
-                  semanticLabel: 'delete'.tr(),
-                ),
-              ),
-      ),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          run == null
-              ? AppEmptyState(
-                  icon: CupertinoIcons.sparkles,
-                  title: 'assistantResultGone'.tr(),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  children: [
-                    if (run.kind == AgentRunKind.ask) ...[
-                      Text(run.question, style: AppText.heading(context)),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    Text(
-                      '${provider.agentName(run.agent)} · '
-                      '${agentRunTime(context, run)}',
-                      style: AppText.caption(context),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    if (!run.isFinished)
-                      ..._progress(provider, run)
-                    else if (run.failed)
-                      ..._failure(provider, run)
-                    else if (hidden && !_shown)
-                      ..._cover()
-                    else
-                      ..._result(run),
-                  ],
-                ),
-          maxWidth: 760,
-        ),
-      ),
+    return MorePage(
+      title: run == null ? 'assistant'.tr() : agentRunKindLabel(run.kind),
+      actions: [
+        if (run != null && run.isFinished)
+          CupertinoButton(
+            key: const ValueKey('run-delete'),
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 44),
+            onPressed: _delete,
+            child: Icon(
+              CupertinoIcons.trash,
+              size: 20,
+              color: AppColors.secondaryLabel(context),
+              semanticLabel: 'delete'.tr(),
+            ),
+          ),
+      ],
+      child: run == null
+          ? AppEmptyState(
+              icon: CupertinoIcons.sparkles,
+              title: 'assistantResultGone'.tr(),
+            )
+          : null,
+      children: [
+        if (run != null) ...[
+          if (run.kind == AgentRunKind.ask) ...[
+            Text(run.question, style: AppText.heading(context)),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          Wrap(
+            spacing: AppSpacing.md,
+            children: [
+              for (final text in [
+                provider.agentName(run.agent),
+                agentRunTime(context, run),
+              ])
+                Text(text, style: AppText.bodySecondary(context)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (!run.isFinished)
+            ..._progress(provider, run)
+          else if (run.failed)
+            ..._failure(provider, run)
+          else if (hidden && !_shown)
+            ..._cover()
+          else
+            ..._result(run),
+        ],
+      ],
     );
   }
 
@@ -133,10 +132,10 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
     ),
     const SizedBox(height: AppSpacing.lg),
     Center(
-      child: CupertinoButton(
+      child: AppTextButton(
         key: const ValueKey('run-cancel'),
+        label: 'assistantStop'.tr(),
         onPressed: _cancel,
-        child: Text('assistantStop'.tr()),
       ),
     ),
   ];
@@ -157,7 +156,7 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
       const SizedBox(height: AppSpacing.lg),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: CupertinoButton.filled(
+        child: AppButton(
           key: const ValueKey('run-retry'),
           onPressed: () => startAssistantRun(
             context,
@@ -166,7 +165,7 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
             question: run.question,
             replace: true,
           ),
-          child: Text('retry'.tr()),
+          label: 'retry'.tr(),
         ),
       ),
     ],
@@ -178,10 +177,10 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
     const SizedBox(height: AppSpacing.lg),
     Align(
       alignment: AlignmentDirectional.centerStart,
-      child: CupertinoButton.filled(
+      child: AppButton(
         key: const ValueKey('run-show'),
         onPressed: () => setState(() => _shown = true),
-        child: Text('assistantShow'.tr()),
+        label: 'assistantShow'.tr(),
       ),
     ),
   ];
@@ -194,21 +193,19 @@ class _AssistantRunScreenState extends State<AssistantRunScreen> {
     AgentMarkdown(run.summary),
     Align(
       alignment: AlignmentDirectional.centerStart,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(44, 44),
+      child: AppTextButton(
+        label: (_copied ? 'copied' : 'copyText').tr(),
         onPressed: () async {
           await Clipboard.setData(
             ClipboardData(text: '${run.title}\n\n${run.summary}'.trim()),
           );
           if (mounted) setState(() => _copied = true);
         },
-        child: Text((_copied ? 'copied' : 'copyText').tr()),
       ),
     ),
     if (run.suggestions.isNotEmpty) ...[
       const SizedBox(height: AppSpacing.lg),
-      Text('assistantSuggestions'.tr(), style: AppText.sectionTitle(context)),
+      SectionHeading(title: 'assistantSuggestions'.tr()),
       const SizedBox(height: AppSpacing.xs),
       Text(
         'assistantSuggestionsInfo'.tr(),

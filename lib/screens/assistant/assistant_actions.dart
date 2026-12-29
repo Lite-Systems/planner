@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/agent_service.dart';
 import '../../core/utils/no_animation_route.dart';
+import '../../core/widgets/app_alert.dart';
 import '../../models/agent_run.dart';
 import '../../providers/agent_provider.dart';
 import 'assistant_run_screen.dart';
@@ -83,10 +84,10 @@ Future<void> showAssistantMessage(BuildContext context, String text) =>
     showCupertinoDialog<void>(
       useRootNavigator: false,
       context: context,
-      builder: (dialog) => CupertinoAlertDialog(
+      builder: (dialog) => AppAlert(
         content: Text(text),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             onPressed: () => Navigator.pop(dialog),
             child: Text('ok'.tr()),
           ),
@@ -94,26 +95,28 @@ Future<void> showAssistantMessage(BuildContext context, String text) =>
       ),
     );
 
-/// Asks before something is deleted.
+/// Asks before [action] is done, which deletes something unless
+/// [destructive] is false.
 Future<bool> confirmAssistantAction(
   BuildContext context, {
   required String title,
   required String message,
   required String action,
+  bool destructive = true,
 }) async =>
     await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,
-      builder: (dialog) => CupertinoAlertDialog(
+      builder: (dialog) => AppAlert(
         title: Text(title),
         content: Text(message),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             onPressed: () => Navigator.pop(dialog, false),
             child: Text('cancel'.tr()),
           ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
+          AppAlertAction(
+            isDestructiveAction: destructive,
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(action),
           ),

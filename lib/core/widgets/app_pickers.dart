@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_tokens.dart';
 import 'app_sheet.dart';
+import 'app_ui.dart';
 
 /// Popped when the user explicitly chooses the None row (not sheet dismiss).
 const Object appPickerNone = Object();
@@ -17,37 +18,42 @@ Future<DateTime?> showAppDatePicker(
   CupertinoDatePickerMode mode = CupertinoDatePickerMode.date,
 }) async {
   var picked = initial;
-  return showCupertinoModalPopup<DateTime?>(
-    useRootNavigator: false,
-    context: context,
-    builder: (context) => Container(
-      height: 280,
-      color: AppColors.cardBackground(context),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              CupertinoButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('cancel'.tr()),
+  return showAppSheet<DateTime>(
+    context,
+    Builder(
+      builder: (context) => SizedBox(
+        height: 290,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppTextButton(
+                    label: 'cancel'.tr(),
+                    color: AppColors.secondaryLabel(context),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  AppTextButton(
+                    label: 'done'.tr(),
+                    onPressed: () => Navigator.pop(context, picked),
+                  ),
+                ],
               ),
-              CupertinoButton(
-                onPressed: () => Navigator.pop(context, picked),
-                child: Text('done'.tr()),
-              ),
-            ],
-          ),
-          Expanded(
-            child: CupertinoDatePicker(
-              mode: mode,
-              initialDateTime: initial,
-              minimumDate: min,
-              maximumDate: max,
-              onDateTimeChanged: (value) => picked = value,
             ),
-          ),
-        ],
+            Expanded(
+              child: CupertinoDatePicker(
+                mode: mode,
+                use24hFormat: true,
+                initialDateTime: initial,
+                minimumDate: min,
+                maximumDate: max,
+                onDateTimeChanged: (value) => picked = value,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

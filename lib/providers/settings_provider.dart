@@ -70,8 +70,6 @@ class SettingsProvider with ChangeNotifier {
 
   /// Delivery time in minutes from local midnight.
   int get morningBriefMinutes => _morningBriefMinutes;
-  double get cardPadding => _compactDensity ? 12 : 20;
-  double get listGap => _compactDensity ? 6 : 12;
 
   SettingsProvider() {
     _settingsReady = _loadSettings();

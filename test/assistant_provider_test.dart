@@ -257,6 +257,31 @@ void main() {
     expect(agent.runs.single.suggestions.single.state, SuggestionState.open);
   });
 
+  test('a suggestion saved under another project counts as added', () async {
+    await connect();
+    await projects.addProject(
+      Project(id: 'other', name: 'Other', description: ''),
+    );
+    service.finished = [
+      result(suggestions: [suggestion]),
+    ];
+    await agent.refresh();
+    final run = agent.runs.single;
+    final proposed = run.suggestions.single;
+    // The task form lets the project be changed before saving.
+    await projects.addTask(
+      agent.draftOf(proposed).copyWith(projectId: 'other'),
+    );
+    await agent.noteEdited(run, proposed);
+    expect(agent.runs.single.suggestions.single.state, SuggestionState.added);
+    expect(await agent.addSuggestion(run, proposed), isTrue);
+    expect(projects.getTasks('p'), isEmpty);
+    expect(projects.getTasks('other'), hasLength(1));
+    await agent.undoSuggestion(agent.runs.single, proposed);
+    expect(projects.getTasks('other'), isEmpty);
+    expect(agent.runs.single.suggestions.single.state, SuggestionState.open);
+  });
+
   test('a suggested note keeps its id', () async {
     await connect();
     service.finished = [
@@ -343,6 +368,7 @@ void main() {
     var saved = 0;
     agent.onSaved = () => saved++;
     await agent.setRepositories('p', ['owner/site']);
+    await projects.setProjectColor('p', 2);
     await agent.saveSchedule(
       const AgentSchedule(
         id: 's',
@@ -361,7 +387,7 @@ void main() {
     await projects.deleteProject('p');
     expect(
       (await helper.accountPreferences()).keys,
-      isNot(contains('projectRepo:p')),
+      isNot(anyOf(contains('projectRepo:p'), contains('projectColor:p'))),
     );
   });
 

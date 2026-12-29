@@ -6,7 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_tokens.dart';
-import '../../../core/utils/no_animation_route.dart';
+import '../../../core/utils/form_route.dart';
+import '../../../core/widgets/app_ui.dart';
 import '../../../models/agent_run.dart';
 import '../../../providers/agent_provider.dart';
 import '../../../providers/project_provider.dart';
@@ -70,12 +71,11 @@ class _SuggestionCardState extends State<SuggestionCard> {
   });
 
   Future<void> _edit() => _do((provider) async {
-    await Navigator.of(context).push(
-      NoAnimationPageRoute<void>(
-        builder: (_) => AddTaskScreen(
-          projectId: _suggestion.projectId!,
-          draft: provider.draftOf(_suggestion),
-        ),
+    await openForm<void>(
+      context,
+      AddTaskScreen(
+        projectId: _suggestion.projectId!,
+        draft: provider.draftOf(_suggestion),
       ),
     );
     await provider.noteEdited(widget.run, _suggestion);
@@ -115,7 +115,7 @@ class _SuggestionCardState extends State<SuggestionCard> {
         DateFormat.MMMEd(
           context.locale.toString(),
         ).format(_suggestion.dueDate!),
-    ].join(' · ');
+    ];
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.fromLTRB(
@@ -130,10 +130,16 @@ class _SuggestionCardState extends State<SuggestionCard> {
         children: [
           Text(_suggestion.name, style: AppText.cardTitle(context)),
           const SizedBox(height: AppSpacing.xs),
-          Text(where, style: AppText.caption(context)),
+          Wrap(
+            spacing: AppSpacing.md,
+            children: [
+              for (final text in where)
+                Text(text, style: AppText.bodySecondary(context)),
+            ],
+          ),
           if (_suggestion.details.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Text(_suggestion.details, style: AppText.bodySecondary(context)),
+            Text(_suggestion.details, style: AppText.body(context)),
           ],
           const SizedBox(height: AppSpacing.xs),
           if (open)
@@ -176,20 +182,11 @@ class _SuggestionCardState extends State<SuggestionCard> {
     String label,
     VoidCallback onPressed, {
     bool strong = false,
-  }) => CupertinoButton(
+  }) => AppTextButton(
     key: ValueKey('suggestion-$name-${_suggestion.id}'),
-    padding: EdgeInsets.zero,
-    minimumSize: const Size(44, 44),
+    label: label.tr(),
     alignment: AlignmentDirectional.centerStart,
+    color: _busy || !strong ? AppColors.secondaryLabel(context) : null,
     onPressed: _busy ? null : onPressed,
-    child: Text(
-      label.tr(),
-      style: AppText.body(context).copyWith(
-        color: strong
-            ? AppColors.primaryText(context)
-            : AppColors.secondaryLabel(context),
-        fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-      ),
-    ),
   );
 }

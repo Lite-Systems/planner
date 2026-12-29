@@ -17,8 +17,6 @@ abstract class LocaleKeys {
   static const lockAppSubtitle = 'lockAppSubtitle';
   static const hideAmounts = 'hideAmounts';
   static const hideAmountsSubtitle = 'hideAmountsSubtitle';
-  static const manageCategories = 'manageCategories';
-  static const manageCategoriesSubtitle = 'manageCategoriesSubtitle';
   static const paymentMethods = 'paymentMethods';
   static const paymentMethodsSubtitle = 'paymentMethodsSubtitle';
   static const noPaymentMethods = 'noPaymentMethods';
@@ -37,9 +35,6 @@ abstract class LocaleKeys {
   static const pleaseEnterName = 'pleaseEnterName';
   static const expenses = 'expenses';
   static const income = 'income';
-  static const savings = 'savings';
-  static const wallet = 'wallet';
-  static const reports = 'reports';
   static const home = 'home';
   static const money = 'money';
   static const more = 'more';
@@ -51,7 +46,6 @@ abstract class LocaleKeys {
   static const moreSettingsSubtitle = 'moreSettingsSubtitle';
   static const workingOnNow = 'workingOnNow';
   static const nextUp = 'nextUp';
-  static const now = 'now';
   static const startTimer = 'startTimer';
   static const pauseTimer = 'pauseTimer';
   static const anyTimeToday = 'anyTimeToday';
@@ -66,7 +60,6 @@ abstract class LocaleKeys {
   static const openProject = 'openProject';
   static const confirm = 'confirm';
   static const cardNumber = 'cardNumber';
-  static const selectCurrencyLabel = 'selectCurrencyLabel';
   static const noEndDate = 'noEndDate';
   static const sortByEndDate = 'sortByEndDate';
   static const sortByName = 'sortByName';
@@ -80,7 +73,6 @@ abstract class LocaleKeys {
   static const saveFailed = 'saveFailed';
   static const taskDue = 'taskDue';
   static const taskFoldStartReminder = 'taskFoldStartReminder';
-  static const taskFoldCostTime = 'taskFoldCostTime';
   static const taskFoldPeople = 'taskFoldPeople';
   static const taskFoldPayment = 'taskFoldPayment';
   static const tapMicToSpeak = 'tapMicToSpeak';

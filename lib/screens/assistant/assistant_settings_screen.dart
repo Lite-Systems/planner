@@ -3,14 +3,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/agent_service.dart';
-import '../../core/utils/app_layout.dart';
 import '../../core/utils/app_tokens.dart';
 import '../../core/widgets/app_form.dart';
 import '../../core/widgets/app_list_section.dart';
-import '../../core/widgets/app_navigation_bar.dart';
 import '../../core/widgets/app_pickers.dart';
 import '../../core/widgets/app_sheet.dart';
+import '../../core/widgets/app_ui.dart';
 import '../../providers/agent_provider.dart';
+import '../more/more_page.dart';
 import 'assistant_actions.dart';
 
 String _state(HelperAgent agent) => !agent.installed
@@ -34,7 +34,7 @@ Future<void> pickDefaultAgent(BuildContext context) async {
     current: provider.agentById(provider.defaultAgent ?? ''),
     label: (agent) => agent.usable && agent.restricted
         ? agent.name
-        : '${agent.name} · ${_state(agent)}',
+        : '${agent.name} (${_state(agent)})',
   );
   if (picked is HelperAgent) await provider.setDefaultAgent(picked.id);
 }
@@ -51,6 +51,7 @@ class AssistantSettingsScreen extends StatelessWidget {
           ? '${'assistantSent'.tr()}\n\n${'assistantNeverSent'.tr()}'
           : 'assistantTurnOffInfo'.tr(),
       action: on ? 'assistantTurnOn'.tr() : 'assistantTurnOff'.tr(),
+      destructive: !on,
     );
     if (sure) await provider.setEnabled(on);
   }
@@ -59,134 +60,121 @@ class AssistantSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<AgentProvider>();
     final supported = provider.link != AgentLink.unsupported;
-    return CupertinoPageScaffold(
-      navigationBar: AppNavigationBar(middle: Text('assistant'.tr())),
-      child: SafeArea(
-        child: AppLayout.constrain(
-          ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+    return MorePage(
+      title: 'assistant'.tr(),
+      children: [
+        if (!supported)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            child: Text(
+              'assistantMacOnlyInfo'.tr(),
+              style: AppText.body(context),
+            ),
+          )
+        else
+          AppListSection(
             children: [
-              if (!supported)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'assistantMacOnlyInfo'.tr(),
-                    style: AppText.note(context),
-                  ),
-                )
-              else
-                AppListSection(
-                  children: [
-                    CupertinoListTile(
-                      title: Text('assistant'.tr()),
-                      subtitle: Text(
-                        switch (provider.link) {
-                          AgentLink.offline => 'assistantHelperOff',
-                          AgentLink.unpaired => 'assistantPair',
-                          AgentLink.ready => 'assistantConnected',
-                          AgentLink.connecting => 'assistantConnecting',
-                          _ => 'assistantIsOff',
-                        }.tr(),
-                      ),
-                      trailing: CupertinoSwitch(
-                        key: const ValueKey('assistant-switch'),
-                        value: provider.isEnabled,
-                        onChanged: (on) => _turn(context, on),
-                      ),
-                    ),
-                  ],
-                ),
-              if (provider.mustClear)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'assistantMustClear'.tr(),
-                    style: AppText.bodySecondary(context),
-                  ),
-                ),
-              if (provider.isReady) ...[
-                const SizedBox(height: AppSpacing.lg),
-                AppListSection(
-                  header: Text(
-                    'assistantAgents'.tr(),
-                    style: AppText.sectionTitle(context),
-                  ),
-                  children: [
-                    for (final agent in provider.agents)
-                      CupertinoListTile(
-                        key: ValueKey('agent-${agent.id}'),
-                        title: Text(agent.name),
-                        subtitle: Text(
-                          [
-                            _state(agent),
-                            if (provider.modelFor(agent.id).isNotEmpty)
-                              provider.modelFor(agent.id),
-                          ].join(' · '),
-                        ),
-                        onTap: agent.installed
-                            ? () => showAppSheet<void>(
-                                context,
-                                _AgentSheet(agent: agent),
-                              )
-                            : null,
-                        additionalInfo: agent.id == provider.defaultAgent
-                            ? Text('assistantDefaultAgent'.tr())
-                            : null,
-                        trailing: agent.installed
-                            ? const CupertinoListTileChevron()
-                            : null,
-                      ),
-                    CupertinoListTile(
-                      title: const Text('GitHub'),
-                      subtitle: Text(
-                        switch (provider.github) {
-                          true => 'agentReady',
-                          false => 'githubSignedOut',
-                          null => 'githubMissing',
-                        }.tr(),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              AppListSection(
-                children: [
-                  if (provider.isReady)
-                    _DangerTile(
-                      name: 'disconnect',
-                      label: 'assistantDisconnect',
-                      message: 'assistantDisconnectInfo',
-                      onConfirmed: provider.disconnect,
-                    ),
-                  _DangerTile(
-                    name: 'delete-results',
-                    label: 'assistantDeleteAll',
-                    message: 'assistantDeleteAllInfo',
-                    onConfirmed: provider.runs.isEmpty
-                        ? null
-                        : provider.deleteAllRuns,
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Text(
-                  '${'assistantSent'.tr()}\n\n${'assistantNeverSent'.tr()}',
-                  style: AppText.bodySecondary(context).copyWith(height: 1.45),
-                ),
+              AppSwitchRow(
+                title: 'assistant'.tr(),
+                subtitle: switch (provider.link) {
+                  AgentLink.offline => 'assistantHelperOff',
+                  AgentLink.unpaired => 'assistantPair',
+                  AgentLink.ready => 'assistantConnected',
+                  AgentLink.connecting => 'assistantConnecting',
+                  _ => 'assistantIsOff',
+                }.tr(),
+                switchKey: const ValueKey('assistant-switch'),
+                value: provider.isEnabled,
+                onChanged: (on) => _turn(context, on),
               ),
             ],
           ),
-          maxWidth: 760,
-        ),
-      ),
+        if (provider.mustClear)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            child: Text(
+              'assistantMustClear'.tr(),
+              style: AppText.bodySecondary(context),
+            ),
+          ),
+        if (provider.isReady)
+          AppListSection(
+            title: 'assistantAgents'.tr(),
+            children: [
+              for (final agent in provider.agents)
+                AppOptionRow(
+                  key: ValueKey('agent-${agent.id}'),
+                  title: agent.name,
+                  subtitle: [
+                    _state(agent),
+                    if (provider.modelFor(agent.id).isNotEmpty)
+                      provider.modelFor(agent.id),
+                  ].join('\n'),
+                  value: agent.id == provider.defaultAgent
+                      ? 'assistantDefaultAgent'.tr()
+                      : null,
+                  onTap: agent.installed
+                      ? () => showAppSheet<void>(
+                          context,
+                          _AgentSheet(agent: agent),
+                        )
+                      : null,
+                ),
+              AppOptionRow(
+                title: 'GitHub',
+                subtitle: switch (provider.github) {
+                  true => 'agentReady',
+                  false => 'githubSignedOut',
+                  null => 'githubMissing',
+                }.tr(),
+              ),
+            ],
+          ),
+        if (provider.isReady || provider.runs.isNotEmpty)
+          AppListSection(
+            children: [
+              if (provider.isReady)
+                _DangerRow(
+                  name: 'disconnect',
+                  label: 'assistantDisconnect',
+                  message: 'assistantDisconnectInfo',
+                  onConfirmed: provider.disconnect,
+                ),
+              if (provider.runs.isNotEmpty)
+                _DangerRow(
+                  name: 'delete-results',
+                  label: 'assistantDeleteAll',
+                  message: 'assistantDeleteAllInfo',
+                  onConfirmed: provider.deleteAllRuns,
+                ),
+            ],
+          ),
+        for (final (title, text) in const [
+          ('assistantSentTitle', 'assistantSent'),
+          ('assistantNeverSentTitle', 'assistantNeverSent'),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeading(title: title.tr()),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  text.tr(),
+                  style: AppText.bodySecondary(context).copyWith(height: 1.45),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _DangerTile extends StatelessWidget {
-  const _DangerTile({
+/// An action that asks before it removes something.
+class _DangerRow extends StatelessWidget {
+  const _DangerRow({
     required this.name,
     required this.label,
     required this.message,
@@ -196,30 +184,22 @@ class _DangerTile extends StatelessWidget {
   final String name;
   final String label;
   final String message;
-  final Future<void> Function()? onConfirmed;
+  final Future<void> Function() onConfirmed;
 
   @override
-  Widget build(BuildContext context) => CupertinoListTile(
+  Widget build(BuildContext context) => AppOptionRow(
     key: ValueKey('assistant-$name'),
-    title: Text(
-      label.tr(),
-      style: onConfirmed == null
-          ? AppText.bodySecondary(context).copyWith(fontSize: 15)
-          : AppText.body(context).copyWith(
-              color: CupertinoColors.destructiveRed.resolveFrom(context),
-            ),
-    ),
-    onTap: onConfirmed == null
-        ? null
-        : () async {
-            final sure = await confirmAssistantAction(
-              context,
-              title: label.tr(),
-              message: message.tr(),
-              action: label.tr(),
-            );
-            if (sure) await onConfirmed!();
-          },
+    title: label.tr(),
+    danger: true,
+    onTap: () async {
+      final sure = await confirmAssistantAction(
+        context,
+        title: label.tr(),
+        message: message.tr(),
+        action: label.tr(),
+      );
+      if (sure) await onConfirmed();
+    },
   );
 }
 
@@ -294,15 +274,18 @@ class _AgentSheetState extends State<_AgentSheet> {
             ),
           ),
           if (!isDefault)
-            CupertinoButton.filled(
-              key: const ValueKey('agent-make-default'),
-              onPressed: () => _save(makeDefault: true),
-              child: Text('agentMakeDefault'.tr()),
+            Center(
+              child: AppTextButton(
+                key: const ValueKey('agent-make-default'),
+                label: 'agentMakeDefault'.tr(),
+                onPressed: () => _save(makeDefault: true),
+              ),
             ),
-          CupertinoButton(
+          const SizedBox(height: AppSpacing.xs),
+          AppButton(
             key: const ValueKey('agent-save'),
+            label: 'save'.tr(),
             onPressed: _save,
-            child: Text('save'.tr()),
           ),
         ],
       ),

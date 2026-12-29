@@ -4,8 +4,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_tokens.dart';
 
 /// Single selectable filter/choice chip used across task filters, project
-/// filters and the task type picker. Selected chips fill with the text
-/// color, unselected ones sit on the elevated surface with a hairline.
+/// filters, months and the task type picker. Only the selected chip is filled.
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
     super.key,
@@ -23,7 +22,7 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected
-        ? AppColors.backgroundColor(context)
+        ? AppColors.label.resolveFrom(context)
         : AppColors.secondaryLabel(context);
     return Semantics(
       button: true,
@@ -43,19 +42,14 @@ class AppFilterChip extends StatelessWidget {
                 const Duration(milliseconds: 140),
               ),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm + 2,
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm + 1,
               ),
               decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.label.resolveFrom(context)
-                    : AppColors.elevatedBackground(context),
+                color: AppColors.selected(
+                  context,
+                ).withValues(alpha: selected ? 1 : 0),
                 borderRadius: BorderRadius.circular(AppRadius.xl),
-                border: Border.all(
-                  color: selected
-                      ? AppColors.label.resolveFrom(context)
-                      : AppColors.separator(context),
-                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -66,9 +60,8 @@ class AppFilterChip extends StatelessWidget {
                   ],
                   Text(
                     label,
-                    style: AppText.caption(context).copyWith(
+                    style: AppText.bodySecondary(context).copyWith(
                       color: color,
-                      fontSize: 13,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),

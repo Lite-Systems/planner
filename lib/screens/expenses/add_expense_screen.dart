@@ -1,8 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:planner/core/utils/category_icons.dart';
 import 'package:planner/core/utils/app_colors.dart';
 import 'package:planner/core/utils/app_tokens.dart';
-import 'package:planner/core/utils/no_animation_route.dart';
+import 'package:planner/core/utils/form_route.dart';
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_form.dart';
 import 'package:planner/core/widgets/app_pickers.dart';
@@ -15,6 +16,7 @@ import 'package:planner/providers/wallet_provider.dart';
 import 'package:planner/screens/expenses/expense_categories_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/widgets/app_alert.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final Expense? expense;
@@ -176,10 +178,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         await showCupertinoDialog<void>(
           useRootNavigator: false,
           context: context,
-          builder: (context) => CupertinoAlertDialog(
+          builder: (context) => AppAlert(
             content: Text('saveFailed'.tr()),
             actions: [
-              CupertinoDialogAction(
+              AppAlertAction(
                 onPressed: () => Navigator.pop(context),
                 child: Text('confirm'.tr()),
               ),
@@ -239,9 +241,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         ?.name;
   }
 
-  void _addCategory() => Navigator.of(
-    context,
-  ).push(NoAnimationPageRoute(builder: (_) => const ExpenseCategoriesScreen()));
+  void _addCategory() =>
+      openForm<void>(context, const ExpenseCategoriesScreen());
 
   @override
   Widget build(BuildContext context) {
@@ -338,9 +339,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             AppFilterChip(
                               label: cat.name,
                               selected: _selectedCategoryId == cat.id,
-                              icon: ExpenseCategoriesScreen.iconForCode(
-                                cat.icon,
-                              ),
+                              icon: CategoryIcons.iconForCode(cat.icon),
                               onTap: () => setState(() {
                                 _selectedCategoryId = cat.id;
                                 _categoryError = null;

@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/database_backup_service.dart';
-import '../../../core/utils/app_colors.dart';
+import '../../../core/widgets/app_pickers.dart';
 import '../../../providers/account_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../account/account_screen.dart';
@@ -27,29 +27,15 @@ Future<File?> prepareSettingsBackup(BuildContext context) async {
   );
 }
 
-/// Saves once on close, so scrolling the wheel does not reschedule.
 Future<void> pickMorningBriefTime(
   BuildContext context,
   SettingsProvider settings,
 ) async {
-  var minutes = settings.morningBriefMinutes;
-  await showCupertinoModalPopup<void>(
-    useRootNavigator: false,
-    context: context,
-    builder: (context) => Container(
-      height: 216,
-      padding: const EdgeInsets.only(top: 6),
-      color: AppColors.cardBackground(context),
-      child: SafeArea(
-        top: false,
-        child: CupertinoDatePicker(
-          mode: CupertinoDatePickerMode.time,
-          use24hFormat: true,
-          initialDateTime: settingsBriefTime(minutes),
-          onDateTimeChanged: (time) => minutes = time.hour * 60 + time.minute,
-        ),
-      ),
-    ),
+  final picked = await showAppDatePicker(
+    context,
+    initial: settingsBriefTime(settings.morningBriefMinutes),
+    mode: CupertinoDatePickerMode.time,
   );
-  await settings.setMorningBriefMinutes(minutes);
+  if (picked == null) return;
+  await settings.setMorningBriefMinutes(picked.hour * 60 + picked.minute);
 }

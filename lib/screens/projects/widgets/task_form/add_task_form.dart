@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:planner/core/utils/app_colors.dart';
-import 'package:planner/core/utils/app_layout.dart';
 import 'package:planner/core/utils/app_tokens.dart';
 import 'package:planner/core/widgets/app_chips.dart';
 import 'package:planner/core/widgets/app_form.dart';
@@ -20,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../../../../core/widgets/app_alert.dart';
 class AddTaskScreen extends StatefulWidget {
   const AddTaskScreen({
     super.key,
@@ -66,6 +66,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   DateTime? endDate;
   String status = 'toDo';
   String type = 'newFeature';
+  late String _projectId = widget.projectId;
   String _currency = "EGP";
   List<Map<String, dynamic>> subTasks = [];
   bool isPaid = false;
@@ -105,7 +106,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   String? _paymentError;
   final _paymentKey = GlobalKey();
   bool _openSchedule = false;
-  bool _openCost = false;
+  bool _openRecorded = false;
   bool _openPeople = false;
   bool _openPayment = false;
   final _scrollController = ScrollController();
@@ -199,8 +200,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       _openSchedule =
           t.startDate.hour != 0 || t.startDate.minute != 0;
     }
-    _openCost =
-        t.estimatedTime > 0 || t.timeSpentInSeconds > 0 || t.cost > 0;
+    _openRecorded = t.timeSpentInSeconds > 0;
     _openPeople = t.assigneeIds.isNotEmpty;
     _openPayment = t.isPaid;
   }
@@ -219,6 +219,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       nameController.text,
       detailsController.text,
       type,
+      _projectId,
       status,
       startDate.toIso8601String(),
       endDate?.toIso8601String() ?? '',
@@ -363,7 +364,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               isListening ? CupertinoIcons.mic_fill : CupertinoIcons.mic,
               size: 20,
               color: isListening
-                  ? AppColors.primary
+                  ? AppColors.primary(context)
                   : AppColors.secondaryLabel(context),
             ),
           ),
@@ -454,15 +455,15 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       final confirmed = await showCupertinoDialog<bool>(
         useRootNavigator: false,
         context: context,
-        builder: (context) => CupertinoAlertDialog(
+        builder: (context) => AppAlert(
           title: Text('recordedTime'.tr()),
           content: Text('timeOverrideWarning'.tr()),
           actions: [
-            CupertinoDialogAction(
+            AppAlertAction(
               child: Text('cancel'.tr()),
               onPressed: () => Navigator.pop(context, false),
             ),
-            CupertinoDialogAction(
+            AppAlertAction(
               isDestructiveAction: true,
               child: Text('override'.tr()),
               onPressed: () => Navigator.pop(context, true),
@@ -479,7 +480,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       final provider = Provider.of<ProjectProvider>(context, listen: false);
       final newTask = ProjectTask(
         id: widget.task?.id ?? widget.draft?.id ?? const Uuid().v4(),
-        projectId: widget.projectId,
+        projectId: _projectId,
         name: nameController.text.trim(),
         details: detailsController.text,
         attachments: widget.task?.attachments ?? const [],
@@ -516,7 +517,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         showCupertinoDialog(
           useRootNavigator: false,
           context: context,
-          builder: (context) => CupertinoAlertDialog(
+          builder: (context) => AppAlert(
             title: Text('saveFailed'.tr()),
           ),
         );
@@ -533,29 +534,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return DateFormat('yyyy-MM-dd', 'en').format(startDate);
   }
 
-  String _costSummary() {
-    final cost = costController.text.trim();
-    final est = estimatedTimeController.text.trim();
+  String _recordedSummary() {
     final h = hoursController.text.trim();
     final m = minutesController.text.trim();
-    final parts = <String>[];
-    if (cost.isNotEmpty) parts.add('$cost $_currency');
-    final recorded = <String>[];
-    if (h.isNotEmpty && h != '0') recorded.add('$h ${'hours'.tr()}');
-    if (m.isNotEmpty && m != '0') recorded.add('$m ${'minutes'.tr()}');
-    if (recorded.isNotEmpty && est.isNotEmpty) {
-      parts.add('${recorded.join(' ')} / $est ${'hours'.tr()}');
-    } else if (est.isNotEmpty) {
-      parts.add('$est ${'hours'.tr()}');
-    }
-    return parts.isEmpty ? 'notSet'.tr() : parts.join(', ');
+    final parts = [
+      if (h.isNotEmpty && h != '0') '$h ${'hours'.tr()}',
+      if (m.isNotEmpty && m != '0') '$m ${'minutes'.tr()}',
+    ];
+    return parts.isEmpty ? 'notSet'.tr() : parts.join(' ');
   }
 
   String _peopleSummary(BuildContext context) {
     if (selectedAssigneeIds.isEmpty) return 'notSet'.tr();
     final projectProvider = Provider.of<ProjectProvider>(context, listen: false);
     final names = projectProvider
-        .getMembers(widget.projectId)
+        .getMembers(_projectId)
         .where((m) => selectedAssigneeIds.contains(m.id))
         .map((m) => m.name)
         .toList();
@@ -568,15 +561,15 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     showCupertinoDialog(
       useRootNavigator: false,
       context: context,
-      builder: (context) => CupertinoAlertDialog(
+      builder: (context) => AppAlert(
         title: Text('deleteTask'.tr()),
         content: Text('deleteTaskConfirm'.tr()),
         actions: [
-          CupertinoDialogAction(
+          AppAlertAction(
             child: Text('cancel'.tr()),
             onPressed: () => Navigator.pop(context),
           ),
-          CupertinoDialogAction(
+          AppAlertAction(
             isDestructiveAction: true,
             child: Text('delete'.tr()),
             onPressed: () {
@@ -603,21 +596,48 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       onSave: _save,
       onDelete:
           widget.task != null ? () => _confirmDeleteTask(context) : null,
-      child: _buildForm(context),
+      child: _buildFormBody(context),
     );
   }
 
-  Widget _buildForm(BuildContext context) {
-    final wide = AppLayout.of(context).width >= 900;
-    return _buildFormBody(context, wide: wide);
-  }
-
-  Widget _buildFormBody(BuildContext context, {required bool wide}) {
+  /// What a task cannot do without comes first; the rest folds away under it.
+  Widget _buildFormBody(BuildContext context) {
     final members = context.select<ProjectProvider, int>(
-      (p) => p.getMembers(widget.projectId).length,
+      (p) => p.getMembers(_projectId).length,
     );
-
-    final mainColumn = Column(
+    final meeting = type == 'meeting';
+    final folds = <Widget>[
+      if (!meeting)
+        TaskFormFold(
+          title: 'taskFoldStartReminder'.tr(),
+          summary: _scheduleSummary(),
+          expanded: _openSchedule,
+          onToggle: () => setState(() => _openSchedule = !_openSchedule),
+          child: _startDateField(context),
+        ),
+      TaskFormFold(
+        title: 'recordedTime'.tr(),
+        summary: _recordedSummary(),
+        expanded: _openRecorded,
+        onToggle: () => setState(() => _openRecorded = !_openRecorded),
+        child: _sectionRecorded(context),
+      ),
+      TaskFormFold(
+        title: 'taskFoldPeople'.tr(),
+        summary: members == 0 ? 'notSet'.tr() : _peopleSummary(context),
+        expanded: _openPeople,
+        onToggle: () => setState(() => _openPeople = !_openPeople),
+        child: _sectionAssignees(context),
+      ),
+      TaskFormFold(
+        title: 'taskFoldPayment'.tr(),
+        summary: _paymentSummary(),
+        expanded: _openPayment,
+        onToggle: () => setState(() => _openPayment = !_openPayment),
+        child: _sectionPayment(context),
+      ),
+    ];
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KeyedSubtree(
@@ -639,7 +659,58 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        _projectField(context),
+        if (meeting) ...[
+          _pair(_startDateField(context), _meetingTimeField(context)),
+          _meetingReminderField(context),
+          _pair(_estimateField(), _rateField()),
+          _costField(),
+        ] else ...[
+          _pair(_buildDueField(context), _estimateField()),
+          _pair(_rateField(), _costField()),
+        ],
+        if (_costIsAutoCalculated || _expectedCost > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Text(
+              _costIsAutoCalculated
+                  ? 'costCalculatedHint'.tr()
+                  : '${'expectedCost'.tr()}: ${_expectedCost.toStringAsFixed(2)} $_currency',
+              style: AppText.bodySecondary(context),
+            ),
+          ),
+        Text('type'.tr(), style: AppText.bodySecondary(context)),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final entry in typeMap.entries)
+              AppFilterChip(
+                key: ValueKey('task-type-${entry.key}'),
+                label: entry.value,
+                selected: type == entry.key,
+                onTap: () => setState(() => type = entry.key),
+                icon: _typeIcons[entry.key],
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('status'.tr(), style: AppText.bodySecondary(context)),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final entry in statusMap.entries)
+              AppFilterChip(
+                label: entry.value,
+                selected: status == entry.key,
+                onTap: () => setState(() => status = entry.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
         AppField(
           label: 'details'.tr(),
           child: ValueListenableBuilder<String?>(
@@ -654,113 +725,97 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('type'.tr(), style: AppText.bodySecondary(context)),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: typeMap.entries.map((entry) {
-            return AppFilterChip(
-              key: ValueKey('task-type-${entry.key}'),
-              label: entry.value,
-              selected: type == entry.key,
-              onTap: () => setState(() => type = entry.key),
-              icon: _typeIcons[entry.key],
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        if (type == 'meeting')
-          _buildMeetingFields(context)
-        else
-          _buildDueField(context),
-        const SizedBox(height: AppSpacing.lg),
-        Text('status'.tr(), style: AppText.bodySecondary(context)),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: statusMap.entries.map((entry) {
-            return AppFilterChip(
-              label: entry.value,
-              selected: status == entry.key,
-              onTap: () => setState(() => status = entry.key),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         _sectionChecklist(context),
-      ],
-    );
-
-    final foldWidgets = <Widget>[
-      if (type != 'meeting')
-        TaskFormFold(
-          title: 'taskFoldStartReminder'.tr(),
-          summary: _scheduleSummary(),
-          expanded: _openSchedule,
-          forceOpen: wide,
-          onToggle: () => setState(() => _openSchedule = !_openSchedule),
-          child: _scheduleFoldBody(context),
-        ),
-      TaskFormFold(
-        title: 'taskFoldCostTime'.tr(),
-        summary: _costSummary(),
-        expanded: _openCost,
-        forceOpen: wide,
-        onToggle: () => setState(() => _openCost = !_openCost),
-        child: _costFoldBody(context),
-      ),
-      TaskFormFold(
-        title: 'taskFoldPeople'.tr(),
-        summary: members == 0
-            ? 'notSet'.tr()
-            : _peopleSummary(context),
-        expanded: _openPeople,
-        forceOpen: wide,
-        onToggle: () => setState(() => _openPeople = !_openPeople),
-        child: _peopleFoldBody(context),
-      ),
-      TaskFormFold(
-        title: 'taskFoldPayment'.tr(),
-        summary: _paymentSummary(),
-        expanded: _openPayment,
-        forceOpen: wide,
-        onToggle: () => setState(() => _openPayment = !_openPayment),
-        child: _paymentFoldBody(context),
-      ),
-    ];
-    final folds = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < foldWidgets.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.md),
-          foldWidgets[i],
-        ],
-      ],
-    );
-
-    if (wide) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: mainColumn),
-          const SizedBox(width: AppSpacing.xl),
-          Expanded(child: folds),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        mainColumn,
         const SizedBox(height: AppSpacing.lg),
-        folds,
+        for (final (index, fold) in folds.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSpacing.md),
+          fold,
+        ],
       ],
     );
   }
+
+  /// Two short fields on one line, or under each other where they don't fit.
+  Widget _pair(Widget first, Widget second) => LayoutBuilder(
+    builder: (context, constraints) {
+      final needed = 300 * MediaQuery.textScalerOf(context).scale(1);
+      if (constraints.maxWidth < needed) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, second],
+        );
+      }
+      return Row(
+        // A label on two lines does not push its field out of line.
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: first),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: second),
+        ],
+      );
+    },
+  );
+
+  /// A new task can still go to another project. A saved one stays where its
+  /// invoices and income are.
+  Widget _projectField(BuildContext context) {
+    final projects = context.read<ProjectProvider>().projects;
+    final name =
+        projects.where((p) => p.id == _projectId).firstOrNull?.name ?? '';
+    return AppField(
+      label: 'project'.tr(),
+      child: widget.task != null
+          ? Text(name, style: AppText.cardTitle(context))
+          : AppPickerField(
+              key: const ValueKey('task-project'),
+              value: name,
+              placeholder: 'selectProject'.tr(),
+              onTap: () async {
+                final picked = await showAppPicker<String>(
+                  context: context,
+                  title: 'selectProject'.tr(),
+                  options: [
+                    for (final project in projects)
+                      if (project.status != 'archived' ||
+                          project.id == _projectId)
+                        project.id,
+                  ],
+                  current: _projectId,
+                  label: (id) => projects.firstWhere((p) => p.id == id).name,
+                );
+                if (!mounted || picked is! String || picked == _projectId) {
+                  return;
+                }
+                setState(() {
+                  _projectId = picked;
+                  // Members belong to one project.
+                  selectedAssigneeIds.clear();
+                });
+              },
+            ),
+    );
+  }
+
+  Widget _estimateField() => AppField(
+    label: 'estimatedTimePlaceholder'.tr(),
+    child: _numberField(estimatedTimeController, key: 'task-estimate'),
+  );
+
+  Widget _rateField() => AppField(
+    label: 'hourCost'.tr(),
+    child: _numberField(hourlyRateController, key: 'task-rate'),
+  );
+
+  Widget _costField() => AppField(
+    label: 'cost'.tr(),
+    child: AppAmountField(
+      key: const ValueKey('task-cost'),
+      controller: costController,
+      currencyLabel: _currency,
+      onPickCurrency: _pickCurrency,
+    ),
+  );
 
   Widget _buildDueField(BuildContext context) {
     return AppField(
@@ -791,206 +846,88 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
   }
 
-  Widget _buildMeetingFields(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppField(
-          label: 'startDate'.tr(),
-          child: AppPickerField(
-            value: DateFormat('d MMM yyyy', context.locale.toString())
-                .format(startDate),
-            placeholder: 'startDate'.tr(),
-            onTap: () async {
-              final picked = await showAppDatePicker(
-                context,
-                initial: startDate,
-              );
-              if (!mounted || picked == null) return;
-              setState(() => _applyStartDate(picked));
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppField(
-          label: 'meetingTime'.tr(),
-          child: AppPickerField(
-            value: DateFormat('HH:mm', 'en').format(startDate),
-            placeholder: 'meetingTime'.tr(),
-            onTap: () async {
-              final picked = await showAppDatePicker(
-                context,
-                initial: startDate,
-                mode: CupertinoDatePickerMode.time,
-              );
-              if (!mounted || picked == null) return;
-              _applyMeetingTime(picked);
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppField(
-          label: 'notifyBeforeMeeting'.tr(),
-          hint: 'meetingReminderHint'.tr(),
-          child: AppPickerField(
-            value: _offsetLabel(_reminderOffsetMinutes),
-            placeholder: 'select'.tr(),
-            onTap: () async {
-              final picked = await showAppPicker<int>(
-                context: context,
-                title: 'notifyBeforeMeeting'.tr(),
-                options: _offsetOptions.keys.toList(),
-                current: _reminderOffsetMinutes,
-                label: _offsetLabel,
-              );
-              if (!mounted || picked == null || picked is! int) return;
-              setState(() => _reminderOffsetMinutes = picked);
-            },
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _startDateField(BuildContext context) => AppField(
+    label: 'startDate'.tr(),
+    child: AppPickerField(
+      value: DateFormat(
+        'd MMM yyyy',
+        context.locale.toString(),
+      ).format(startDate),
+      placeholder: 'startDate'.tr(),
+      onTap: () async {
+        final picked = await showAppDatePicker(context, initial: startDate);
+        if (!mounted || picked == null) return;
+        setState(() => _applyStartDate(picked));
+      },
+    ),
+  );
 
-  Widget _scheduleFoldBody(BuildContext context) {
-    return AppField(
-      label: 'startDate'.tr(),
-      child: AppPickerField(
-        value: DateFormat('d MMM yyyy', context.locale.toString())
-            .format(startDate),
-        placeholder: 'startDate'.tr(),
-        onTap: () async {
-          final picked = await showAppDatePicker(
-            context,
-            initial: startDate,
-          );
-          if (!mounted || picked == null) return;
-          setState(() => _applyStartDate(picked));
-        },
+  Widget _meetingTimeField(BuildContext context) => AppField(
+    label: 'meetingTime'.tr(),
+    child: AppPickerField(
+      value: DateFormat('HH:mm', 'en').format(startDate),
+      placeholder: 'meetingTime'.tr(),
+      onTap: () async {
+        final picked = await showAppDatePicker(
+          context,
+          initial: startDate,
+          mode: CupertinoDatePickerMode.time,
+        );
+        if (!mounted || picked == null) return;
+        _applyMeetingTime(picked);
+      },
+    ),
+  );
+
+  Widget _meetingReminderField(BuildContext context) => AppField(
+    label: 'notifyBeforeMeeting'.tr(),
+    hint: 'meetingReminderHint'.tr(),
+    child: AppPickerField(
+      value: _offsetLabel(_reminderOffsetMinutes),
+      placeholder: 'select'.tr(),
+      onTap: () async {
+        final picked = await showAppPicker<int>(
+          context: context,
+          title: 'notifyBeforeMeeting'.tr(),
+          options: _offsetOptions.keys.toList(),
+          current: _reminderOffsetMinutes,
+          label: _offsetLabel,
+        );
+        if (!mounted || picked == null || picked is! int) return;
+        setState(() => _reminderOffsetMinutes = picked);
+      },
+    ),
+  );
+
+  Widget _sectionRecorded(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _pair(
+        AppField(
+          label: 'hours'.tr(),
+          child: _numberField(hoursController, decimal: false),
+        ),
+        AppField(
+          label: 'minutes'.tr(),
+          child: _numberField(minutesController, decimal: false),
+        ),
       ),
-    );
-  }
-
-  Widget _costFoldBody(BuildContext context) =>
-      _sectionCostAndTime(context);
-
-  Widget _peopleFoldBody(BuildContext context) =>
-      _sectionAssignees(context);
-
-  Widget _paymentFoldBody(BuildContext context) => _sectionPayment(context);
-
-
-  Widget _sectionCostAndTime(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: CupertinoTextField(
-                  decoration: AppCard.container(context, radius: AppRadius.md),
-                  controller: costController,
-                  placeholder: 'cost'.tr(),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _currencyChip(context),
-            ],
+      for (final (label, time) in [
+        ('timerStart', widget.task?.timerStartAt),
+        if (widget.task?.timerStartAt != null)
+          ('timerEnd', widget.task?.timerEndAt),
+      ])
+        if (time != null)
+          Text(
+            '${label.tr()}: ${DateFormat('yyyy-MM-dd HH:mm', 'en').format(time)}',
+            style: AppText.bodySecondary(context),
           ),
-          if (_costIsAutoCalculated)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                'costCalculatedHint'.tr(),
-                style: AppText.caption(context),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: _numberField(
-                  context,
-                  estimatedTimeController,
-                  'estimatedTimePlaceholder',
-                  suffix: 'hours'.tr(),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _numberField(
-                  context,
-                  hourlyRateController,
-                  'hourCost',
-                  suffix: '/ ${'hours'.tr()}',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text('recordedTime'.tr(), style: AppText.bodySecondary(context)),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _numberField(
-                  context,
-                  hoursController,
-                  'hours',
-                  suffix: 'hours'.tr(),
-                  decimal: false,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _numberField(
-                  context,
-                  minutesController,
-                  'minutes',
-                  suffix: 'minutes'.tr(),
-                  decimal: false,
-                ),
-              ),
-            ],
-          ),
-          if (widget.task?.timerStartAt != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${'timerStart'.tr()}: ${DateFormat('yyyy-MM-dd HH:mm', 'en').format(widget.task!.timerStartAt!)}',
-              style: AppText.caption(context),
-            ),
-            if (widget.task?.timerEndAt != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Text(
-                  '${'timerEnd'.tr()}: ${DateFormat('yyyy-MM-dd HH:mm', 'en').format(widget.task!.timerEndAt!)}',
-                  style: AppText.caption(context),
-                ),
-              ),
-          ],
-          if (_expectedCost > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Text(
-                '${'expectedCost'.tr()}: ${_expectedCost.toStringAsFixed(2)} $_currency',
-                style: AppText.caption(context).copyWith(
-                  color: AppColors.primaryText(context),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ],
-      );
-  
+    ],
+  );
+
       Widget _sectionAssignees(BuildContext context) =>
           Selector<ProjectProvider, List<ProjectMember>>(
-            selector: (_, p) => p.getMembers(widget.projectId),
+            selector: (_, p) => p.getMembers(_projectId),
             builder: (context, members, _) {
               if (members.isEmpty) {
                 return Text(
@@ -1045,7 +982,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                           child: Text(
                             m.initials,
                             style: AppText.caption(context).copyWith(
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                               color: color,
                             ),
                           ),
@@ -1067,92 +1004,28 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             },
           );
   
-      Widget _numberField(
-        BuildContext context,
-        TextEditingController controller,
-        String placeholderKey, {
-        String? suffix,
-        bool decimal = true,
-      }) {
-        final field = CupertinoTextField(
-          decoration: AppCard.container(context, radius: AppRadius.md),
-          controller: controller,
-          placeholder: placeholderKey.tr(),
-          keyboardType: TextInputType.numberWithOptions(
-            decimal: decimal,
-            signed: false,
-          ),
-          padding: const EdgeInsets.all(AppSpacing.md),
-        );
-        if (suffix == null) return field;
-        return Row(
-          children: [
-            Expanded(child: field),
-            const SizedBox(width: AppSpacing.xs),
-            Text(suffix, style: AppText.caption(context)),
-          ],
-        );
-      }
-  
-      Widget _currencyChip(BuildContext context) =>
-          CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(44, 44),
-        onPressed: _showCurrencyPicker,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.elevatedBackground(context),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.separator(context)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _currency,
-                style: AppText.body(context).copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              FaIcon(
-                FontAwesomeIcons.chevronDown,
-                size: 12,
-                color: AppColors.secondaryLabel(context),
-              ),
-            ],
-          ),
-        ),
-      );
-  
-      void _showCurrencyPicker() {
-        showCupertinoModalPopup(
-          useRootNavigator: false,
-          context: context,
-          builder: (_) => CupertinoActionSheet(
-            title: Text('selectCurrency'.tr()),
-            actions: settingsProvider.listCurency.map((currency) {
-              return CupertinoActionSheetAction(
-                onPressed: () {
-                  setState(() => _currency = currency);
-                  Navigator.pop(context);
-                },
-                child: Text(currency.tr()),
-              );
-            }).toList(),
-            cancelButton: CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(context),
-              child: Text('cancel'.tr()),
-            ),
-          ),
-        );
-      }
-  
-  
+  Widget _numberField(
+    TextEditingController controller, {
+    String? key,
+    bool decimal = true,
+  }) => AppTextField(
+    key: key == null ? null : ValueKey(key),
+    controller: controller,
+    keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+  );
+
+  Future<void> _pickCurrency() async {
+    final picked = await showAppPicker<String>(
+      context: context,
+      title: 'selectCurrency'.tr(),
+      options: settingsProvider.listCurency,
+      current: _currency,
+      label: (currency) => currency.tr(),
+    );
+    if (!mounted || picked is! String) return;
+    setState(() => _currency = picked);
+  }
+
       Widget _sectionPayment(BuildContext context) => TaskFormPaymentSection(
         sectionKey: _paymentKey,
         isPaid: isPaid,
@@ -1180,7 +1053,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             children: [
               Text(
                 'todoList'.tr(),
-                style: AppText.body(context).copyWith(fontWeight: FontWeight.w700),
+                style: AppText.body(context).copyWith(fontWeight: FontWeight.w600),
               ),
               Row(
                 children: [
@@ -1230,6 +1103,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             builder: (context, listeningField, _) => CupertinoTextField(
               decoration: AppCard.container(context, radius: AppRadius.md),
               controller: todoController,
+              placeholderStyle: AppText.placeholder(context),
               placeholder: listeningField == 'todo'
                   ? 'listening'.tr()
                   : 'todoPlaceholder'.tr(),
@@ -1262,9 +1136,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           else
             Theme(
               data: CupertinoTheme.brightnessOf(context) == Brightness.dark
-                  ? ThemeData.dark().copyWith(
-                      scaffoldBackgroundColor: AppColors.surfaceDarkAlt,
-                    )
+                  ? ThemeData.dark()
                   : ThemeData.light(),
               child: Material(
                 color: Colors.transparent,
@@ -1298,7 +1170,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                                   ? FontAwesomeIcons.solidCircleCheck
                                   : FontAwesomeIcons.circle,
                             color: todo['isDone']
-                                ? AppColors.success
+                                ? AppColors.success(context)
                                 : AppColors.secondaryLabel(context),
                               size: 20,
                             ),

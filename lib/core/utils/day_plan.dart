@@ -40,7 +40,7 @@ class DayPlan {
   /// Tasks that were due this day or finished on it.
   final List<ProjectTask> finished;
 
-  /// What the "now" card shows.
+  /// What the meter shows first, then the other running tasks.
   List<ProjectTask> get now => next == null ? running : [next!];
 
   bool get isEmpty =>
@@ -49,10 +49,6 @@ class DayPlan {
       overdue.isEmpty &&
       tasks.isEmpty &&
       finished.isEmpty;
-
-  /// How many meetings started by [time]; the "now" marker follows them.
-  int meetingsStartedBy(DateTime time) =>
-      meetings.where((task) => !task.startDate.isAfter(time)).length;
 
   @override
   bool operator ==(Object other) =>
@@ -142,13 +138,17 @@ DayPlan buildDayPlan({
 
   ProjectTask? next;
   if (isToday && running.isEmpty) {
-    // Meetings keep their own hour; an old one is not work to start now.
-    next = overdue.where((task) => task.type != 'meeting').firstOrNull;
-    if (next != null) {
-      overdue.remove(next);
-    } else if (open.isNotEmpty) {
-      next = open.removeAt(0);
+    // Work paused today stays in front: a break should not swap the task.
+    for (final task in overdue.followedBy(open)) {
+      if (task.timeSpentInSeconds > 0 &&
+          onDay(task.timerEndAt) &&
+          (next == null || task.timerEndAt!.isAfter(next.timerEndAt!))) {
+        next = task;
+      }
     }
+    next ??= overdue.firstOrNull ?? open.firstOrNull;
+    overdue.remove(next);
+    open.remove(next);
   }
 
   return DayPlan(
@@ -171,10 +171,16 @@ DateTime weekStartOf(DateTime day) =>
 DateTime addDays(DateTime day, int days) =>
     DateTime(day.year, day.month, day.day + days);
 
-/// Which of the seven days from [weekStart] show open work, one bit each.
+/// Bits that [openWorkInWeek] uses for each day: one for each project colour.
+const weekColorBits = 4;
+
+/// The project colours with open work on each of the seven days from
+/// [weekStart], [weekColorBits] for each day. A single number, so the page can
+/// tell cheaply whether anything changed.
 int openWorkInWeek(
   Iterable<ProjectTask> tasks,
   DateTime weekStart, {
+  required int Function(String projectId) colorOf,
   DateTime? now,
 }) {
   final starts = [for (var i = 0; i <= 7; i++) addDays(weekStart, i)];
@@ -201,7 +207,7 @@ int openWorkInWeek(
     while (!onCalendar.isBefore(starts[day + 1])) {
       day++;
     }
-    days |= 1 << day;
+    days |= 1 << (day * weekColorBits + colorOf(task.projectId));
   }
   return days;
 }

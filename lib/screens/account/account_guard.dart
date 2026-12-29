@@ -1,9 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+
 import 'package:provider/provider.dart';
 
+import '../../core/widgets/app_ui.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../core/widgets/app_alert.dart';
 
 final plannerNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -29,15 +32,15 @@ class _AccountGuardState extends State<AccountGuard> {
         if (!mounted || dialogContext == null) return;
         final import = await showCupertinoDialog<bool>(
           context: dialogContext,
-          builder: (context) => CupertinoAlertDialog(
+          builder: (context) => AppAlert(
             title: Text('accountImportTitle'.tr()),
             content: Text('accountImportMessage'.tr()),
             actions: [
-              CupertinoDialogAction(
+              AppAlertAction(
                 onPressed: () => Navigator.pop(context, false),
                 child: Text('accountKeepSeparate'.tr()),
               ),
-              CupertinoDialogAction(
+              AppAlertAction(
                 onPressed: () => Navigator.pop(context, true),
                 child: Text('accountImport'.tr()),
               ),
@@ -56,19 +59,7 @@ class _AccountGuardState extends State<AccountGuard> {
         widget.child,
         if (account.switching || account.errorKey == 'accountSwitchFailed')
           Positioned.fill(
-            child: ColoredBox(
-              color: CupertinoColors.systemBackground.resolveFrom(context),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CupertinoActivityIndicator(),
-                    const SizedBox(height: 12),
-                    Text('accountSwitching'.tr()),
-                  ],
-                ),
-              ),
-            ),
+            child: AppOpeningPage(title: 'accountSwitching'.tr()),
           ),
       ],
     );

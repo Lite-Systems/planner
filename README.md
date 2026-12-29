@@ -7,7 +7,7 @@ Smart Planner is a comprehensive freelance, project, task, and finance managemen
 - **App name:** Smart Planner
 - **Package:** `planner` · **Version:** 1.4.0+14
 - **Bundle ID (iOS):** `com.litesystems.smartplanner`
-- **UI:** Responsive Cupertino with shared plum/orange styling and light/dark themes. Phones use a bottom bar and wider windows a side rail, both with Today, Projects, Add, Money and More
+- **UI:** Responsive Cupertino with one ink teal style in light and dark themes. Phones use a bottom bar, tablets a narrow rail and wide windows a labelled sidebar, with Today, Tasks (from 600px), Projects, Add, Money and More
 - **Platforms:** Android, iOS, Web, macOS, Windows, Linux
 
 ## Optional accounts and sync
@@ -21,26 +21,25 @@ security rules, project configuration, and verification. Free hosting has quotas
 ## Features
 
 ### Today
-- The day as a timeline: meetings at their start time, with a "now" marker that moves each minute
-- The now card shows the running timers with Pause and Done; with none running it offers the next overdue or due task with Start
+- The meter shows the running task: a clock, what it has earned so far, and one ruler with hours above and earnings below, with Pause and Done. Other running timers are rows under it; with none running it offers the next task with Start
 - Overdue tasks (today only, long lists start folded), work for any time that day, and what was finished that day
 - Undated tasks appear while they are in progress or after their timer was paused that day
-- Week strip with a dot under days that have open work; arrows and swipes move by a week, and "Today" returns
-- Details with timer, done, edit and project: a sheet on phones, beside the timeline on wide windows
-- An empty day offers to add a task due that day; "All tasks" opens the full list, board and calendar
-- Sticky notes at the end of the page: flat paper tiles; tap one to edit or delete it
+- Finishing a task shows Undo for six seconds; it puts back the status, time, cost and a running timer
+- Beside the tasks on wide windows, and in one column on phones: the week with each day's project colours, meetings by time, payments you are waiting for, and sticky notes
+- Details with timer, done, checklist, edit and project: a sheet on phones, beside the tasks on wide windows
+- An empty day offers to add a task due that day
 
 ### Money
-- Net balance, income, expenses and wallet totals above the income and expense tabs; the wallet total opens the wallets
-- **Awaiting payment**: finished, priced, unpaid tasks, oldest first. **Mark paid** asks which wallet received the money and creates one income record
-- US dollar rates (EGP and SAR) on one line, with refresh, source and last update
-- Income vs. expenses for the last 6 months, in the app currency (folded on phones, hidden while amounts are hidden)
+- Net balance first, then income against expenses for the last 6 months in the app currency (hidden while amounts are hidden)
+- Income or expenses with a breakdown by category, and the records with search, category and month filters
+- **Awaiting payment**: finished, priced, unpaid tasks, oldest first. **Mark paid** asks which wallet received the money and creates one income record; Undo removes it again
+- Wallets, and US dollar rates (EGP and SAR) with refresh, source and last update; beside the page on wide windows
 
 ### Projects
-- Projects on a line ordered by end date, then projects without an end date, then archived ones; sorting by name shows a plain list. Live search and status filter
-- Add/edit projects: name, description, customer, end date, status, cover image (gallery/camera) or icon cover
-- Project detail screen: one header with the full name, client, end date, progress and invoice actions; totals (cost / paid / unpaid) that wrap on narrow screens; searchable task list
-- Project cards with cover, progress bar, done and total tasks, overdue mark and unpaid amount
+- A grid of cards with a coloured cover or the project's photo, progress, end date and unpaid amount; on wide windows a line shows the end dates of the next 30 days. Live search, sorting and status filter
+- Each project has a colour, chosen in its form or given automatically, which it keeps in lists and in the calendar. The choice syncs and is in backups
+- Add/edit projects: name, description, customer, end date, status, colour, cover image (gallery/camera) or icon cover
+- Project page: name and client, invoice actions, totals with a paid/unpaid bar, then tasks with filters and multi-select. Description, time against estimate and members stand beside them on wide windows
 - Per-project invoice: **print, share, save, and preview as PDF**
 
 ### Tasks
@@ -77,9 +76,10 @@ security rules, project configuration, and verification. Free hosting has quotas
 
 ### To-Do Aggregator (optional module)
 - **List**: active tasks from every project, grouped into Overdue / Today / Upcoming / No due date / Done, with one-tap complete. Rows show the project, due date, running timer and checklist progress
-- Tapping a task opens its details (timer, done, edit, project): a sheet on phones, beside the list and calendar from 1024px
+- Tapping a task opens its details (timer, done, edit, project): a sheet on phones, beside the list on wide windows
 - **Board**: To Do / In Progress / Done columns; drag a card to change its status (long-press first on phones) or use its "Move to" button
-- **Calendar**: Monday-first month grid; tasks sit on their end date (or start date), tap a day to list its tasks
+- **Calendar**: Monday-first month grid; tasks sit on their end date (or start date), tap a day to list its tasks, beside the calendar on wide windows
+- **Search everything**: projects and tasks by name, from the header or `Ctrl/Cmd + K`
 - Search by task or project name in every view; status chips in List and Calendar
 - Weekly PDF report of completed tasks
 - Can be toggled on/off in Settings
@@ -117,7 +117,7 @@ security rules, project configuration, and verification. Free hosting has quotas
 |---|---|---|
 | `DatabaseHelper` | `lib/core/services/database_helper.dart` | Singleton SQLite (`planner.db`, v21, legacy `masrofy.db` auto-migrated). 9 tables: projects, tasks, members, task-assignees, payment methods, income, income categories, expenses, expense categories. Full CRUD + usage counters + reset. Desktop uses `sqflite_common_ffi`. |
 | `DatabaseBackupService` | `lib/core/services/database_backup_service.dart` | WAL checkpoint + copy, share backup (`.db` via `share_plus`), save-to-storage picker, import picker with validation (must contain `projects` + `tasks`), safe database replacement. |
-| `PdfService` | `lib/core/services/pdf_service.dart` | A4 RTL/LTR invoices with Arabic Almarai font, app logo, header (project/customer/date), summary tables, per-task cards (price, paid badge, type badge, time-spent, dates, timer range, subtasks checklist), page footer, draft watermark. Print / share / save / preview. Content toggles for hour-cost, task time, task type, subtasks. |
+| `PdfService` | `lib/core/services/pdf_service.dart` | A4 RTL/LTR invoices in IBM Plex Sans Arabic with the app logo, header (project/customer/date), summary tables, per-task cards (price, paid badge, type badge, time-spent, dates, timer range, subtasks checklist), page footer, draft watermark. Print / share / save / preview. Content toggles for hour-cost, task time, task type, subtasks. |
 | `NotificationService` | `lib/core/services/notification_service.dart` | `flutter_local_notifications` + `timezone`. Init (Android + iOS, permission request), task reminders (start date + 1h, and 09:00 on the end date; skipped if past), cancel on update/delete/complete/archive. |
 | `CurrencyService` | `lib/core/services/currency_service.dart` | Fetches latest USD → EGP/SAR rates from `https://open.er-api.com/v6/latest/USD` (8s timeout, null-safe fallback to saved rates). |
 | `BiometricService` | `lib/core/services/biometric_service.dart` | `local_auth` authentication (`canCheckBiometrics \|\| isDeviceSupported`, device PIN fallback allowed, persists across backgrounding). |
@@ -128,18 +128,18 @@ Supporting utilities: `currency_helper` (normalize/format/convert/symbols), `spe
 
 - Optional biometric/PIN app lock with auto-lock when the app goes to background (`AppLockGate`)
 - Compact splash screen with settings preload and saved-locale restore; no artificial animation delay
-- Settings is one page with headed groups: General (language, dark mode), Money (currencies, hourly cost), Privacy (app lock, hide amounts), Reminders (morning brief, on-time reminders), Modules (expenses, tasks), Invoices (print options), Desktop (density, last section, shortcuts, macOS widget), Backup, and Reset
+- Settings is one page with headed groups: General (language, dark mode), Money (currencies, hourly cost), Privacy (app lock, hide amounts), Reminders (morning brief, on-time reminders), Modules (expenses, tasks), Invoices (print options), Desktop (compact density, which sets lists and cards closer together, last section, shortcuts, macOS widget), Backup, and Reset
 - Wallets, Archive and Account open from More
 - The bottom bar or side rail stays visible in editors; leaving an editor with unsaved changes asks first
 - Honours the system's reduced-motion setting
-- Desktop keyboard shortcuts: `Ctrl/Cmd + N` (Add sheet), `Ctrl/Cmd + 1..4` (Today, Projects, Money, More), `Esc` (back/close local popup)
+- Desktop keyboard shortcuts: `Ctrl/Cmd + N` (Add sheet), `Ctrl/Cmd + 1..5` (the sections, in the sidebar's order), `Ctrl/Cmd + K` (search), `Esc` (back/close local popup)
 - Update prompt via `upgrader`, version footer in Settings
 
 ## Localization
 
-- `easy_localization` with `assets/translations/ar.json` (~317 keys) + `en.json` (~318 keys), fallback locale Arabic
+- `easy_localization` with `assets/translations/ar.json` + `en.json` (515 keys each), fallback locale Arabic
 - Full RTL mirroring for Arabic, including PDFs
-- Almarai Arabic font bundled (`assets/fonts/Almarai-Regular.ttf`)
+- IBM Plex Sans Arabic is bundled for both languages (`assets/fonts/`, Regular, Medium and SemiBold, under the SIL Open Font License)
 - Language switch in Settings with confirm dialog, provider reload, and return-to-home
 
 ## Tech Stack
