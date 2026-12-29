@@ -1,0 +1,8 @@
+name: planner_agent_helper
+description: Runs AI agents on this Mac for Smart Planner. Uses no packages at run time.
+publish_to: none
+version: 1.0.0
+environment:
+  sdk: ^3.12.1
+dev_dependencies:
+  test: ^1.25.0
