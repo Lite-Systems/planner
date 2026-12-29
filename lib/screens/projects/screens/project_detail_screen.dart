@@ -15,7 +15,10 @@ import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../core/services/agent_service.dart';
+import '../../../models/agent_run.dart';
 import '../../../providers/project_provider.dart';
+import '../../assistant/assistant_actions.dart';
 import '../../home/widgets/day_items.dart';
 import '../../home/widgets/task_details.dart';
 import '../../../models/project.dart';
@@ -620,6 +623,16 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           icon: FontAwesomeIcons.penToSquare,
                           label: 'editProject'.tr(),
                           onTap: () => _editProject(project),
+                        ),
+                      if (AgentService.isSupported)
+                        _NavAction(
+                          icon: FontAwesomeIcons.robot,
+                          label: 'projectStatusSummary'.tr(),
+                          onTap: () => startAssistantRun(
+                            context,
+                            AgentRunKind.project,
+                            projectIds: [project.id],
+                          ),
                         ),
                       if (provider.archivableCount(widget.project.id) > 0)
                         _NavAction(

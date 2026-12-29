@@ -76,6 +76,9 @@ class StickyNotesProvider with ChangeNotifier {
     }
   }
 
+  /// Adds a note that already has its id.
+  Future<void> add(StickyNote note) => _insert(note);
+
   Future<void> delete(String id) async {
     try {
       await DatabaseHelper.instance.deleteStickyNote(id);

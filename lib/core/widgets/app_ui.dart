@@ -355,10 +355,14 @@ class AppTextButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.color,
+    this.alignment = Alignment.center,
   });
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// Where a word shorter than the button stands in it.
+  final AlignmentGeometry alignment;
   final IconData? icon;
   final Color? color;
 
@@ -368,6 +372,7 @@ class AppTextButton extends StatelessWidget {
     return CupertinoButton(
       padding: EdgeInsets.zero,
       minimumSize: const Size(44, 44),
+      alignment: alignment,
       onPressed: onPressed,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -386,6 +391,37 @@ class AppTextButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The main action of a page or panel.
+class AppButton extends StatelessWidget {
+  const AppButton({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => CupertinoButton(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.xl,
+      vertical: AppSpacing.md,
+    ),
+    minimumSize: const Size(44, 44),
+    color: AppColors.primary(context),
+    disabledColor: AppColors.elevatedBackground(context),
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    onPressed: onPressed,
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      style: AppText.body(context).copyWith(
+        fontWeight: FontWeight.w600,
+        color: onPressed == null
+            ? AppColors.secondaryLabel(context)
+            : AppColors.onPrimary(context),
+      ),
+    ),
+  );
 }
 
 /// A large amount under its label, always on one line.

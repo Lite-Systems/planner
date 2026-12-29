@@ -16,6 +16,7 @@ import '../../core/widgets/app_ui.dart';
 import '../../models/project_task.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../assistant/widgets/assistant_brief_card.dart';
 import '../money/widgets/awaiting_payment.dart';
 import '../shell/add_sheet.dart';
 import '../shell/app_search.dart';
@@ -325,6 +326,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
             top: split ? 8 : 20,
+          ),
+        if (plan.isToday)
+          SliverPadding(
+            padding: padding,
+            sliver: const SliverToBoxAdapter(
+              child: AssistantBriefCard(padding: EdgeInsets.only(top: 16)),
+            ),
           ),
         if (!split) block(_meetings(plan, split: false)),
         ...section('overdue', plan.overdue, danger: true),

@@ -10,6 +10,7 @@ import '../../core/widgets/app_navigation_bar.dart';
 import '../../core/widgets/app_ui.dart';
 import '../../providers/account_provider.dart';
 import '../account/account_screen.dart';
+import '../assistant/assistant_screen.dart';
 import '../categories/categories_screen.dart';
 import '../settings/archive_screen.dart';
 import '../settings/payment_methods_screen.dart';
@@ -56,6 +57,13 @@ class _MoreScreenState extends State<MoreScreen> {
       title: 'taskArchive',
       subtitle: 'taskArchiveSubtitle',
       page: TaskArchiveScreen(),
+    ),
+    (
+      name: 'assistant',
+      icon: CupertinoIcons.sparkles,
+      title: 'assistant',
+      subtitle: 'assistantSubtitle',
+      page: AssistantScreen(),
     ),
     (
       name: 'account',
